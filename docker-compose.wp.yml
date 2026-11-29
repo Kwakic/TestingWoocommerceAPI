@@ -19,7 +19,8 @@
 # project are structurally impossible instead of something to defend
 # against.
 #
-# `name:` pins that project name so it stays stable regardless of which
+# `name:` supplies the legacy default. Named checkouts override it through
+# COMPOSE_PROJECT_NAME in .env. The default stays stable regardless of which
 # folder path this file is run from (a fresh clone, a CI runner's
 # checkout dir, etc.) — `up` and `down` always agree on what they own.
 #
@@ -43,7 +44,7 @@ services:
       MYSQL_PASSWORD: wp
 
     ports:
-      - "3306:3306"   # 🔥 REQUIRED for CI (host → container DB)
+      - "${STACK_BIND_PREFIX:-}${MYSQL_HOST_PORT:-3306}:3306"   # 🔥 REQUIRED for CI (host → container DB)
 
     healthcheck:
       test: ["CMD", "mysqladmin", "ping", "-h", "localhost"]
@@ -74,7 +75,7 @@ services:
       WP_ENVIRONMENT_TYPE: local
 
     ports:
-      - "8080:80"   # 🔥 API exposed to CI
+      - "${STACK_BIND_PREFIX:-}${WP_PORT:-8080}:80"   # 🔥 API exposed to CI
 
     volumes:
       # ⚠️ BIND MOUNT, not a named volume. `docker compose down -v` only

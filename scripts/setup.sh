@@ -87,8 +87,17 @@ export MSYS_NO_PATHCONV=1
 # setup script and makes future configuration changes trivial.
 # ------------------------------------------------------------------
 
-WP_URL="http://localhost:8080"
-WP_HTTP_HOST="localhost:8080"
+WP_HTTP_HOST="localhost:${WP_PORT:-8080}"
+WP_URL="http://$WP_HTTP_HOST"
+# Concurrent cold WordPress installations on a Windows bind mount can answer
+# correctly after the legacy five-second timeout. Keep the original overall
+# budget (five seconds per request plus three between probes).
+WP_HTTP_TIMEOUT=5
+if [[ ${WC_NAMED_LOCAL_STACK:-0} == 1 ]]; then WP_HTTP_TIMEOUT=20; fi
+probe_exhausted() {
+    local attempts=$1 limit=$2 started=$3
+    (( attempts >= limit || (WP_HTTP_TIMEOUT > 5 && SECONDS - started >= limit * 8) ))
+}
 WP_TITLE="Test Shop"
 WP_ADMIN_USER="admin"
 WP_ADMIN_PASSWORD="admin"
@@ -266,10 +275,11 @@ echo "⏳ Waiting for WordPress container..."
 # pointer to the logs, rather than loop forever hiding the actual error.
 WP_WAIT_ATTEMPTS=40   # 40 x 3s = 2 minutes
 WP_WAIT_COUNT=0
-until curl -sS --max-time 5 http://127.0.0.1:8080/ > /dev/null 2>&1; do
+PROBE_STARTED=$SECONDS
+until curl -sS --max-time "$WP_HTTP_TIMEOUT" "http://127.0.0.1:${WP_PORT:-8080}/" > /dev/null 2>&1; do
   WP_WAIT_COUNT=$((WP_WAIT_COUNT + 1))
-  if [ "$WP_WAIT_COUNT" -ge "$WP_WAIT_ATTEMPTS" ]; then
-    echo "❌ WordPress container did not respond after $((WP_WAIT_ATTEMPTS * 3))s."
+  if probe_exhausted "$WP_WAIT_COUNT" "$WP_WAIT_ATTEMPTS" "$PROBE_STARTED"; then
+    echo "❌ WordPress container did not respond after $((SECONDS - PROBE_STARTED))s."
     echo "   Check: docker compose -f docker-compose.wp.yml logs wordpress"
     exit 1
   fi
@@ -635,11 +645,12 @@ echo -n "⏳ Waiting for WooCommerce REST API"
 # loudly and points at the logs instead.
 WC_REST_ATTEMPTS=60   # 60 x 3s = 3 minutes
 WC_REST_COUNT=0
-until curl -fsS --max-time 5 http://localhost:8080/wp-json/wc/v3 > /dev/null; do
+PROBE_STARTED=$SECONDS
+until curl -fsS --max-time "$WP_HTTP_TIMEOUT" "$WP_URL/wp-json/wc/v3" > /dev/null; do
     WC_REST_COUNT=$((WC_REST_COUNT + 1))
-    if [ "$WC_REST_COUNT" -ge "$WC_REST_ATTEMPTS" ]; then
+    if probe_exhausted "$WC_REST_COUNT" "$WC_REST_ATTEMPTS" "$PROBE_STARTED"; then
         echo
-        echo "❌ WooCommerce REST API never became ready after $((WC_REST_ATTEMPTS * 3))s."
+        echo "❌ WooCommerce REST API never became ready after $((SECONDS - PROBE_STARTED))s."
         echo "   Check: docker compose -f docker-compose.wp.yml logs wordpress"
         exit 1
     fi
@@ -728,19 +739,20 @@ echo -n "⏳ Waiting for GraphQL API"
 # this bound is the second line of defence.
 GRAPHQL_WAIT_ATTEMPTS=60   # 60 x 3s = 3 minutes
 GRAPHQL_WAIT_COUNT=0
+PROBE_STARTED=$SECONDS
 
-until RESPONSE=$(curl -s --max-time 5 \
+until RESPONSE=$(curl -s --max-time "$WP_HTTP_TIMEOUT" \
     -H "Content-Type: application/json" \
     -X POST \
     -d '{"query":"{ __typename }"}' \
-    http://localhost:8080/graphql 2>/dev/null) &&
+    "$WP_URL/graphql" 2>/dev/null) &&
     grep -q '"__typename"' <<< "$RESPONSE" &&
     ! grep -q '"errors"' <<< "$RESPONSE"
 do
     GRAPHQL_WAIT_COUNT=$((GRAPHQL_WAIT_COUNT + 1))
-    if [ "$GRAPHQL_WAIT_COUNT" -ge "$GRAPHQL_WAIT_ATTEMPTS" ]; then
+    if probe_exhausted "$GRAPHQL_WAIT_COUNT" "$GRAPHQL_WAIT_ATTEMPTS" "$PROBE_STARTED"; then
         echo
-        echo "❌ GraphQL API never became ready after $((GRAPHQL_WAIT_ATTEMPTS * 3))s."
+        echo "❌ GraphQL API never became ready after $((SECONDS - PROBE_STARTED))s."
         echo "   Last response: ${RESPONSE:-<no response>}"
         echo "   Check: docker compose -f docker-compose.wp.yml run --rm -T wpcli wp plugin list --allow-root"
         exit 1

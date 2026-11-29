@@ -1,18 +1,6 @@
 # README — pyproject.toml (how we use them in this repo) 🧭
 
-This project uses two `pyproject.toml` files on purpose:
-
-- Root-level: `./pyproject.toml` — tool configuration for the whole repo (pytest options, linting settings, etc.).
-- Package-level: `./EcommerceAPI/pyproject.toml` — packaging metadata for the installable framework (name, version, dependencies, extras).
-
-Short answer: keep them separate. That’s the recommended layout for a repo that contains a shared, installable package plus a top-level test/CI suite.
-
-Why two files? (simple)
-- Package metadata (distribution name, version, dependencies, setuptools settings) belongs inside the package directory so `pip install -e ./EcommerceAPI` and building wheels find the right files.
-- Tooling and test discovery (pytest, black, isort, CI options) are repository concerns and belong at the repo root so CI, editors, and developers all share the same config.
-
-If you prefer a single file, you can merge—but be careful:
-- A single root `pyproject.toml` can hold both packaging metadata and tool config, but that makes the repo root the package root. It’s okay for single-package repos, but with the current layout (a `EcommerceAPI/` package folder) keeping package metadata inside `EcommerceAPI/` is clearer and less error-prone.
+The framework's install settings live in [EcommerceAPI/pyproject.toml](../../EcommerceAPI/pyproject.toml). The repository's [pytest.ini](../../pytest.ini) controls test discovery, default arguments, markers and logging. Installing the package and selecting tests are separate operations.
 
 Quick reference / commands ✅
 - Install the framework in editable (recommended):
@@ -23,49 +11,26 @@ Quick reference / commands ✅
   - Uses the `dev` extras declared in `EcommerceAPI/pyproject.toml`.
   - Make sure CI/docker scripts use the same extra name (`dev`) — keep extras consistent.
 
-- Run tests (repo root):
-  ```bash
-  pytest                 # uses repo-level pytest settings in root pyproject
-  pytest tests/customers # run a single service
-  pytest tests/foo -k "name" -m smoke
-  ```
+- Choose a runner, list markers or preview the tests collected using the [test commands and marker reference](../getting-started/README_TEST_EXECUTION_GUIDE.md).
 
-- See which pytest config is used:
-  ```bash
-  pytest -o log_cli=false --trace-config
-  ```
+### How setuptools finds this package
 
-- Inspect test discovery:
-  ```bash
-  pytest --collect-only -q tests/
-  ```
+The packaging file sits **inside** the importable `EcommerceAPI/` directory, next to its `__init__.py`. Discovery paths are relative to that file. From there, `"."` starts one level too deep. It sees directories such as `plugins` and `src` whose names do not match `EcommerceAPI*`. Starting at `".."` lets setuptools see `EcommerceAPI` itself and its subpackages.
 
-Recommended repo-level pytest config (already in your root pyproject)
-- Keep the `[tool.pytest.ini_options]` block at repo root. It’s the single source of truth for testpaths, patterns, `addopts`, markers, and logging.
-- Remove `pythonpath` if you use editable installs. Example: comment out `pythonpath = ["EcommerceAPI/src"]` and use `pip install -e './EcommerceAPI[dev]'` instead.
+```toml
+[tool.setuptools.packages.find]
+where = [".."]
+namespaces = false
+include = ["EcommerceAPI*"]
+```
 
-Why editable installs > pythonpath hacks
-- Editable installs (PEP 660) make imports behave like a real install but point to live source — this prevents surprises between dev and CI.
-- `pythonpath` silently hides packaging/import problems and can produce different behavior in CI.
+`namespaces = false` limits discovery to regular Python packages containing `__init__.py`. A test launched from the repository root can import the source directly even when the installer discovered no packages. To verify the editable install independently of the current directory, activate the checkout’s virtual environment and run:
 
-Packaging notes (EcommerceAPI/pyproject.toml)
-- Keep package name lowercased in metadata (e.g. `ecommerceapi`) — consistent with PyPI convention.
-- Ensure `tool.setuptools.packages.find.where` matches your layout:
-  - If code lives in `EcommerceAPI/src/...` use:
-    ```toml
-    [tool.setuptools.packages.find]
-    where = ["src"]
-    include = ["EcommerceAPI*"]
+```bash
+python -I -c "import EcommerceAPI; print(EcommerceAPI.__file__)"
+```
 
-    [tool.setuptools.package-dir]
-    "" = "src"
-    ```
-  - If code is directly under `EcommerceAPI/` (package-in-place), use:
-    ```toml
-    [tool.setuptools.packages.find]
-    where = ["."]
-    include = ["EcommerceAPI*"]
-    ```
+The path should end in this checkout’s `EcommerceAPI/__init__.py`. If it points to another worktree, check the active interpreter and its editable installation.
 
 Make extras consistent
 - Your package declares `dev` extras. Make sure CI, Dockerfile and any `pip install` commands use `.[dev]`. Either:
@@ -74,7 +39,7 @@ Make extras consistent
 
 Docker / CI notes
 - Dockerfile must COPY package sources before running `pip install -e './EcommerceAPI[dev]'` in builder stage (so editable install works during image build).
-- Keep the repo root pytest block — CI and docker runs will pick it up when tests are executed from repo root.
+- CI and Docker read the repository's pytest.ini when running the suite from the root.
 - GitHub Actions matrix: discovery must emit a valid JSON array of quoted service names (e.g. `["customers","orders"]`) to use `fromJson()` correctly.
 - GitLab dynamic-pipeline notes are legacy; the active CI workflows are in `.github/workflows/`.
 
@@ -127,7 +92,7 @@ Troubleshooting — “0 tests collected” checklist 🧰
 
 Suggested small edits you may want to make (quick list)
 - Standardize extras name: use `dev` everywhere.
-- Keep root pytest block; remove any duplicate pytest sections in `EcommerceAPI/pyproject.toml` (only if you want repo-level tests to control discovery). If you need a different pytest config inside `EcommerceAPI/` (rare), keep it but be explicit when running tests from that folder.
+- Maintain project marker descriptions and default pytest options in the root `pytest.ini`.
 - Add a `.dockerignore` to speed builds:
   ```
   .venv/
@@ -139,14 +104,6 @@ Suggested small edits you may want to make (quick list)
   .git
   ```
 - Make Dockerfile copy package before `pip install -e './EcommerceAPI[dev]'`.
-
-Where to merge vs keep separate (decision guide)
-- Keep separate if:
-  - You want `EcommerceAPI/` to be installable independently (recommended).
-  - You want repo-level tooling config (tests, formatters) independent of packaging.
-- Merge into a single `pyproject.toml` only if:
-  - This repo is a single-package project and you prefer one-file config.
-  - You’re comfortable moving packaging metadata to repo root and adjusting paths.
 
 ---
 

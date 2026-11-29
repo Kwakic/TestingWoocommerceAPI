@@ -239,6 +239,20 @@ def load_service_config(service: str):
 # =====================================================================
 
 
+def local_stack_url(profile: str, url: str) -> str:
+    """Resolve a WordPress URL for host pytest against this checkout's Compose stack.
+
+    The `test` profile maps REST, GraphQL and browser routes to localhost:8080.
+    A named stack can publish WordPress on a different WP_PORT. For example,
+    WP_PORT=8081 changes http://localhost:8080/graphql to http://localhost:8081/graphql.
+    The route stays the same. An unset port keeps the mapped URL. Other profiles
+    use their own addresses, including the internal wordpress hostname in Docker.
+    """
+    if profile == "test" and (port := os.getenv("WP_PORT")):
+        return url.replace("http://localhost:8080/", f"http://localhost:{port}/", 1)
+    return url
+
+
 def get_api_host(service: Optional[str] = None) -> str:
     """
     Return the API base URL for the active execution environment.
@@ -247,7 +261,8 @@ def get_api_host(service: Optional[str] = None) -> str:
 
     1. Determine which service is being tested.
     2. Load that service's API_HOSTS mapping.
-    3. Return the URL that matches the active API_ENV.
+    3. Select the URL for API_ENV and apply the checkout's published WordPress
+       port when pytest runs on the host with the test profile.
 
     Example:
 
@@ -284,7 +299,7 @@ def get_api_host(service: Optional[str] = None) -> str:
     if env not in hosts:
         raise RuntimeError(f"ENV='{env}' missing from API_HOSTS in config_{service}")
 
-    return hosts[env]
+    return local_stack_url(env, hosts[env])
 
 
 # =====================================================================

@@ -1,9 +1,9 @@
 # ==============================
 # Python bytecode
 # ==============================
-__pycache__/
-*.pyc
-*.pyo
+**/__pycache__/
+**/*.pyc
+**/*.pyo
 *.pyd
 
 # ==============================
@@ -16,11 +16,11 @@ ENV/
 # ==============================
 # Test / coverage / build artifacts
 # ==============================
-.pytest_cache/
+**/.pytest_cache/
 htmlcov/
 dist/
 build/
-*.egg-info/
+**/*.egg-info/
 
 # ==============================
 # Reports (generated at runtime)

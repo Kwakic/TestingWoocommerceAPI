@@ -6,10 +6,18 @@ from pathlib import Path
 import pytest
 
 from EcommerceAPI.src.configs.config_graphql import GRAPHQL_HOSTS, get_graphql_host
-from EcommerceAPI.src.configs.config_loader import get_api_host, get_db_config
+from EcommerceAPI.src.configs.config_loader import (
+    get_api_host,
+    get_db_config,
+    local_stack_url,
+)
 from EcommerceAPI.src.configs.runtime_config import get_config
 from EcommerceAPI.src.utils.credentials_utility import get_db_credentials
-from EcommerceAPI.src.utils.env_utils import load_profile_dotenv, profile_dotenv_path
+from EcommerceAPI.src.utils.env_utils import (
+    active_profile,
+    load_profile_dotenv,
+    profile_dotenv_path,
+)
 from tests.coupons.configs.config_coupons import API_HOSTS as COUPON_HOSTS
 from tests.customers.configs.config_customers import API_HOSTS as CUSTOMER_HOSTS
 from tests.orders.configs.config_orders import API_HOSTS as ORDER_HOSTS
@@ -153,10 +161,14 @@ def test_local_profile_overrides_inherited_docker_credentials(tmp_path, monkeypa
 
 @pytest.mark.unit
 def test_active_profile_selects_matching_endpoints_and_db_contract():
-    profile = (os.getenv("API_ENV") or os.getenv("ENV") or "test").lower()
+    profile = active_profile()
     assert get_config(reload=True).ENV.lower() == profile
-    assert get_api_host("customers") == EXPECTED_REST_HOSTS[profile]
-    assert get_graphql_host() == EXPECTED_GRAPHQL_HOSTS[profile]
+    assert get_api_host("customers") == local_stack_url(
+        profile, EXPECTED_REST_HOSTS[profile]
+    )
+    assert get_graphql_host() == local_stack_url(
+        profile, EXPECTED_GRAPHQL_HOSTS[profile]
+    )
 
     db_env_names = {
         "host": "DB_HOST",

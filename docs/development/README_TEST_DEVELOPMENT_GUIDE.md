@@ -1831,6 +1831,8 @@ tests/
 
 ## 12. 🏷️ Marker Strategy
 
+To run existing tests by marker, see the [test commands and marker reference](../getting-started/README_TEST_EXECUTION_GUIDE.md).
+
 Markers are labels pytest uses to select tests. They describe different
 dimensions, so combine them when each label is useful:
 

@@ -4,8 +4,8 @@ Environment-specific GraphQL endpoint configuration.
 This module defines the public GraphQL endpoint for each
 supported execution environment.
 
-GraphQL endpoint URLs are static, public configuration.
-They are selected using the active API_ENV from runtime_config.py.
+The public endpoint templates are selected using API_ENV. Host pytest also
+uses the checkout's published WordPress port to reach the correct /graphql route.
 
 This module must not:
 - read environment variables directly
@@ -15,6 +15,7 @@ This module must not:
 - contain pytest logic
 """
 
+from EcommerceAPI.src.configs.config_loader import local_stack_url
 from EcommerceAPI.src.configs.runtime_config import get_config
 
 
@@ -26,7 +27,7 @@ GRAPHQL_HOSTS = {
     #     Runs directly on the host machine.
     #
     # WordPress:
-    #     Runs inside Docker and exposes port 8080 to the host.
+    #     Publishes port 8080 by default. A named stack may publish a different port.
     # ------------------------------------------------------------------
     "test": "http://localhost:8080/graphql",
     # ------------------------------------------------------------------
@@ -72,8 +73,10 @@ def get_graphql_host() -> str:
     """
     Return the GraphQL endpoint for the active execution environment.
 
-    The active environment is resolved centrally by runtime_config.py.
-    This module does not read API_ENV or ENV directly.
+    GraphQL is served by the same WordPress site as the REST API. Host pytest
+    must use the same published port for both, otherwise a run against a second
+    worktree could send GraphQL requests to the first site's database. Inside
+    the Docker runner, the endpoint is http://wordpress/graphql.
     """
 
     env = get_config().ENV.lower()
@@ -83,4 +86,4 @@ def get_graphql_host() -> str:
             f"ENV='{env}' missing from GRAPHQL_HOSTS in config_graphql.py"
         )
 
-    return GRAPHQL_HOSTS[env]
+    return local_stack_url(env, GRAPHQL_HOSTS[env])

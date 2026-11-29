@@ -90,6 +90,26 @@ fails with an explicit version error rather than silently continuing.
 
 ---
 
+### Python in Git worktrees
+
+A worktree is another checkout of the same Git repository. It shares Git history and hooks, while its source files, `.env` and `.venv` live in its own directory. For example, create a worktree for a second task and install its dependencies there:
+
+```bash
+git worktree add -b feature/orders-check ../orders-check origin/main
+cd ../orders-check
+make install
+```
+
+Point your IDE at this checkout's `.venv`. Activate it using the commands below. To verify the editable installation from Git Bash or another activated shell:
+
+```bash
+python -I -c "import EcommerceAPI; print(EcommerceAPI.__file__)"
+```
+
+The printed path should be inside the current checkout. An editable installation refers to a source directory, so reinstalling a different checkout into a shared environment can redirect imports for both branches. Use one environment per worktree for local development. Linked worktrees share the Git hooks installed by the primary checkout. Run `python -m pre_commit run` in the active worktree to check staged changes with its Python.
+
+For Docker-only execution you can skip Python installation. To run two suites at once, give each checkout its own WordPress and MySQL instance. Follow the [concurrent stacks walkthrough](../ci/README_DOCKER_INFRASTRUCTURE.md#concurrent-worktrees-on-one-machine).
+
 ### 🧑‍💻 Manual virtual-environment activation — optional
 
 You only need to activate `.venv` if you want to run `python`, `pytest`, or
@@ -240,14 +260,14 @@ Playwright UI tests require the provisioned Docker/CI environment. With the
 project virtual environment active, the requested Orders REST selection is:
 
 ```bash
-API_ENV=local pytest -m orders -n auto
+API_ENV=local pytest tests/orders/api -m orders -n auto
 ```
 
 In PowerShell, run:
 
 ```powershell
 $env:API_ENV = "local"
-.\.venv\Scripts\python.exe -m pytest -m orders -n auto
+.\.venv\Scripts\python.exe -m pytest tests/orders/api -m orders -n auto
 Remove-Item Env:API_ENV
 ```
 
@@ -290,57 +310,11 @@ suspecting a missing dependency.
 
 ## ⚡ Running tests (recommended commands)
 
-- Show pytest config (turn off live logging to see pytest trace clearly):
-```bash
-pytest -o log_cli=false --trace-config
-```
-
-- See discovery:
-```bash
-pytest --collect-only -q tests/
-```
-
-- Run the whole suite (quiet):
-```bash
-pytest -q
-```
-
-- Run a single service folder:
-```bash
-pytest tests/customers -q
-```
-
-- Run a single file (verbose):
-```bash
-pytest tests/customers/api/test_get_customer.py -q -vv
-```
-
-- Run a single test function:
-```bash
-pytest tests/customers/api/test_create_customer.py::test_name -q -vv
-```
-
----
+Open the [test commands and marker reference](../getting-started/README_TEST_EXECUTION_GUIDE.md) to pick a runner, preview the matching tests and run a file, a single case or a suite. For your first host smoke run, prepare the site once using the Quick Setup above. For repeat Docker runs against that site, choose reuse mode.
 
 ### ⚛️ GraphQL tests
 
-GraphQL tests use the same Dockerized WordPress/WooCommerce environment
-as the rest of the API test suite.
-
-Run the Product GraphQL suite with:
-
-```bash
-pytest tests/catalog/graphql/ -v
-```
-
-Run GraphQL contract tests with:
-
-```bash
-pytest -m "graphql and contract" -v
-```
-For GraphQL architecture, authentication and test development, see:
-
-[GraphQL Testing Guide](../development/README_GRAPHQL_TESTING_GUIDE.md)
+Product and shared contract selections are in [Common pytest selections](../getting-started/README_TEST_EXECUTION_GUIDE.md#6-run-api-graphql-ui-and-shared-suites). REST and GraphQL use the same provisioned WordPress site. For authentication and writing tests, see the [GraphQL Testing Guide](../development/README_GRAPHQL_TESTING_GUIDE.md).
 
 ---
 
@@ -367,79 +341,8 @@ pytest --collect-only -vv tests/
 
 For most developers, the Makefile provides the recommended interface.
 
-### Start the local environment
+For a first Docker run, follow [Dockerized test execution](../getting-started/README_TEST_EXECUTION_GUIDE.md#3-dockerized-test-execution). Choose managed for a disposable site or reuse to keep the database between runs. The guide covers the default image build, automatic named-stack builds and final teardown.
 
-```bash
-make run
-```
-
-This command automatically:
-
-- Creates `.env` (if required)
-- Starts Docker
-- Provisions WordPress
-- Installs WooCommerce
-- Generates REST API credentials
-- Creates (or reuses) `.venv` and installs the Python framework into it
-- Prepares the local test environment
-
-
- **⚠️ Running multiple local environments**
-
- `make run` is idempotent when used with the same project environment, so `make down` is **not required before every `make run`**.
-
- However, the Docker environment uses fixed host ports. If you have another TestEcommerceAPI checkout running on the same machine (for example, a development checkout and a separate clean/public checkout), stop the other environment first:
-
- ```bash
- make down
- ```
-
- Then run `make run` from the environment you want to use.
-
-This prevents port conflicts and ensures that Docker commands are operating on the intended project environment.
-
-
-
-### Execute the test suite
-
-```bash
-make test
-```
-
-To run pytest inside Docker against the WooCommerce site you prepared with
-`make run`, build the runner image and use the running site:
-
-```bash
-# Build before the first run. Rebuild after changing tests or dependencies.
-docker build -t ecommerceapi-test-runner .
-
-# Repeat this command while the site is running
-make test-docker DOCKER_INFRA=reuse
-```
-
-If you are starting with no running project containers, use
-`make up && make setup` once before the first reuse run. For a single run
-with automatic cleanup, follow the managed example in the
-[Docker Infrastructure Guide](../ci/README_DOCKER_INFRASTRUCTURE.md#run-it-with-make).
-
-**Reuse and test data:** The WordPress/MySQL containers and database remain
-available, but pytest still runs its normal fixture teardown. Test-created
-customers, products, orders, or coupons may be removed; some untracked records
-may remain. Seeded baseline data is intended to persist. This applies whether
-or not you use `-n auto`. After URL restoration, inspect the site at
-`http://localhost:8080` or `http://localhost:8080/wp-admin`. See the
-[Docker Infrastructure Guide](../ci/README_DOCKER_INFRASTRUCTURE.md)
-for details.
-
-### Clean up after the last host or reuse run
-
-When you are ready to remove the site's test database and containers, run:
-
-```bash
-make down
-```
-
----
 ### 🎭 Playwright UI tests
 
 The project includes a Playwright UI test layer.
@@ -473,26 +376,7 @@ For the complete UI architecture and development rules, see:
 
 ---
 
-### Advanced Docker usage
-
-Direct Docker Compose commands remain available for advanced
-development, debugging, or CI troubleshooting.
-
-For example:
-
-```bash
-docker compose -f docker-compose.matrix.yml build
-
-docker compose -f docker-compose.matrix.yml \
-    --profile customers up \
-    --abort-on-container-exit \
-    --remove-orphans
-```
-
-These commands are primarily intended for framework development and
-pipeline debugging rather than day-to-day testing.
-
----
+For named projects, published ports, locks and interrupted runs, see [Docker infrastructure](../ci/README_DOCKER_INFRASTRUCTURE.md#concurrent-worktrees-on-one-machine).
 
 ## CI notes (summary)
 
