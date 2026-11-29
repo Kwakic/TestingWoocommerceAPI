@@ -765,7 +765,7 @@ Build the runner image from the repository root before the first run. On Windows
 docker build -t ecommerceapi-test-runner .
 ```
 
-**Reuse WooCommerce for several test runs**
+### Reuse WooCommerce for several test runs
 
 1. Check this project's services:
 
