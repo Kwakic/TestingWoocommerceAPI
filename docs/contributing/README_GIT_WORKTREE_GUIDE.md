@@ -218,7 +218,7 @@ make up && make setup
 make test-docker DOCKER_INFRA=reuse PYTEST_ARGS='tests/orders/api -m smoke -n 2'
 ```
 
-The first command writes the worktree's local settings. The second starts and provisions its site. Repeat the third command with any selection while the site is running. In this example, the second site is at `http://localhost:8081`. The named runner builds from this worktree. Find host, Docker and CI examples in the [test commands and marker reference](../getting-started/README_TEST_EXECUTION_GUIDE.md).
+The first command writes the worktree's local settings. The second starts and provisions its site. Repeat the third command with any selection while the site is running. In this example, the second site is at `http://localhost:8081`. The named runner builds from this worktree. See [After Phase 3.1 — TestEcommerceAPI in practice](#after-phase-31) in Section 8 for both worktrees, and the [Test Execution Guide](../getting-started/README_TEST_EXECUTION_GUIDE.md) for host, Docker and CI commands.
 
 **Other repositories.** Follow their documented setup. A common template-based workflow is described below.
 
@@ -304,6 +304,74 @@ Git normally refuses to check out the same local branch in multiple worktrees. D
 ## 🐍 5. A — Independent Python virtual environment
 
 **Recommended default for host-based development.** Each worktree has its own installed dependencies and can use a different approved Python version if necessary.
+
+### 🧠 How independent virtual environments work
+
+Suppose you have two worktrees with independently created Python virtual
+environments:
+
+```text
+TestEcommerceAPI/                 TestEcommerceAPI-isolation/
+    |                                       |
+    .venv/                                  .venv/
+    Python environment A                    Python environment B
+    Own dependencies                        Own dependencies
+    Own editable installation               Own editable installation
+```
+
+Both folders are called `.venv`, but they are separate environments in separate
+directories. Git does not create or copy them when you create a worktree.
+
+Once both environments have been created and their dependencies installed,
+open a separate terminal for each worktree. For example, in Windows Git Bash:
+
+**Terminal A — Original project:**
+
+```bash
+cd ~/TestEcommerceAPI
+source .venv/Scripts/activate
+```
+
+**Terminal B — Linked worktree:**
+
+```bash
+cd ~/TestEcommerceAPI-isolation
+source .venv/Scripts/activate
+```
+
+You execute exactly the same activation command in both directories, but each
+activates its own environment. The reason is that `.venv/Scripts/activate` is
+a relative path: it refers to the `.venv` inside the current directory.
+
+Activation does not create a new environment or change the other terminal.
+It adjusts the current terminal's `PATH` so commands such as `python` use the
+selected environment. Both terminals may display `(.venv)` even though their
+Python environments are different.
+
+To verify which environment is active, run this in either terminal:
+
+```bash
+python -c "import sys; print(sys.executable)"
+```
+
+| Terminal | Expected interpreter (path suffix) |
+| --- | --- |
+| A | `TestEcommerceAPI/.venv/Scripts/python.exe` |
+| B | `TestEcommerceAPI-isolation/.venv/Scripts/python.exe` |
+
+Installing or upgrading a dependency in B's independent environment does not
+change A's installed packages. Each editable installation should also point
+to its own checkout.
+
+**Important:** `cd` alone does not switch or deactivate a Python virtual
+environment. When moving between worktrees in the same terminal, run
+`deactivate` if an environment is active, enter the other worktree, and
+activate its own environment. Alternatively, keep a separate terminal for
+each worktree.
+
+If you only run tests inside Docker, the test runner uses its own container
+runtime rather than the host `.venv`. Host-side tools and pre-commit hooks
+that run Python may still require a correctly prepared host environment.
 
 ### Step 1 — Check the Python version and create a fresh environment
 
@@ -409,7 +477,12 @@ This assumes a configured `smoke` marker and a correctly provisioned target. A s
 When returning to the worktree, activate its existing `.venv`; do not recreate it every time.
 
 ```bash
-source .venv/bin/activate    # Linux / WSL / macOS
+# Linux / WSL / macOS
+source .venv/bin/activate
+
+# OR Windows Git Bash (native Windows Python)
+# source .venv/Scripts/activate
+
 python -m pip check
 ```
 
@@ -601,7 +674,130 @@ They solve different problems. A virtual environment isolates installed Python p
 
 This is a recommended architecture, not a universal rule that every enterprise must use Docker. Some organizations provision ephemeral environments with Kubernetes, VM-based runners or internal environment platforms. The same isolation and reproducibility principles apply.
 
-### 🧪 Example: two tickets, two simultaneous test runs
+<a id="after-phase-31"></a>
+### 🐳 After Phase 3.1 — TestEcommerceAPI in practice
+
+Phase 3.1 introduces independently configured local Docker stacks. Two worktrees on the same machine can run tests at the same time, each against its own WooCommerce installation and MySQL database. Both checkouts must contain the parallel-stack implementation.
+
+The following example uses two named stacks, `qa-a` and `qa-b`, with two pytest workers in each test session. The published ports shown in the diagram are **host ports**; inside Docker, each runner uses its own network and service endpoints.
+
+```mermaid
+flowchart TB
+    G["Shared Git repository"] --> A["Worktree A"]
+    G --> B["Worktree B"]
+    subgraph EA["Environment A — Docker: qa-a"]
+        direction TB
+        LA["Environment A lock"] --> RA["Test runner A — 2 pytest workers"]
+        RA --> WA["WordPress A — localhost:8080"]
+        WA --> DA["MySQL A — localhost:3306"]
+        RA --> OA["Own test data, logs and reports A"]
+    end
+    subgraph EB["Environment B — Docker: qa-b"]
+        direction TB
+        LB["Environment B lock"] --> RB["Test runner B — 2 pytest workers"]
+        RB --> WB["WordPress B — localhost:8081"]
+        WB --> DB["MySQL B — localhost:3307"]
+        RB --> OB["Own test data, logs and reports B"]
+    end
+    A --> LA
+    B --> LB
+```
+
+| Resource | Worktree A | Worktree B |
+| --- | --- | --- |
+| Example directory | `TestEcommerceAPI/` | `TestEcommerceAPI-isolation/` |
+| Stack identity | `qa-a` | `qa-b` |
+| WordPress (from host) | `http://localhost:8080` | `http://localhost:8081` |
+| MySQL (from host) | `127.0.0.1:3306` | `127.0.0.1:3307` |
+| Host pytest profile | `API_ENV=test` | `API_ENV=test` |
+| Containerized pytest profile | `API_ENV=docker` (set by Make) | `API_ENV=docker` (set by Make) |
+| Python environment for host development | Own `.venv` | Own `.venv` |
+| Docker test runner | Built from checkout A | Built from checkout B |
+| Parallel workers in this example | `-n 2` | `-n 2` |
+| Lock | Protects environment A | Protects environment B |
+| Network, database and test data | Independent | Independent |
+| Logs, Allure results and UI artifacts | Local to checkout A | Local to checkout B |
+
+#### Step 1 — Configure each fresh checkout once
+
+Open a separate Git Bash terminal in each worktree. Check `pwd` and `git branch --show-current` before configuring it. Use free ports and unique stack identities. Configure fresh named stacks before any setup creates `.env` or `wp-data/`.
+
+**Terminal A — original checkout, if fresh:**
+
+```bash
+cd ~/TestEcommerceAPI
+make configure-stack STACK_ID=qa-a WP_PORT=8080 MYSQL_HOST_PORT=3306
+```
+
+**Terminal B — linked worktree:**
+
+```bash
+cd ~/TestEcommerceAPI-isolation
+make configure-stack STACK_ID=qa-b WP_PORT=8081 MYSQL_HOST_PORT=3307
+```
+
+`make configure-stack` saves the local settings for that checkout. You do not need to repeat it for every test run. If A already has a provisioned default stack on ports 8080 and 3306, keep its existing identity and configure only B; the named `qa-a` example is for a fresh checkout. Do not reconfigure a running stack merely to rename it.
+
+#### Step 2 — Choose how to execute tests
+
+Run one of the following alternatives in each terminal, using that terminal's own checkout and configuration.
+
+**Option 1: Dockerized runner — managed mode (default).** Start with no existing containers for the selected stack. No host `.venv` is required. Run the same command in both terminals:
+
+```bash
+make test-docker PYTEST_ARGS='-m regression -n 2'
+```
+
+Make provisions the selected stack, runs the tests using the appropriate checkout's runner image, preserves the reports and tears down its managed infrastructure. A managed run must not take over an already existing stack.
+
+**Option 2: Dockerized runner — reuse mode.** Useful when repeatedly developing or debugging tests. In each checkout, prepare its stack once if it is not already provisioned:
+
+```bash
+make up && make setup
+```
+
+Then run tests in both terminals:
+
+```bash
+make test-docker DOCKER_INFRA=reuse PYTEST_ARGS='-m regression -n 2'
+```
+
+The selected infrastructure remains running after the tests. Repeat the test command as needed. When finished, use `make down` from the checkout that owns that stack, after its tests have stopped and the data is no longer needed. Reuse retains infrastructure, not necessarily test-created records; normal fixture cleanup still applies.
+
+**Option 3: Host-based pytest.** For local development, create or prepare the independent `.venv` in each worktree with `make install`. Start and provision that worktree's application with `make up && make setup` if needed. With its own `.venv` active (see Section 5), execute the same command in both terminals:
+
+```bash
+API_ENV=test python -m pytest -m regression -n 2
+```
+
+The local configuration determines the correct application and database ports. You can also use `make test` for a full host-based run against the prepared environment.
+
+#### Step 3 — Understand how the correct worktree and stack are selected
+
+**`API_ENV=test` and `API_ENV=TEST` do not select different worktrees or Docker stacks.** Following the Phase 3.1 lock correction, the two spellings are equivalent for host-based testing and must acquire the same lock when targeting the same environment. Use the lowercase `test` spelling consistently in commands and documentation.
+
+| Setting or action | What it selects |
+| --- | --- |
+| Current directory (`cd` into a worktree) | Source code, local configuration and output paths |
+| `STACK_ID=qa-a` / `STACK_ID=qa-b` during `make configure-stack` | Local Docker stack identity |
+| `WP_PORT` and `MYSQL_HOST_PORT` | Published host ports for that stack |
+| `API_ENV=test` | Host-based pytest against the configured Docker application |
+| `API_ENV=docker` | Containerized pytest profile; Make sets it for `make test-docker` |
+| `DOCKER_INFRA=managed` / `reuse` | Infrastructure lifecycle policy, not stack identity |
+| `-m regression` | Tests to collect based on their markers |
+| `-n 2` | Two pytest-xdist workers within one session |
+
+For example, the identical `API_ENV=test python -m pytest -m regression -n 2` command in A and B targets different environments because each worktree has different saved stack settings, **not** because the profile name has changed.
+
+The execution lock protects the actual target environment: conflicting sessions against the same environment must not run together, even if they originate from different worktrees or use different host-profile capitalization. Independent stacks can run concurrently. This is separate from pytest-xdist parallelism within each session. Named stacks also validate their expected routing and loopback bindings. Do not bypass these safeguards with arbitrary endpoint overrides or manually remove a lock while a runner is active. The local locking design is not a distributed lock across hosts; mixed Windows/WSL execution is subject to the documented coordination limitations.
+
+See the [Test Execution Guide](../getting-started/README_TEST_EXECUTION_GUIDE.md) for all test selections and execution modes, and the [Docker Infrastructure Guide](../ci/README_DOCKER_INFRASTRUCTURE.md) for stack lifecycle, locking and interrupted-run recovery.
+
+> **Enterprise principle:** Choose the checkout by its directory, the application environment by its explicit stack configuration, and the tests by pytest selectors. Keep each of these decisions independent.
+
+### 🧪 Generic example for other repositories: two tickets, two simultaneous test runs
+
+The remainder of this example illustrates a generic Compose architecture. For TestEcommerceAPI, prefer the supported Makefile commands above rather than substituting these generic service names and variables.
 
 ```text
                     Shared Git object store and refs
@@ -928,6 +1124,7 @@ These are complementary layers. For host-based development, maintain an independ
 - [Git Workflow Handbook](../ci/README_GIT_WORKFLOW_HANDBOOK.md)
 - [Docker infrastructure](../ci/README_DOCKER_INFRASTRUCTURE.md)
 - [QA developer onboarding](../getting-started/README_QA_DEVELOPER_ONBOARDING.md)
+- [Test Execution Guide](../getting-started/README_TEST_EXECUTION_GUIDE.md)
 - [Python packaging and project configuration](README_PYPROJECT.md)
 - [Environment configuration](../framework/README_ENVIRONMENT_CONFIG_GUIDE.md)
 - [Git worktree reference](https://git-scm.com/docs/git-worktree)
