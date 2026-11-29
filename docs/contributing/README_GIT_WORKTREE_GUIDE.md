@@ -218,7 +218,7 @@ make up && make setup
 make test-docker DOCKER_INFRA=reuse PYTEST_ARGS='tests/orders/api -m smoke -n 2'
 ```
 
-The first command writes the worktree's local settings. The second starts and provisions its site. Repeat the third command with any selection while the site is running. In this example, the second site is at `http://localhost:8081`. The named runner builds from this worktree. Find host, Docker and CI examples in the [test commands and marker reference](../../tests/README.md#choose-the-environment-and-test-selection).
+The first command writes the worktree's local settings. The second starts and provisions its site. Repeat the third command with any selection while the site is running. In this example, the second site is at `http://localhost:8081`. The named runner builds from this worktree. Find host, Docker and CI examples in the [test commands and marker reference](../getting-started/README_TEST_EXECUTION_GUIDE.md).
 
 **Other repositories.** Follow their documented setup. A common template-based workflow is described below.
 

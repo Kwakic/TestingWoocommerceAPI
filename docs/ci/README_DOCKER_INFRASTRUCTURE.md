@@ -235,32 +235,7 @@ workflow commands.
 `make run` is idempotent when used with the same project environment.
 You do **not** need to run `make down` before every `make run`.
 
-However, this project uses fixed host ports for its Docker services
-(WordPress: `8080`, MySQL: `3306`). Therefore, two separate
-TestEcommerceAPI environments cannot normally run simultaneously on the
-same machine.
-
-For example, if you have both a development checkout and a separate
-public/clean checkout using the same Docker Compose configuration, make
-sure only one environment is running at a time:
-
-```bash
-make down
-```
-
-Then, from the environment you want to use:
-
-```bash
-make run
-```
-
-This avoids port conflicts and prevents commands from one repository
-from accidentally interacting with containers belonging to another
-checkout.
-
-> ⚠️ Important: `make down` is a precaution when switching between
-separate local environments. It is not required before every
-make run.
+The default project uses host ports WordPress: `8080` and MySQL: `3306`. Give each additional checkout a named stack and unused ports to run side by side. Follow [Concurrent worktrees on one machine](#concurrent-worktrees-on-one-machine).
 
 
 ---
@@ -515,6 +490,8 @@ baseline product images without creating duplicate baseline products.
 
 ## 8. 🚦 Four test execution scenarios
 
+Use the [Test Execution Guide](../getting-started/README_TEST_EXECUTION_GUIDE.md) for runner commands and pytest selections. This section describes what happens to the application, database and artifacts.
+
 The project supports four execution scenarios. Three use the Docker Compose stack; WAMP is an existing external WordPress/WooCommerce/MySQL installation and does not require Docker orchestration. **For framework development, the recommended starting point is Docker Host-Based Execution.**
 
 1. **WAMP REST Execution** — Host pytest against the existing WAMP installation (`API_ENV=local`).
@@ -671,7 +648,7 @@ This is an additional execution option. It is not necessary for every test chang
 
 #### How it works
 
-1. Build the test-runner image from the project's `Dockerfile` before the first run (then rebuild after image inputs change).
+1. For the default stack, build the runner from the project's `Dockerfile` before the first run and after its inputs change. A named stack builds automatically.
 2. By default, `make test-docker` uses managed mode: it starts the WooCommerce infrastructure and provisions WordPress, plugins, credentials and test data.
 3. Alternatively, `DOCKER_INFRA=reuse` requires an already running, provisioned Compose stack and leaves it running after the tests.
 4. The target starts a temporary test-runner container on the active Compose network.
@@ -685,21 +662,13 @@ Inside a Docker network, containers should use service names such as `wordpress`
 | Feature | Managed (`DOCKER_INFRA=managed`) | Reuse (`DOCKER_INFRA=reuse`) |
 |---|---|---|
 | Infrastructure | Starts and provisions a new Compose stack | Uses an existing, provisioned Compose stack |
-| Existing stack | Refuses to take over an already-running stack | Requires an already-running stack |
+| Existing stack | Refuses to take over existing containers, including stopped ones | Requires an already-running stack |
 | Test execution | Runs the full suite or selected tests | Runs the full suite or selected tests |
-| After pytest | Make removes the stack it started and its MySQL volume. | WordPress and MySQL keep running. The same database is available for the next run until you run `make down`. |
+| After pytest | Make removes its stack and MySQL volume once the original WordPress URLs are restored. If restoration fails, it keeps the stack available for [recovery](#recover-an-interrupted-docker-run). | WordPress and MySQL keep running. The same database is available for the next run until you run `make down`. |
 | Test records | Pytest attempts to remove registered records before Make removes the database. | Pytest performs the same cleanup. Seeds and any leftover records can persist across runs. |
 | Best for | Clean, isolated test execution | Repeated testing during development |
 
-**Examples:**
-
-```bash
-# Managed mode (default)
-make test-docker PYTEST_ARGS='-m customers'
-
-# Reuse an existing provisioned environment
-make test-docker DOCKER_INFRA=reuse PYTEST_ARGS='-m customers'
-```
+For commands and pytest selections see [Dockerized test execution](../getting-started/README_TEST_EXECUTION_GUIDE.md#3-dockerized-test-execution).
 
 #### Inspect test data after a run
 
@@ -719,103 +688,21 @@ An ordinary test failure still allows pytest to run teardown for active fixtures
 
 #### ⚠️ Important: What happens when you change code?
 
-The current Dockerfile copies the framework and tests into the Docker image during the build process. Therefore, the image contains a **snapshot of the source code at build time**.
-
-If you modify a test, fixture, pytest plugin, framework module, or dependency on your computer, the existing Docker image will not automatically include those changes.
-
-**Rebuild the Docker image after modifying the source code:**
-
-```bash
-docker build -t ecommerceapi-test-runner .
-```
-
-Then execute your tests:
-
-```bash
-make test-docker PYTEST_ARGS='-m customers'
-```
-
-**How do you know when to rebuild?**
-
-- Rebuild after changing tests, fixtures, framework modules, the Dockerfile, dependencies, or other files copied into the image.
-- You do **not** need to rebuild just to change pytest selection arguments (for example, `-m customers` or `-n auto`).
-- If you are unsure whether the image includes your latest changes, rebuild. Docker can reuse unchanged build layers.
-
-To inspect uncommitted local changes, run:
-
-```bash
-git status --short
-```
-
-This is useful for seeing modified files, but **a clean Git status does not prove the image is current**. You may have committed or pulled changes *after* the image was built. The current setup does not automatically compare source revisions with the image's contents.
-
-For faster development, use **Host-Based Execution**, where pytest executes the current files directly from your working directory:
-
-```bash
-pytest -m customers -n auto
-```
-
-A Docker development setup using source bind mounts or an IDE Dev Container could also make local code changes immediately available inside the container. However, the current `make test-docker` configuration mounts artifact directories only, not the source code.
+The image contains a snapshot of the tests and framework. The default stack uses the prebuilt image. A named stack builds its checkout before each Docker run and uses the resulting image ID. Host pytest uses the editable installation in its checkout.
 
 #### Run it with Make
 
-Build the runner image from the repository root before the first run. On Windows, use Git Bash.
-
-```bash
-docker build -t ecommerceapi-test-runner .
-```
+For the image build command and one-off execution, see [Dockerized test execution](../getting-started/README_TEST_EXECUTION_GUIDE.md#3-dockerized-test-execution). Managed mode provisions the site and removes its own stack after pytest. If URL restoration is pending, it retains the stack for [recovery](#recover-an-interrupted-docker-run).
 
 ### Reuse WooCommerce for several test runs
 
-1. Check this project's services:
-
-   ```bash
-   docker compose -f docker-compose.wp.yml ps
-   ```
-
-   If the list is empty, start the services and prepare WordPress, WooCommerce, credentials and test data once:
-
-   ```bash
-   make up && make setup
-   ```
-
-   If the site was already prepared (for example, by `make run`) and `wordpress` and `db` (MySQL) are running, go straight to step 2. Compose runs `wpcli` on demand for WordPress commands, so it can show as exited between runs.
-
-2. Run the full suite, or select tests with `PYTEST_ARGS`. Repeat either command while the services are running:
-
-   ```bash
-   # Full suite
-   make test-docker DOCKER_INFRA=reuse
-
-   # Only Orders API tests
-   make test-docker DOCKER_INFRA=reuse PYTEST_ARGS='tests/orders/api -n auto'
-   ```
-
-   After each run, Docker removes the test-runner container and the target restores the site's original URLs. WordPress and MySQL stay running for the next selection.
-
-3. When you have finished using the environment and can discard its test database, clean it up:
-
-   ```bash
-   make down
-   ```
-
-   This removes the project's containers, network and database volume. Host files in `wp-data/`, `reports/` and `test-results/` survive cleanup.
-
-**Run once with automatic cleanup (managed mode)**
-
-Start with this project's Compose containers removed. Run `make test-docker` for the full suite, or run a selection directly:
-
-```bash
-make test-docker PYTEST_ARGS='-m "orders and smoke" -n auto'
-```
-
-Make starts and prepares the stack, runs pytest, then automatically runs `make down` after the tests pass or fail. It also attempts cleanup if startup or setup fails. If the project already has containers, managed mode stops before setup and leaves them alone.
+Reuse requires running, provisioned WordPress and MySQL services. WP-CLI runs on demand and can appear as exited. See [provision once, run many times](../getting-started/README_TEST_EXECUTION_GUIDE.md#reuse-provision-once-run-many-times) for setup, test selection and final cleanup. After `make down`, host files in `wp-data/`, `reports/` and `test-results/` remain.
 
 Both modes discover the network and database credentials from the running Compose stack. The runner receives `.env` settings with explicit Docker overrides including `API_ENV=docker`, `DB_HOST=db` and `DB_PORT=3306`. The target disables Allure HTML generation inside the image, which lacks the Allure CLI.
 
 Both modes use `docker run --rm` and mount the host artifact directories so test output survives removal of the runner container.
 
-Host pytest sessions, `make run` and `make test-docker` use a repository-local execution lock. This prevents concurrent host and Docker test runs from using the same mutable WooCommerce environment while the Docker runner temporarily changes WordPress URLs. The lock is released on normal completion and on handled interruption. If a process is forcibly terminated, it can leave the lock and, if termination happened during the temporary URL change, the Docker hostname in WordPress settings. Verify that no test or Make workflow is still running, remove the stale `.test-execution.lock/`, and restore the original WordPress URLs before retrying host-based tests. Direct `make up`, `make setup`, `make down` and `make clean` are blocked while a test workflow owns the lock. Run Make targets from Git Bash on Windows.
+Host pytest and Make acquire the same project lock. A second execution reports the lock path and exits. If a hard stop leaves the URLs switched or a lock in place, follow [Recover an interrupted Docker run](#recover-an-interrupted-docker-run).
 
 The recipe preserves the setup/pytest exit status through cleanup. GNU Make itself reports exit code `2` when any recipe fails; its error line includes the recipe's actual status (for example, `Error 7`).
 
@@ -835,6 +722,78 @@ mount. Rebuild the image after changing the Dockerfile or Playwright
 dependencies.
 
 `make run` remains the normal host-based development workflow. Use `make test-docker` when you want pytest to run inside the packaged image. See [Default Local Execution — Host-Based](#81--default-local-execution--host-based) for the standard workflow.
+
+#### Recover an interrupted Docker run
+
+A Docker test temporarily sets WordPress `home` and `siteurl` to `http://wordpress`. Before either update, Make writes the two original values independently to the checkout's private `.env.wp-url-recovery` file. It also records the Compose project and the original DB and WordPress container IDs. Git and Docker exclude this file. Restrict access to the checkout on shared machines.
+
+On ordinary teardown, Make restores and reads back both values under the project lock before removing the file. A failed restore keeps the file and site available, including in managed mode. A later lifecycle command encountering the file directs you to recovery. Recovery restores WordPress options only. After a hard kill, pytest can leave registered or unregistered test records in the database.
+
+1. **Identify the checkout and services.** Pause other work on the stack. From the owning checkout in Bash or Git Bash, inspect the first three lines of the record and compare them with Docker. The first line is the project. The next two are the DB and WordPress container IDs. Verify Docker's project and working-directory labels against this checkout. If the record is missing, belongs to another checkout, or the containers were replaced, preserve the files and investigate with the owner.
+
+   ```bash
+   record=.env.wp-url-recovery
+   project=$(sed -n '1p' "$record")
+   db=$(sed -n '2p' "$record")
+   site=$(sed -n '3p' "$record")
+   docker inspect -f '{{.Id}} {{.State.Status}} {{index .Config.Labels "com.docker.compose.project"}} {{index .Config.Labels "com.docker.compose.project.working_dir"}}' "$db" "$site"
+   docker compose -f docker-compose.wp.yml ps -a
+   ```
+
+2. **Check for a surviving runner.** Inspect running containers carrying the project label and all members of the project network. Check host pytest, Make, IDE and other developer sessions as well. If a runner is still doing useful work, let it finish. If its owner confirms it is abandoned, stop **only that verified runner ID** with `docker stop <runner-id>`, then check again. The original WordPress and DB containers must be running for recovery. If stopped, start only those verified original IDs after checking with their owner.
+
+   ```bash
+   docker ps --filter "label=ecommerceapi.test-project=$project"
+   network=$(docker network ls -q --filter "label=com.docker.compose.project=$project" --filter label=com.docker.compose.network=default)
+   docker network inspect -f '{{range .Containers}}{{println .Name}}{{end}}' "$network"
+   ```
+
+3. **Check the lock.** Use the exact lock path reported by Make. It is under the Windows Public directory for native Windows Python and Git Bash or under `/tmp` on Linux. Inspect its `owner.txt` for the checkout, token and PID. Use the native process list and, on Git Bash, `ps -W`. A missing PID alone cannot establish exclusive access. If the lock is confirmed stale, with every other owner and runner excluded, remove only its known files and empty directory. An unexpected file or owner requires investigation. Keep the URL record.
+
+   ```bash
+   # Set lock to the exact verified lock directory before running these commands.
+   cat "${lock:?}/owner.txt"
+   # Only after confirming the owner has stopped and the network is clear:
+   rm -f -- "$lock/runner.iid" "$lock/owner.txt"
+   rmdir -- "$lock"
+   ```
+
+4. **Restore and verify.** The recovery target reacquires the project lock, checks the checkout, original containers and network membership, restores the saved values and verifies both. If it refuses, retain the record and address the reported mismatch. A successful restore keeps the reused database and its contents. Use `make down` later only when you intend to discard that stack's database.
+
+   ```bash
+   make recover-urls
+   docker compose -f docker-compose.wp.yml run --rm --no-deps -T wpcli wp option get home --allow-root
+   docker compose -f docker-compose.wp.yml run --rm --no-deps -T wpcli wp option get siteurl --allow-root
+   ```
+
+#### Concurrent worktrees on one machine
+
+Use one checkout per active stack. Each checkout owns its source, `.env`, `wp-data/`, logs, Allure results and Playwright artifacts. Configure two **fresh** checkouts once, from their respective terminals. Choose four unused host ports. Named stacks publish WordPress and MySQL on IPv4 loopback only. Their Make targets require Docker Compose 2.24.4+ for model validation. Conflicting shell bind or port overrides are refused. Make checks the rendered port lists before startup and verifies every actual published binding before reuse. Direct host pytest checks the owning checkout and both live services for legacy as well as named stacks. Isolated unit and preflight selections do not require Docker.
+
+| Terminal | One-time command |
+| --- | --- |
+| A | `make configure-stack STACK_ID=qa-a WP_PORT=8080 MYSQL_HOST_PORT=3306` |
+| B | `make configure-stack STACK_ID=qa-b WP_PORT=8081 MYSQL_HOST_PORT=3307` |
+
+If your original checkout already runs the default project, keep it as A and configure only B. If you also create a named A alongside the default, choose different ports for A. Configuration writes the project name and ports to the checkout's ignored `.env`. Existing credentials or WordPress files are preserved if configuration is refused. Keep that file with the checkout. Plain `docker compose -f docker-compose.wp.yml ps` reads the same identity. A checkout without custom settings keeps the original project and ports.
+
+In **each terminal**, start the same command to run both selections concurrently:
+
+```bash
+make test-docker PYTEST_ARGS='-m regression -n 2'
+```
+
+Managed mode provisions and removes only its own stack. For repeated runs, use `make up && make setup`, then `make test-docker DOCKER_INFRA=reuse PYTEST_ARGS='-m regression -n 2'`. Use `make down` in the owning checkout when finished. Reuse leaves the database running while pytest still cleans up its registered records. Both named runners build the checkout's current files and run by image ID. Docker's build cache can be shared safely. No host Python installation is required for these commands.
+
+From A, the following checks two already provisioned stacks with real coupon tests and distinct database servers. Both stacks remain available afterwards:
+
+```bash
+bash scripts/check_parallel_stacks.sh ../checkout-b
+```
+
+Host pytest reaches WordPress at `http://localhost:<WP_PORT>` and MySQL on `127.0.0.1:<MYSQL_HOST_PORT>`. Inside Docker the same services are always `http://wordpress` and `db:3306`. Configure a separate checkout-local Python environment for host execution as described in [developer onboarding](../getting-started/README_QA_DEVELOPER_ONBOARDING.md#python-in-git-worktrees). Use the updated framework in every participating checkout. A second session against the same project must wait and retry once its lock is released. Make also checks which checkout owns existing containers. Run `make down` from the owner before moving or removing its worktree. Keep one stack within one OS and filesystem lock namespace. Git Bash and native Windows Python share the Windows Public lock location. Linux processes on the same host use /tmp. WSL uses its own Linux lock location. Windows and WSL, separate WSL distributions, VMs and remote hosts may share a Docker engine without sharing locks. Mixed-OS coordination is unsupported. Raw Docker commands bypass the Make guards.
+
+If Docker reports a port is already allocated, check running projects with `docker ps`. Pick unused ports for the new stack. To change a named stack's ports, first run `make down` from its owner, then update `WP_PORT`, `MYSQL_HOST_PORT` and the matching `DB_PORT` in its `.env` before reprovisioning. Keep `wp-data/` and artifact directories separate. On a shared machine, two suites still compete for CPU, memory and disk. Limit xdist workers for functional tests and reserve dedicated capacity for performance measurements. GitHub-hosted jobs already provision their own services. These local settings do not change the CI matrices, artifacts or quality gate.
 
 #### Configuration differences
 

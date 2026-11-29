@@ -171,7 +171,7 @@ make down
 
 ## 3. Dockerized test execution
 
-Here pytest runs **inside a test-runner container**, not on the host. Docker runs the application and database separately. A host `.venv` is not needed for the fully containerized test path with Phase 3.1 support.
+Here pytest runs **inside a test-runner container**, not on the host. Docker runs the application and database separately. A host `.venv` is not needed to run pytest inside Docker.
 
 ### Managed vs reuse
 
@@ -180,23 +180,23 @@ Here pytest runs **inside a test-runner container**, not on the host. Docker run
 | Before the run | Selected stack must not already have containers | Selected stack must be running and provisioned |
 | Provisioning | Make starts and provisions its own stack | Developer prepares the stack once |
 | Test command | `make test-docker` | `make test-docker DOCKER_INFRA=reuse` |
-| After normal completion/failure | Teardown attempts to remove owned infrastructure and database volume | Restores site URLs and leaves app/database running |
+| After normal completion/failure | Restores the site URLs, then removes the owned stack and database volume. A pending URL recovery keeps the stack available. | Restores site URLs and leaves app/database running |
 | Best use | Disposable validation | Repeated testing and debugging |
 | Reports | Host artifacts survive | Host artifacts survive |
 
-### Runner image: important version distinction
+### Build the Docker runner
 
 The Dockerfile copies source into the image. An existing image does not automatically see edits to host tests or framework code.
 
-- **Default/legacy workflow documented in the supplied Docker guide:** explicitly build the runner before the first run and after changes to its inputs:
+- **Default stack:** explicitly build the runner before the first run and after changes to its inputs:
 
   ```bash
   docker build -t ecommerceapi-test-runner .
   ```
 
-- **Phase 3.1 named-stack workflow:** configure the checkout's stack, then use `make test-docker`. The named runner builds from its own checkout, as documented in the [Git Worktree Guide](../contributing/README_GIT_WORKTREE_GUIDE.md). Do not manually use a shared mutable image tag for two concurrent branches.
+- **Named stack:** configure the checkout's stack, then use `make test-docker`. The named runner builds from its own checkout, as documented in the [Git Worktree Guide](../contributing/README_GIT_WORKTREE_GUIDE.md). Do not manually use a shared mutable image tag for two concurrent branches.
 
-The exact default-runner build behavior after Phase 3.1 must be checked against the merged Makefile; the supplied default Docker guide predates the named-stack changes. Do not assume the old global image tag applies to named stacks.
+Named stacks build before each Docker test run and execute the resulting image by ID. Both modes mount the checkout’s reports and test artifacts on the host.
 
 ### Managed: one disposable run
 
@@ -211,7 +211,7 @@ make test-docker PYTEST_ARGS='-m "orders and smoke" -n auto'
 make test-docker PYTEST_ARGS='tests/orders/api -m regression -n 2'
 ```
 
-Run these as alternatives, not prerequisites for each other. Each managed run provisions its own selected stack and attempts teardown after execution. It refuses to take over an already running environment; use reuse if you intentionally want to test that site.
+Run these as alternatives, not prerequisites for each other. Each managed run provisions its own selected stack and attempts teardown after execution. It refuses to take over a project with existing containers, including stopped containers; use reuse if you intentionally want to test that site.
 
 ### Reuse: provision once, run many times
 
@@ -232,7 +232,7 @@ make down
 
 Both modes use `PYTEST_ARGS` to pass normal pytest options. Use outer single quotes in Git Bash so that inner marker-expression double quotes reach pytest together. A Docker profile uses internal service names; `localhost` inside the runner refers to the runner itself.
 
-**Reuse preserves infrastructure, not all test-created records.** Fixture cleanup still deletes registered resources. Ordinary failures still allow teardown; a forced kill or host failure can leave a stale lock, leftover data or temporarily changed WordPress URLs. Consult the [Docker Infrastructure Guide](../ci/README_DOCKER_INFRASTRUCTURE.md) for the applicable recovery procedure, not generic Docker deletion commands.
+**Reuse preserves infrastructure, not all test-created records.** Fixture cleanup still deletes registered resources. Ordinary failures still allow teardown; a forced kill or host failure can leave a stale lock, leftover data or temporarily changed WordPress URLs. Consult the [interrupted-run instructions](../ci/README_DOCKER_INFRASTRUCTURE.md#recover-an-interrupted-docker-run) before running `make recover-urls`.
 
 ## 4. Existing WAMP installation
 
@@ -246,7 +246,7 @@ python -m pip install -e './EcommerceAPI[dev]'
 cp -n .env.wamp.example .env.wamp
 ```
 
-Do not overwrite an existing profile. Fill in REST URL, credentials and database connection in the ignored `.env.wamp` file. Then:
+Do not overwrite an existing profile. Fill in the credentials and DB connection in the ignored `.env.wamp` file and confirm that the configured local REST endpoint points to your WAMP site. Then:
 
 ```bash
 API_ENV=local pytest tests/orders/api -m orders -n 2
@@ -445,13 +445,13 @@ A worktree and `.venv` do not isolate application data. A Docker runner sharing 
 
 ### Two simultaneous checkouts
 
-Create separate worktrees/checkouts following the Git Worktree Guide. On fresh checkouts, choose a unique stack ID and free host ports **before** creating `.env` or `wp-data/`. If A already owns the default stack, leave its configuration alone; configure only B with distinct free ports. Never reconfigure an active stack just to resolve a conflict.
+Create separate worktrees/checkouts following the Git Worktree Guide. Named stacks require Docker Compose 2.24.4+ and publish only on IPv4 loopback. On fresh checkouts, choose a unique stack ID and free host ports **before** creating `.env` or `wp-data/`. If A already owns the default stack, leave its configuration alone; configure only B with distinct free ports. Never reconfigure an active stack just to resolve a conflict.
 
 | | Checkout A (fresh) | Checkout B (fresh) |
 |---|---|---|
-| Configuration | `make configure-stack STACK_ID=qa-a WP_PORT=8080 MYSQL_HOST_PORT=3306` | `make configure-stack STACK_ID=qa-b WP_PORT=8081 MYSQL_HOST_PORT=3307` |
-| Host WordPress | `http://localhost:8080` | `http://localhost:8081` |
-| Host MySQL | `127.0.0.1:3306` | `127.0.0.1:3307` |
+| Configuration | `make configure-stack STACK_ID=qa-a WP_PORT=8082 MYSQL_HOST_PORT=3308` | `make configure-stack STACK_ID=qa-b WP_PORT=8081 MYSQL_HOST_PORT=3307` |
+| Host WordPress | `http://localhost:8082` | `http://localhost:8081` |
+| Host MySQL | `127.0.0.1:3308` | `127.0.0.1:3307` |
 | Inside each runner | `wordpress` / `db:3306` | `wordpress` / `db:3306` |
 
 For host development, run `make install` independently in each checkout. Never copy or share a mutable `.venv`; editable installations must point to the checkout being tested. Docker-only execution needs no host `.venv`.
@@ -460,7 +460,7 @@ For host development, run `make install` independently in each checkout. Never c
 
 ```bash
 # Fresh checkout only; skip configuration if A already owns the default stack.
-make configure-stack STACK_ID=qa-a WP_PORT=8080 MYSQL_HOST_PORT=3306
+make configure-stack STACK_ID=qa-a WP_PORT=8082 MYSQL_HOST_PORT=3308
 make test-docker PYTEST_ARGS='-m regression -n 2'
 ```
 
@@ -471,7 +471,7 @@ make configure-stack STACK_ID=qa-b WP_PORT=8081 MYSQL_HOST_PORT=3307
 make test-docker PYTEST_ARGS='-m regression -n 2'
 ```
 
-Execute the test commands simultaneously after configuration. If A is already running, use reuse mode in A or deliberately stop its own stack before using managed mode. The configuration commands are one-time setup for fresh checkouts, not something to repeat for each run. These are the intended full-regression acceptance commands; the supplied validation report covers selected tests only. Use `-n 2` initially to avoid overloading a shared host.
+Execute the test commands simultaneously after configuration. If A is already running, use reuse mode in A or deliberately stop its own stack before using managed mode. The configuration commands are one-time setup for fresh checkouts, not something to repeat for each run. Use `-n 2` initially to avoid overloading a shared host.
 
 For repeated runs, use this sequence independently in **each** configured checkout:
 
@@ -482,7 +482,7 @@ make test-docker DOCKER_INFRA=reuse PYTEST_ARGS='tests/orders/api -m smoke -n 2'
 make down
 ```
 
-Alternatively, prepare each stack, install its own `.venv`, and run host pytest from its own checkout with `API_ENV=test`. Separate stacks allow concurrency; the environment-specific lock is intended to refuse conflicting ownership of the same stack. The initial validation report verified contention for named stacks, independent source and database records, and safe port-collision cleanup. Forced termination still needs the documented recovery procedure.
+Alternatively, prepare each stack, install its own `.venv`, and run host pytest from its own checkout with `API_ENV=test`. Direct host pytest and Make share the Compose project lock. Host tests validate the checkout and published WordPress and MySQL endpoints before live tests run. Git Bash and native Windows Python share a lock directory. Linux processes coordinate through the same /tmp directory. Use one OS environment per stack when working with Windows and WSL.
 
 ```mermaid
 flowchart TD
@@ -492,15 +492,15 @@ flowchart TD
     B --> LB[Environment lock B]
     LA -. protects .-> RA
     LB -. protects .-> RB
-    RA --> WA[qa-a WordPress: 8080]
+    RA --> WA[qa-a WordPress: 8082]
     RB --> WB[qa-b WordPress: 8081]
-    WA --> DA[(MySQL A: 3306 host)]
+    WA --> DA[(MySQL A: 3308 host)]
     WB --> DB[(MySQL B: 3307 host)]
     RA --> OA[Reports A]
     RB --> OB[Reports B]
 ```
 
-Do not run `docker system prune`, global volume removal or broad container deletion to stop one environment. Use the selected checkout's documented Make lifecycle and verify the identity before teardown. For architecture and exact recovery details, consult the Phase 3.1 version of the [Docker Infrastructure Guide](../ci/README_DOCKER_INFRASTRUCTURE.md).
+Do not run `docker system prune`, global volume removal or broad container deletion to stop one environment. Use the selected checkout's documented Make lifecycle and verify the identity before teardown. For architecture and exact recovery details, consult the [Docker Infrastructure Guide](../ci/README_DOCKER_INFRASTRUCTURE.md).
 
 ## 8. GitHub Actions and PR validation
 
@@ -593,7 +593,7 @@ Open `http://127.0.0.1:8000/` in your browser. Stop the server with Ctrl+C. If p
 
 Test fixtures track explicitly registered mutable resources and attempt cleanup even after ordinary failures. Look for API/UI cleanup banners and the aggregated **SESSION CLEANUP SUMMARY**. Review registered, deleted, missing, failed and skipped counts separately. A passing suite is not proof of complete data cleanup; unregistered records are outside the totals, and missing worker reports may produce partial totals.
 
-Infrastructure teardown is separate. Managed mode attempts to remove its owned stack; reuse mode preserves it until explicit teardown. Save evidence before removing a database that you need to inspect. See [test cleanup coverage](../../tests/README.md#when-test-records-are-deleted) and [Test Data Architecture](../development/README_TEST_DATA_ARCHITECTURE.md).
+Infrastructure teardown is separate. Managed mode removes its owned stack after URL restoration; an unresolved recovery record keeps it available. Reuse mode preserves it until explicit teardown. Save evidence before removing a database that you need to inspect. See [test cleanup coverage](../../tests/README.md#when-test-records-are-deleted) and [Test Data Architecture](../development/README_TEST_DATA_ARCHITECTURE.md).
 
 ### Troubleshooting
 
@@ -606,13 +606,13 @@ Infrastructure teardown is separate. Managed mode attempts to remove its owned s
 | Docker runner executes old source | Check runner build context/image identity; rebuild as required by the actual workflow |
 | Port already allocated | Verify running stacks and choose free ports for a fresh named checkout; do not stop an unrelated stack |
 | Lock contention | Wait for the active run to finish or use a distinct isolated environment; do not delete an active lock |
-| Interrupted execution | Verify no owning process remains, then use the version-specific stale-lock and WordPress URL recovery instructions |
+| Interrupted execution | Follow [Recover an interrupted Docker run](../ci/README_DOCKER_INFRASTRUCTURE.md#recover-an-interrupted-docker-run) to verify the checkout, owners and network before restoring both site URLs |
 | Slow or flaky concurrent runs | Reduce workers, check CPU/memory/disk, and isolate performance testing |
 | Missing Allure HTML | Verify raw results exist and the host Allure CLI is installed |
 
 ## 10. Makefile command reference
 
-Run from the intended repository/worktree root. These targets are the execution-related commands documented in the supplied project guides and Phase 3.1 validation; the branch's Makefile remains authoritative for all available targets and overrides.
+Run from the intended repository/worktree root. The [Makefile](../../Makefile) defines the targets and their overrides.
 
 | Command | Installs host dependencies | Provisions application | Runs tests | Lifecycle |
 |---|---|---|---|---|
@@ -622,9 +622,11 @@ Run from the intended repository/worktree root. These targets are the execution-
 | `make run` | Yes | Yes | Full suite | Host-based bootstrap, leaves stack available |
 | `make test` | Uses existing environment | No | Full suite | Uses configured profile |
 | `make test-ci` | Uses existing environment | No | Local full suite, clean Allure results | Not a remote CI run |
-| `make test-docker` | No host `.venv` for Phase 3.1 Docker-only path | Yes (managed) | Full or `PYTEST_ARGS` selection | Attempts owned stack teardown |
-| `make test-docker DOCKER_INFRA=reuse` | No host `.venv` for Phase 3.1 Docker-only path | No; requires ready stack | Full or `PYTEST_ARGS` selection | Keeps application running |
-| `make configure-stack STACK_ID=qa-b WP_PORT=8081 MYSQL_HOST_PORT=3307` | No | No | No | Phase 3.1, configure fresh checkout once |
+| `make test-docker` | No host `.venv` | Yes (managed) | Full or `PYTEST_ARGS` selection | Attempts owned stack teardown |
+| `make test-docker DOCKER_INFRA=reuse` | No host `.venv` | No; requires ready stack | Full or `PYTEST_ARGS` selection | Keeps application running |
+| `make configure-stack STACK_ID=qa-b WP_PORT=8081 MYSQL_HOST_PORT=3307` | No | No | No | Configure fresh checkout once |
+| `make guard-test-lock` | No | No | No | Checks whether the selected project is busy |
+| `make recover-urls` | No | No | No | Restores and verifies both saved WordPress URLs on the original stack |
 | `make down` | No | No | No | Removes selected services, network and database volume |
 | `make clean` | No | No | No | Destructive reset of selected local application data; verify ownership first |
 

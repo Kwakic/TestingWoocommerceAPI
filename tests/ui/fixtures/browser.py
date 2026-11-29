@@ -6,7 +6,6 @@ per-test diagnostics (including failure-only Trace Viewer output) while
 preserving a fresh isolated context and page for each test.
 """
 
-import os
 import re
 import shutil
 from collections.abc import Callable, Generator, Iterator
@@ -16,6 +15,8 @@ from pathlib import Path
 import pytest
 from playwright.sync_api import BrowserContext
 
+from EcommerceAPI.src.configs.config_loader import local_stack_url
+from EcommerceAPI.src.utils.env_utils import active_profile
 from tests.ui.config.config_ui import UI_HOSTS
 
 
@@ -30,10 +31,10 @@ def ui_base_url() -> str:
         ValueError: If ``API_ENV`` does not correspond to a configured UI
             environment.
     """
-    environment = os.getenv("API_ENV", "test")
+    environment = active_profile()
 
     try:
-        return UI_HOSTS[environment]
+        return local_stack_url(environment, UI_HOSTS[environment])
     except KeyError as exc:
         supported_environments = ", ".join(sorted(UI_HOSTS))
         raise ValueError(

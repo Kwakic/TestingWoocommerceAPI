@@ -87,7 +87,10 @@ repository = "https://github.com/yourusername/TestEcommerceAPI"
 # setuptools package discovery
 # =========================
 [tool.setuptools.packages.find]
-where = ["."]
+# This file sits inside the importable EcommerceAPI directory. Search its parent
+# so the package is discovered by name. Only directories with __init__.py qualify.
+where = [".."]
+namespaces = false
 include = ["EcommerceAPI*"]
 exclude = [
   "*.egg-info",      # Egg-info metadata

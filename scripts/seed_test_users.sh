@@ -70,7 +70,7 @@ set -euo pipefail
 
 export MSYS_NO_PATHCONV=1
 
-WP_HTTP_HOST="localhost:8080"
+WP_HTTP_HOST="localhost:${WP_PORT:-8080}"
 
 # --------------------------------------------------
 # Validate required configuration

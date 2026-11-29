@@ -12,7 +12,6 @@ These tests validate:
   when structured logging is enabled (best-effort, uses a temporary LOG_DIR).
 """
 
-import os
 import shutil
 import pytest
 import logging
@@ -20,6 +19,7 @@ from pathlib import Path
 
 
 from EcommerceAPI.src.utils import custom_logger
+from EcommerceAPI.src.utils.env_utils import active_profile
 
 pytestmark = [pytest.mark.preflight, pytest.mark.shared, pytest.mark.pr]
 
@@ -87,7 +87,7 @@ def test_last_structured_log_set_when_enabled(tmp_path, monkeypatch):
     assert last is None or isinstance(last, str)
     if last:
         # File should exist on disk (handler created it, the file may exist as empty until flushed)
-        env = (os.getenv("API_ENV") or os.getenv("ENV", "test")).lower()
+        env = active_profile()
         assert (tmp_path / "logs" / env / Path(last).name).exists()
 
     # Cleanup: unset envs to avoid leaking into other tests

@@ -52,7 +52,7 @@ Total tests matrix executed:
 = 48 security tests
 """
 
-import os
+from EcommerceAPI.src.utils.env_utils import active_profile
 import pytest
 import logging
 from typing import Any, Dict
@@ -172,7 +172,7 @@ def test_authentication_rejects_invalid_credentials(
     # --------------------------------------------------------------
     # Production safety guard
     # --------------------------------------------------------------
-    if os.getenv("ENV") == "prod" and method in ("post", "put", "delete"):
+    if active_profile() == "prod" and method in ("post", "put", "delete"):
         pytest.skip("Skipping destructive auth tests in production")
 
     # --------------------------------------------------------------

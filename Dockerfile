@@ -52,8 +52,9 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     build-essential gcc curl \
     && rm -rf /var/lib/apt/lists/*
 
-# Copy ONLY the installable framework
-COPY EcommerceAPI ./EcommerceAPI
+# Install dependencies from package metadata. The runtime copies the full
+# source below so a source-only edit can reuse the browser and dependency layers.
+COPY EcommerceAPI/pyproject.toml EcommerceAPI/README.md EcommerceAPI/__init__.py ./EcommerceAPI/
 
 # Upgrade tooling
 RUN pip install --upgrade pip setuptools wheel
@@ -94,7 +95,7 @@ COPY conftest.py ./conftest.py
 COPY EcommerceAPI ./EcommerceAPI
 COPY tests ./tests
 # Shared unit tests exercise the credential writer and manual CI selection.
-COPY scripts/write_env_credentials.sh ./scripts/write_env_credentials.sh
+COPY scripts/write_env_credentials.sh scripts/wordpress_urls.sh scripts/local_stack.sh ./scripts/
 COPY .github/scripts/generate_matrix.py ./.github/scripts/generate_matrix.py
 COPY .github/scripts/generate_codeowners.py ./.github/scripts/generate_codeowners.py
 COPY .github/CODEOWNERS ./.github/CODEOWNERS

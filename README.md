@@ -344,29 +344,11 @@ These commands start the Docker infrastructure and provision WordPress/WooCommer
 
 ### Step 3: Select and execute tests
 
-Once installation and provisioning are complete, execute the tests you need:
+Activate this checkout’s virtual environment and run an Orders smoke selection:
 
 ```bash
-# Full test suite
-pytest -n auto
-
-# Customers entity
-pytest -m customers -n auto
-
-# Products entity
-pytest -m products -n auto
-
-# Orders smoke tests
-pytest -m "orders and smoke" -n auto
-
-# Specific test directory
-pytest tests/orders/api -n auto
-
-# Single test
-pytest tests/orders/api/test_orders.py -v
+API_ENV=test python -m pytest tests/orders/api -m smoke
 ```
-
-Use `-m` to select tests by entity or marker, and `-n auto` to distribute execution across available physical CPU cores. Direct `pytest` commands assume that the project's development environment is active. On Windows, you can invoke the project interpreter directly with `.venv/Scripts/python.exe -m pytest`.
 
 ### Alternative: One-command execution
 
@@ -410,14 +392,14 @@ The framework resolves the appropriate API endpoint from the selected environmen
 
 | Scenario | Pytest runs | WordPress / WooCommerce and MySQL | API and DB connection | Profile file and command |
 |---|---|---|---|---|
-| WAMP, existing local site | Host `.venv` / Python | Existing WAMP installation outside Docker | REST `localhost:8888/kwakiweb`; DB settings from `.env.wamp` (current WAMP MySQL port: `8889`) | `.env.wamp`; `API_ENV=local pytest -m orders -n auto` (REST tests only) |
-| Docker, host-based | Host `.venv` / Python | Compose `wordpress` (WordPress + WooCommerce plugin), `db`, and `wpcli` | REST/GraphQL `localhost:8080`; MySQL `127.0.0.1:3306` | `.env`; `make install`, then `make up` and `make setup` for initial preparation; use `make test` or a focused pytest command afterwards |
+| WAMP, existing local site | Host `.venv` / Python | Existing WAMP installation outside Docker | REST `localhost:8888/kwakiweb`; DB settings from `.env.wamp` (current WAMP MySQL port: `8889`) | `.env.wamp`; `API_ENV=local pytest tests/orders/api -m orders -n auto` (REST tests only) |
+| Docker, host-based | Host `.venv` / Python | Compose `wordpress` (WordPress + WooCommerce plugin), `db`, and `wpcli` | Default REST/GraphQL `localhost:8080` and MySQL `127.0.0.1:3306`; named stacks use configured host ports | `.env`; `make install`, then `make up` and `make setup` for initial preparation; use `make test` or a focused pytest command afterwards |
 | Docker, containerized | Custom test-runner container | Same three Compose services | REST/GraphQL `wordpress`; MySQL `db:3306` | `.env` plus runner overrides; `make test-docker` (full or selected pytest run; managed or reused infrastructure) |
 | GitHub Actions CI | GitHub-hosted runner | Same three Compose services | REST/GraphQL `localhost:8080`; MySQL `127.0.0.1:3306` | GitHub Actions supplies its own environment; PR/push or a manual workflow run |
 
 `API_ENV` selects the endpoint and credentials profile. A pytest path or
 `-m` expression selects which tests run, and `-n auto` runs them in parallel.
-These are separate choices: for example, `API_ENV=local pytest -m orders -n auto`
+These are separate choices: for example, `API_ENV=local pytest tests/orders/api -m orders -n auto`
 selects the Orders tests and points them at WAMP.
 
 Docker Compose has exactly three services: `wordpress`, `db`, and `wpcli`.
@@ -428,14 +410,14 @@ REST API and MySQL credentials. With the project virtual environment active,
 run a WAMP REST selection from Bash or Git Bash like this:
 
 ```bash
-API_ENV=local pytest -m orders -n auto
+API_ENV=local pytest tests/orders/api -m orders -n auto
 ```
 
 In PowerShell, run the equivalent command with the project interpreter:
 
 ```powershell
 $env:API_ENV = "local"
-.\.venv\Scripts\python.exe -m pytest -m orders -n auto
+.\.venv\Scripts\python.exe -m pytest tests/orders/api -m orders -n auto
 Remove-Item Env:API_ENV
 ```
 
@@ -452,102 +434,13 @@ the selected profile without starting or provisioning infrastructure.
 
 ## 🧪 Manual Test Execution
 
-The **[Test Execution Guide](./docs/getting-started/README_TEST_EXECUTION_GUIDE.md)** is the canonical reference for running tests:
-local host-based pytest, Docker managed/reuse modes, WAMP, GitHub Actions,
-marker expressions, test paths, parallel worktrees, reports and troubleshooting.
-The commands below are common examples for quick reference.
-
-For normal development:
+For normal development, `make run` provisions WooCommerce and runs the full suite on the host. For a focused run, you can prepare the site once with `make install` and `make up && make setup`, then select tests directly:
 
 ```bash
-# First time (and whenever you need to prepare/reseed the local environment):
-make install
-make up
-make setup
-
-# Full suite after the environment is prepared:
-make test
-
-# Focus on Orders smoke tests against the local Docker environment:
-API_ENV=test pytest -m "orders and smoke" -n auto
+API_ENV=test python -m pytest tests/orders -m smoke
 ```
 
-The direct pytest examples assume the project's development environment is
-active. On PowerShell, set the environment variable and invoke the project
-interpreter. Clear the variable afterwards if you will switch profiles in the
-same terminal. `make test` uses the profile in `.env` and does not start Docker
-services.
-
-```powershell
-$env:API_ENV = "test"
-.\.venv\Scripts\python.exe -m pytest -m "orders and smoke" -n auto
-Remove-Item Env:API_ENV
-```
-
-Run the isolated shared unit tests first:
-
-```bash
-python -m pytest tests/shared/unit_tests -m unit -v
-```
-
-The central PR workflow runs this suite independently from Preflight. These
-tests do not require the local WooCommerce environment.
-
-For a CI-style, Allure-ready run:
-
-```bash
-make test-ci
-```
-
-`make test-ci` is a local full-suite run with clean Allure results; it does not
-start a GitHub Actions workflow or provision the application. To run a team's
-suite in GitHub Actions, open **Actions → Manual Entity Tests → Run workflow**
-and select a suite for one entity or `all`. CI sets `API_ENV=ci` and provisions
-its own WooCommerce environment and credentials. [Run an entity suite and open its Allure report](./docs/ci/README_CI_ARCHITECTURE.md#run-an-entity-suite-on-demand)
-
-**Running pytest inside Docker.** Build the runner image from the repository
-root before the first run. Rebuild it after changing the tests, framework or
-dependencies it contains.
-
-```bash
-docker build -t ecommerceapi-test-runner .
-```
-
-| What do you want to do? | Before testing | Test command | After testing |
-|---|---|---|---|
-| Run once with automatic cleanup (managed, the default) | Start with this project's Compose containers removed. Make starts and prepares WooCommerce for you. | `make test-docker` | Make runs `make down` automatically when tests finish, whether they pass or fail. |
-| Keep WooCommerce running for repeated tests (reuse) | If no project containers are running, run `make up && make setup` once. If `make run` already prepared the running stack, go straight to testing. | `make test-docker DOCKER_INFRA=reuse` | Repeat the test command as often as needed. Run `make down` yourself after the last run. |
-
-Both commands run the full suite by default. Add `PYTEST_ARGS` to select tests
-in either mode. For example, to run Orders smoke tests on the prepared stack:
-
-```bash
-make test-docker DOCKER_INFRA=reuse PYTEST_ARGS='-m "orders and smoke" -n auto'
-```
-
-Reports, logs and UI failure artifacts are saved on the host in `reports/` and
-`test-results/`. Host pytest, `make run`, and `make test-docker` share an
-execution lock so concurrent tests cannot change or use the same WooCommerce
-environment while its WordPress URLs are temporarily switched for Docker.
-Run Make targets from Git Bash on Windows. `make run` remains the normal
-host-based development workflow. See the
-[Docker Infrastructure Guide](./docs/ci/README_DOCKER_INFRASTRUCTURE.md#run-it-with-make) for
-lifecycle details and recovery guidance.
-
-For direct framework installation and pytest execution:
-
-```bash
-python -m pip install -e "./EcommerceAPI[dev]"
-python -m pytest -n auto -v
-```
-
-`pytest-xdist[psutil]` is installed through the `dev` dependency group. `-n auto`
-uses the available physical CPU cores; omit it when debugging one test in one
-process. Manual pytest execution is primarily intended for framework
-development. Playwright browsers are installed automatically as part of the
-project development/bootstrap flow.
-
-> ⚠️ Install the framework in editable mode rather than relying on a `sys.path` workaround from the repository root.
+Activate the checkout’s development virtual environment before invoking Python. The [test commands and marker reference](./docs/getting-started/README_TEST_EXECUTION_GUIDE.md) covers the full suite, individual tests, Docker managed and reuse modes, WAMP, parallel workers and GitHub Actions. For on-demand CI artifacts, see [Manual Entity Tests and its Allure report](./docs/ci/README_CI_ARCHITECTURE.md#run-an-entity-suite-on-demand).
 
 ---
 

@@ -8,7 +8,6 @@ from EcommerceAPI.src.entities.customers.validators.customer_validators import (
     assert_valid_customer_response,
 )
 from EcommerceAPI.src.utils.date_timestamp_utils import (
-    get_now_utc_floor,
     to_iso_utc,
     safe_parse_utc_datetime,
 )
@@ -208,82 +207,22 @@ def test_get_all_customers_empty_list_with_mock(customer_helper):
 @pytest.mark.regression
 def test_list_customers_created_in_the_future_returns_empty(
     customer_helper,
+    create_valid_customer,
 ):
+    """The creation-date filter includes our customer before its UTC cutoff and
+    excludes it after. Other workers can create customers during either request.
     """
-    Verify that no customers are returned with a future creation timestamp.
+    customer = create_valid_customer()
+    created = safe_parse_utc_datetime(customer["date_created_gmt"])
+    email = customer["email"]
+    earlier = to_iso_utc(created - timedelta(days=1))
+    future = to_iso_utc(created + timedelta(days=1))
 
-    Endpoint tested:
-        GET /customers?created_after=
-
-    Test flow:
-        1. Capture current UTC time
-        2. Query customers created after that time
-        3. Ensure no customers exist beyond the tolerance window
-
-    Note:
-    🕒 Timestamp Strategy:
-        - Capture the UTC 'now' once at test start.
-        - Strip microseconds for cleaner API compatibility.
-        - Apply a ±1 second tolerance buffer to account for real-world race conditions.
-        Why include a 1-second tolerance buffer?
-        - Some systems (or APIs) round timestamps up to the next second.
-        - Async test execution might cause a very recent creation to appear slightly in the future.
-        - Adding this buffer prevents false negatives without compromising test intent.
-
-    🛡️ Enabled: Tolerance Buffer (±1 second)
-        - This buffer helps avoid false negatives caused by:
-            • Millisecond delays in processing
-            • API/backend time rounding
-            • System clock skew
-    """
-
-    # Step 1 — Capture current UTC time
-
-    # Get the current UTC datetime with microseconds stripped (clean second precision)
-    now_utc = get_now_utc_floor()
-    # Convert the datetime to an ISO 8601 string with 'Z' suffix (e.g., '2025-08-03T12:00:00Z') for API filtering
-    created_after = to_iso_utc(now_utc)
-    logger.info(f"🔍 Fetching customers created after current time: {created_after}")
-
-    # Step 2 — Query customers created after current time
-    filtered_customers = customer_helper.list_customers_paginated(
-        created_after=created_after
+    included = customer_helper.list_customers_paginated(
+        email=email, created_after=earlier
     )
-
-    logger.info(f"📝 Initial API returned {len(filtered_customers)} customers")
-
-    # Step 3 — Apply tolerance window to avoid timing flakiness
-    # Filter out customers that were created within 1 second *after* `now_utc`.
-    # - it goes through a list (filtered_customers)
-    # - it filters based on a condition
-    # - it collects the matching items (cust) into a new list (future_customers)
-    tolerance = timedelta(seconds=1)
-    future_customers = [
-        cust
-        for cust in filtered_customers
-        if safe_parse_utc_datetime(cust.get("date_created_gmt", ""))
-        > (now_utc + tolerance)
-    ]
-
-    # Step 4 — Ensure no customers exist beyond tolerance window
-    assert not future_customers, (
-        f"❌ Found {len(future_customers)} customers(s) created after now (+1s buffer) — "
-        f"Possible clock drift or invalid timestamp. Base time: {created_after}"
+    assert [item["id"] for item in included] == [customer["id"]]
+    assert (
+        customer_helper.list_customers_paginated(email=email, created_after=future)
+        == []
     )
-
-    logger.info(
-        f"✅ No customers found beyond {created_after} (+1s buffer) — test passed"
-    )
-
-    # Optional debug logging for unexpected timestamps
-    for cust in filtered_customers:
-        raw_ts = cust.get("date_created_gmt", "")
-        try:
-            parsed_ts = safe_parse_utc_datetime(raw_ts)
-            logger.debug(
-                f"🕵️ Customer ID={cust['id']} | date_created_gmt={raw_ts} | parsed={parsed_ts.isoformat()}"
-            )
-        except Exception as e:
-            logger.warning(
-                f"⚠️ Failed to parse timestamp for customers ID={cust.get('id')} | raw_ts={raw_ts} | Error: {e}"
-            )

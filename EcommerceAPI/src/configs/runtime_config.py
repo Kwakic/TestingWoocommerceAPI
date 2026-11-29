@@ -25,7 +25,11 @@ from pathlib import Path
 from typing import Optional
 import os
 
-from EcommerceAPI.src.utils.env_utils import env_bool, load_profile_dotenv
+from EcommerceAPI.src.utils.env_utils import (
+    active_profile,
+    env_bool,
+    load_profile_dotenv,
+)
 
 # Load only the file belonging to API_ENV. In particular, API_ENV=local
 # selects .env.wamp and never loads Docker credentials from .env.
@@ -129,7 +133,7 @@ def _load_config_from_env() -> FrameworkConfig:
     the framework.
     """
 
-    ACTIVE_ENV = os.getenv("API_ENV") or os.getenv("ENV", "test")
+    ACTIVE_ENV = active_profile()
     perf_iterations = os.getenv("PERF_ITERATIONS")
 
     return FrameworkConfig(

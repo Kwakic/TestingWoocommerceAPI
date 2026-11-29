@@ -1,6 +1,6 @@
 # 🧪 Test Suite
 
-This directory contains all automated tests for the TestEcommerceAPI framework.
+This directory contains all automated tests for the TestEcommerceAPI framework. Start with the [test commands and marker reference](#choose-the-environment-and-test-selection) to choose a runner or preview a selection.
 
 The test suite follows a **domain-driven** structure: each business entity owns its own tests, while framework-level validation lives in a shared area. This organisation promotes clear ownership, scalable growth, and independent CI execution.
 
@@ -285,53 +285,7 @@ This organisation:
 
 ### Choose the environment and test selection
 
-`API_ENV` chooses which application and credentials pytest uses. The test path
-or `-m` marker expression chooses which tests pytest collects. `-n auto` runs
-the selected tests across the available physical CPU cores.
-
-Run the commands from the repository root with the development dependencies
-installed in the project virtual environment. `make run` creates/prepares that
-environment as part of Docker-backed setup; WAMP users can install the package
-with `python -m pip install -e './EcommerceAPI[dev]'` without starting Docker.
-
-| Run mode | Setup and command | What it runs against |
-|---|---|---|
-| Docker-backed local development (recommended) | First run `make run`; later use `make test` for the full suite or `API_ENV=test pytest -m "orders and smoke" -n auto` for Orders smoke tests. | Pytest runs on the host; WordPress, WooCommerce, and MySQL run in Docker Compose. |
-| Existing WAMP site | Copy `.env.wamp.example` to `.env.wamp`, fill in its REST and DB settings, then run `API_ENV=local pytest -m orders -n auto`. | Pytest runs on the host against the existing WAMP installation. REST tests only are supported. |
-| Dockerized test runner | Build with `docker build -t ecommerceapi-test-runner .`, then run `make test-docker`; pass selectors with `PYTEST_ARGS='-m "orders and smoke" -n auto'` or a test path/node ID. Use `DOCKER_INFRA=reuse` to keep an existing provisioned stack running. | Pytest runs inside the test-runner container. Managed mode owns and cleans up the Compose application it starts; reuse mode restores the WordPress URLs and leaves infrastructure running. Both persist reports and UI artifacts on the host. |
-| GitHub Actions on demand | Choose a suite for one entity or `all` under **Actions → Manual Entity Tests**. [Run an entity suite and open its Allure report](../docs/ci/README_CI_ARCHITECTURE.md#run-an-entity-suite-on-demand) | Each entity job gets its own WooCommerce environment with `API_ENV=ci`. |
-
-**Docker reuse and data:** `DOCKER_INFRA=reuse` retains the running
-WordPress/MySQL environment, **not every test-created record**. Pytest cleanup
-still runs and may delete owned customers, products, orders or coupons; seeded
-data is intended to persist. See the
-[Docker Infrastructure Guide](../docs/ci/README_DOCKER_INFRASTRUCTURE.md)
-for details.
-
-For WAMP, Bash/Git Bash accepts the inline environment assignment above. In
-PowerShell, use:
-
-```powershell
-$env:API_ENV = "local"
-.\.venv\Scripts\python.exe -m pytest -m orders -n auto
-Remove-Item Env:API_ENV
-```
-
-`-m orders` runs all collected items with the Orders marker. Add a path such as
-`tests/orders/api` when you need to restrict collection to that directory.
-WAMP does not support the GraphQL or Playwright UI suites. For the profile
-files and endpoint mapping, see the [Environment & CI Guide](../docs/ci/README_ENV_AND_CI.md).
-
-GitHub Actions is the supported CI platform for this repository. The local
-`make test-ci` target only runs pytest with clean Allure results; it does not
-launch or simulate a CI workflow. See the
-[CI Architecture Guide](../docs/ci/README_CI_ARCHITECTURE.md) for CI marker
-selections and workflow behavior.
-
-`make run`, direct host pytest and `make test-docker` share a local execution
-lock to prevent concurrent test runs against the same mutable WooCommerce
-environment. See the [Docker Infrastructure Guide](../docs/ci/README_DOCKER_INFRASTRUCTURE.md)
-for managed/reuse behavior, artifact locations and stale-lock recovery.
+See the [Test Execution Guide](../docs/getting-started/README_TEST_EXECUTION_GUIDE.md) for host, Docker and CI commands, marker examples and parallel worktrees.
 
 ### When test records are deleted
 
@@ -359,50 +313,6 @@ The outcome columns count fixture actions. If the same ID reaches two fixtures, 
 Read the registered count separately from the DELETE outcomes. An ID explicitly marked deleted is skipped. A successful DELETE response (HTTP 200 or 204) counts as deleted. HTTP 404 is reported separately, and other unconfirmed responses or request exceptions are logged as failures. The helper continues through the remaining IDs. These cleanup errors are logged and can accompany a passing pytest result. Older images used the label **Created during test run** and could count an HTTP error response as a deletion. Check the individual responses when reading an older report.
 
 Both Docker modes run these same fixtures. Use reuse mode to inspect the surviving database. See the [read-only inspection steps](../docs/ci/README_DOCKER_INFRASTRUCTURE.md#inspect-test-data-after-a-run) and [known gaps in registration](../docs/development/README_TEST_DATA_ARCHITECTURE.md#cleanup-coverage-and-limits).
-
-### Common pytest selections
-
-Run a single domain:
-
-```bash
-pytest tests/customers
-```
-
-Run shared framework tests:
-
-```bash
-pytest tests/shared
-```
-
-Run an entity's GraphQL tests:
-
-```bash
-pytest tests/products/graphql -v
-```
-
-Run shared GraphQL contract tests:
-
-```bash
-pytest tests/shared/contracts/graphql -v
-```
-
-Run the complete suite:
-
-```bash
-pytest
-```
-
-Run the complete suite in parallel:
-
-```bash
-pytest -n auto
-```
-
-`pytest-xdist[psutil]` is installed through the development dependencies.
-`-n auto` uses the available physical CPU cores. Tests must create and clean up
-their own mutable data so their result does not depend on worker order.
-
-For marker-based execution, see the Test Development Guide.
 
 ---
 

@@ -84,6 +84,7 @@ from random import uniform  # Adds random jitter to exponential backoff.
 import requests
 from urllib.parse import urlparse
 
+from EcommerceAPI.src.utils.env_utils import active_profile
 from EcommerceAPI.src.core.http_client import HttpClient
 from EcommerceAPI.src.core.http_response import HttpResponse
 from EcommerceAPI.src.auth.auth_resolver import resolve_auth
@@ -254,7 +255,7 @@ class APIClient:
 
         """
         self.base_url = base_url
-        self.env = (os.getenv("API_ENV") or os.getenv("ENV", "test")).lower()
+        self.env = active_profile()
 
         # Allow dependency injection for testing
         self.http_client = HttpClient()

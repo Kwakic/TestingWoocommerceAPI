@@ -6,6 +6,16 @@ from pathlib import Path
 from dotenv import load_dotenv
 
 
+def active_profile(value: str | None = None) -> str:
+    """Return the canonical key used by endpoint selection and execution locking."""
+    profile = (
+        (value or os.getenv("API_ENV") or os.getenv("ENV") or "test").strip().lower()
+    )
+    if profile not in {"test", "docker", "local", "ci", "dev", "staging", "prod"}:
+        raise ValueError(f"Unknown API environment {profile!r}")
+    return profile
+
+
 def profile_dotenv_path(
     api_env: str | None = None,
     project_root: Path | None = None,
@@ -15,9 +25,7 @@ def profile_dotenv_path(
     WAMP is deliberately isolated in `.env.wamp`; selecting it must never
     fall back to the Docker `.env` if the WAMP file is missing.
     """
-    profile = (
-        (api_env or os.getenv("API_ENV") or os.getenv("ENV", "test")).strip().lower()
-    )
+    profile = active_profile(api_env)
     filename = ".env.wamp" if profile == "local" else ".env"
     root = project_root or Path(__file__).resolve().parents[3]
     return root / filename
@@ -28,9 +36,7 @@ def load_profile_dotenv(
     project_root: Path | None = None,
 ) -> Path | None:
     """Load only the dotenv file belonging to the selected API profile."""
-    profile = (
-        (api_env or os.getenv("API_ENV") or os.getenv("ENV", "test")).strip().lower()
-    )
+    profile = active_profile(api_env)
     env_path = profile_dotenv_path(api_env=profile, project_root=project_root)
     if not env_path.is_file():
         if profile == "local":

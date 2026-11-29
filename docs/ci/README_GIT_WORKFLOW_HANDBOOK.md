@@ -576,13 +576,13 @@ git merge --continue
 
 Conflict markers look like this:
 
-```text
-<<<<<<< HEAD
-one side's content
-=======
-other side's content
->>>>>>> incoming-reference
-```
+  ```text
+  <<<<<<< HEAD
+  one side's content
+  =======
+  other side's content
+  >>>>>>> incoming-reference
+  ```
 
 | Operation | `--ours` | `--theirs` |
 | --- | --- | --- |

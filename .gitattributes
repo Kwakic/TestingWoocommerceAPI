@@ -45,6 +45,7 @@
 *.gif binary
 *.pdf binary
 *.sh     text eol=lf
+.env.example text eol=lf
 Dockerfile text eol=lf
 
 # # Refresh the file to apply the .gitattributes rules

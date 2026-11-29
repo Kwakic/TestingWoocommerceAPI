@@ -48,22 +48,28 @@ endif
 #                                     generated API credentials into .env
 #   Python                        -> consumes .env, never creates it
 
-.PHONY: up setup install test test-ci test-docker run down clean ensure-env venv guard-test-lock
-
-DOCKER_INFRA ?= managed
-
-# Host pytest and Docker test execution share the local WordPress database.
-# The lock is acquired atomically so only one test workflow can change or use
-# that environment at a time. The Makefile-owned workflows pass the internal
-# flag to their recursive targets; direct Make commands are blocked while a
-# test run owns the lock.
+.DEFAULT_GOAL := guard-test-lock
+.PHONY: guard-test-lock
 guard-test-lock:
-	@if [ -d .test-execution.lock ] && [ "$$TEST_EXECUTION_LOCK_HELD_BY_MAKE" != "1" ]; then \
-		echo "[ERROR] A test execution currently owns the local WooCommerce environment."; \
-		if [ -f .test-execution.lock/owner.txt ]; then cat .test-execution.lock/owner.txt; fi; \
-		echo "Wait for it to finish before changing or stopping the environment."; \
-		exit 2; \
-	fi
+	@bash scripts/local_stack.sh status
+
+.PHONY: up setup install test test-ci test-docker run down clean ensure-env venv configure-stack
+DOCKER_INFRA ?= managed
+export STACK_ID WP_PORT MYSQL_HOST_PORT
+
+.PHONY: recover-urls
+recover-urls:
+	@bash scripts/local_stack.sh recover-urls
+
+configure-stack:
+	@bash scripts/local_stack.sh configure
+
+# All public lifecycle operations hold the project lock through the last change.
+# Recursive Make invokes the implementation directly while the outer lock is held.
+up setup down clean run test-docker: ensure-env
+	@bash scripts/local_stack.sh $@ $(MAKE) --no-print-directory _$@
+
+.PHONY: _up _setup _down _clean _run _test-docker
 
 # --------------------------------------------------
 # Project-local virtual environment.
@@ -100,7 +106,9 @@ endif
 ensure-env:
 	@if [ ! -f .env ]; then \
 		echo "[INFO] .env not found - creating from .env.example"; \
-		cp .env.example .env; \
+		if [ -n "$$STACK_ID" ]; then bash scripts/local_stack.sh configure; \
+		else (umask 077; tmp=$$(mktemp .env.init.XXXXXX) || exit 1; \
+			trap 'rm -f "$$tmp"' 0; cp .env.example "$$tmp" && { ln "$$tmp" .env || test -f .env; }); fi; \
 	else \
 		echo "[OK] .env already exists - leaving it untouched"; \
 	fi
@@ -201,7 +209,7 @@ venv:
 # and therefore nothing to force-remove. See the comment at the top of
 # docker-compose.wp.yml for the full reasoning.
 # --------------------------------------------------
-up: ensure-env guard-test-lock
+_up:
 	@echo "[OK] Ensuring WordPress data directory exists..."
 	@mkdir -p wp-data
 	@echo "[DOCKER]  Starting Docker infrastructure..."
@@ -226,9 +234,9 @@ up: ensure-env guard-test-lock
 # project that writes those values into .env, and it never touches
 # anything else in that file.
 # --------------------------------------------------
-setup: ensure-env guard-test-lock
+_setup:
 	@echo "[SETUP] Bootstrapping WooCommerce..."
-	@bash scripts/setup.sh | bash scripts/write_env_credentials.sh
+	@bash -o pipefail -c 'bash scripts/setup.sh | bash scripts/write_env_credentials.sh'
 	@echo "[SETUP] Seeding WooCommerce test products..."
 	@bash scripts/seed_test_products.sh
 	@echo "[SETUP] Seeding UI test users..."
@@ -241,9 +249,12 @@ install: venv
 	@echo "[INSTALL] Installing EcommerceAPI framework..."
 	$(VENV_PYTHON) -m pip install --upgrade pip
 	$(VENV_PYTHON) -m pip install -e "./EcommerceAPI[dev]"
+	$(VENV_PYTHON) -I -c "from pathlib import Path; import EcommerceAPI; assert Path(EcommerceAPI.__file__).resolve().parent == Path('EcommerceAPI').resolve(), EcommerceAPI.__file__"
 	# Install the repository Git hook so fresh clones automatically run pre-commit.
-	@echo "[PRE-COMMIT] Installing Git hooks..."
-	$(VENV_PYTHON) -m pre_commit install
+	@echo "[PRE-COMMIT] Checking Git hook setup..."
+	@if [ -f .git ]; then \
+		echo "[PRE-COMMIT] Linked worktree shares the primary checkout's hooks. Use this worktree's activated environment."; \
+	else $(VENV_PYTHON) -m pre_commit install; fi
 	# Playwright is installed as a Python dev dependency above, but its
 	# browser binaries are a separate installation. Keep this in the
 	# project bootstrap so developers do not need to run it manually.
@@ -276,59 +287,36 @@ test-ci: venv
 # lock, preserve artifacts with bind mounts, restore WordPress URLs, and retain
 # the original pytest/setup failure after cleanup.
 # --------------------------------------------------
-test-docker: ensure-env
+_test-docker:
 	@set +e; \
 	TEST_EXIT=0; \
 	CLEANUP_EXIT=0; \
 	SITE_URL_SAVED=0; \
 	OWN_INFRA=0; \
-	LOCK_ACQUIRED=0; \
-	LOCK_DIR=.test-execution.lock; \
-	LOCK_TOKEN="make-docker-$$(date +%s)-$$$$"; \
-	ORIGINAL_HOME=; \
-	ORIGINAL_SITEURL=; \
 	if [ "$(DOCKER_INFRA)" != "managed" ] && [ "$(DOCKER_INFRA)" != "reuse" ]; then \
 		echo "[ERROR] DOCKER_INFRA must be 'managed' or 'reuse'."; \
 		exit 2; \
 	fi; \
-	if ! mkdir "$$LOCK_DIR" 2>/dev/null; then \
-		echo "[ERROR] Another test execution already owns the local environment lock."; \
-		if [ -f "$$LOCK_DIR/owner.txt" ]; then cat "$$LOCK_DIR/owner.txt"; fi; \
-		echo "Wait for it to finish. If it was interrupted, verify no test is running before removing the stale lock directory."; \
-		exit 2; \
-	fi; \
-	LOCK_ACQUIRED=1; \
-	if ! printf 'token=%s\npid=%s\nmode=docker-%s\n' "$$LOCK_TOKEN" "$$$$" "$(DOCKER_INFRA)" > "$$LOCK_DIR/owner.txt"; then \
-		rm -f "$$LOCK_DIR/owner.txt"; rmdir "$$LOCK_DIR"; \
-		echo "[ERROR] Could not write the local environment lock."; \
-		exit 2; \
-	fi; \
-	TEST_EXECUTION_LOCK_HELD_BY_MAKE=1; export TEST_EXECUTION_LOCK_HELD_BY_MAKE; \
 	cleanup() { \
 		STATUS=$$?; \
 		trap - 0 INT TERM; \
 		if [ "$$SITE_URL_SAVED" -eq 1 ]; then \
 			echo "[DOCKER] Restoring WordPress site URLs..."; \
-			MSYS_NO_PATHCONV=1 docker compose -f docker-compose.wp.yml run --rm -T wpcli wp option update home "$$ORIGINAL_HOME" --allow-root >/dev/null; \
-			HOME_RESTORE_EXIT=$$?; \
-			MSYS_NO_PATHCONV=1 docker compose -f docker-compose.wp.yml run --rm -T wpcli wp option update siteurl "$$ORIGINAL_SITEURL" --allow-root >/dev/null; \
-			SITEURL_RESTORE_EXIT=$$?; \
-			if [ "$$HOME_RESTORE_EXIT" -ne 0 ] || [ "$$SITEURL_RESTORE_EXIT" -ne 0 ]; then \
+			if ! bash scripts/wordpress_urls.sh restore; then \
 				echo "[ERROR] Could not restore the original WordPress site URLs."; \
 				CLEANUP_EXIT=1; \
 			fi; \
 		fi; \
-		if [ "$$OWN_INFRA" -eq 1 ]; then \
+		if [ "$$TEST_EXIT" -ne 0 ] && [ "$$OWN_INFRA" -eq 1 ]; then \
+			mkdir -p reports && docker compose -f docker-compose.wp.yml ps -a > reports/compose-status.txt; \
+		fi; \
+		if [ "$$OWN_INFRA" -eq 1 ] && [ ! -e .env.wp-url-recovery ]; then \
 			echo "[DOCKER] Stopping managed WooCommerce infrastructure..."; \
-			TEST_EXECUTION_LOCK_HELD_BY_MAKE=1 $(MAKE) --no-print-directory down; \
+			$(MAKE) --no-print-directory _down; \
 			DOWN_EXIT=$$?; \
 			if [ "$$CLEANUP_EXIT" -eq 0 ] && [ "$$DOWN_EXIT" -ne 0 ]; then CLEANUP_EXIT=$$DOWN_EXIT; fi; \
 		else \
-			echo "[DOCKER] Reused WooCommerce infrastructure remains running."; \
-		fi; \
-		if [ "$$LOCK_ACQUIRED" -eq 1 ] && grep -Fqx "token=$$LOCK_TOKEN" "$$LOCK_DIR/owner.txt" 2>/dev/null; then \
-			rm -f "$$LOCK_DIR/owner.txt"; \
-			rmdir "$$LOCK_DIR" || CLEANUP_EXIT=1; \
+			echo "[DOCKER] Leaving existing or recovery-pending infrastructure in place."; \
 		fi; \
 		FINAL_EXIT=$$TEST_EXIT; \
 		if [ "$$FINAL_EXIT" -eq 0 ]; then FINAL_EXIT=$$CLEANUP_EXIT; fi; \
@@ -338,7 +326,7 @@ test-docker: ensure-env
 	trap cleanup 0; \
 	trap 'TEST_EXIT=130; exit 130' INT; \
 	trap 'TEST_EXIT=143; exit 143' TERM; \
-	EXISTING_CONTAINERS=$$(docker compose -f docker-compose.wp.yml ps -aq 2>/dev/null); \
+	EXISTING_CONTAINERS=$$(docker compose -f docker-compose.wp.yml ps -aq) || exit 1; \
 	if [ "$(DOCKER_INFRA)" = "managed" ]; then \
 		if [ -n "$$EXISTING_CONTAINERS" ]; then \
 			echo "[ERROR] Managed mode will not take over an existing Compose environment."; \
@@ -348,10 +336,10 @@ test-docker: ensure-env
 		fi; \
 		OWN_INFRA=1; \
 		echo "[DOCKER] Starting a managed WooCommerce environment..."; \
-		TEST_EXECUTION_LOCK_HELD_BY_MAKE=1 $(MAKE) --no-print-directory up; \
+		$(MAKE) --no-print-directory _up; \
 		TEST_EXIT=$$?; \
 		if [ "$$TEST_EXIT" -eq 0 ]; then \
-			TEST_EXECUTION_LOCK_HELD_BY_MAKE=1 $(MAKE) --no-print-directory setup; \
+			$(MAKE) --no-print-directory _setup; \
 			TEST_EXIT=$$?; \
 		fi; \
 	else \
@@ -367,19 +355,15 @@ test-docker: ensure-env
 			TEST_EXIT=2; \
 			exit "$$TEST_EXIT"; \
 		fi; \
+		if ! docker compose -f docker-compose.wp.yml run --rm -T wpcli wp plugin is-active woocommerce --allow-root; then \
+			echo "[ERROR] Reuse needs a provisioned WooCommerce site. Run make setup first."; exit 2; \
+		fi; \
 		echo "[DOCKER] Reusing the existing provisioned WooCommerce environment..."; \
 	fi; \
 	if [ "$$TEST_EXIT" -eq 0 ]; then \
-		ORIGINAL_HOME_RAW=$$(MSYS_NO_PATHCONV=1 docker compose -f docker-compose.wp.yml run --rm -T wpcli wp option get home --allow-root); \
-		HOME_GET_EXIT=$$?; \
-		ORIGINAL_HOME=$$(printf '%s' "$$ORIGINAL_HOME_RAW" | tr -d '\r'); \
-		ORIGINAL_SITEURL_RAW=$$(MSYS_NO_PATHCONV=1 docker compose -f docker-compose.wp.yml run --rm -T wpcli wp option get siteurl --allow-root); \
-		SITEURL_GET_EXIT=$$?; \
-		ORIGINAL_SITEURL=$$(printf '%s' "$$ORIGINAL_SITEURL_RAW" | tr -d '\r'); \
-		if [ "$$HOME_GET_EXIT" -ne 0 ] || [ "$$SITEURL_GET_EXIT" -ne 0 ] || [ -z "$$ORIGINAL_HOME" ] || [ -z "$$ORIGINAL_SITEURL" ]; then \
-			echo "[ERROR] Could not read the current WordPress site URLs."; \
-			TEST_EXIT=1; \
-		else \
+		bash scripts/wordpress_urls.sh save; \
+		TEST_EXIT=$$?; \
+		if [ "$$TEST_EXIT" -eq 0 ]; then \
 			SITE_URL_SAVED=1; \
 			MSYS_NO_PATHCONV=1 docker compose -f docker-compose.wp.yml run --rm -T wpcli wp option update home http://wordpress --allow-root >/dev/null; \
 			TEST_EXIT=$$?; \
@@ -403,18 +387,19 @@ test-docker: ensure-env
 			DB_USER=$$(printf '%s\n' "$$DB_ENVIRONMENT" | sed -n 's/^MYSQL_USER=//p'); \
 			DB_PASSWORD=$$(printf '%s\n' "$$DB_ENVIRONMENT" | sed -n 's/^MYSQL_PASSWORD=//p'); \
 			DB_DATABASE=$$(printf '%s\n' "$$DB_ENVIRONMENT" | sed -n 's/^MYSQL_DATABASE=//p'); \
-			NETWORK=$$(docker inspect -f '{{range $$name, $$network := .NetworkSettings.Networks}}{{printf "%s " $$name}}{{end}}' "$$DB_CONTAINER"); \
-			NETWORK=$$(printf '%s\n' "$$NETWORK" | cut -d' ' -f1); \
+			NETWORK=$$(docker network ls --filter "label=com.docker.compose.project=$$COMPOSE_PROJECT_NAME" \
+				--filter "label=com.docker.compose.network=default" --format '{{.ID}}'); \
 			if [ -z "$$DB_USER" ] || [ -z "$$DB_PASSWORD" ] || [ -z "$$DB_DATABASE" ]; then \
 				echo "[ERROR] Could not resolve application DB credentials from the Compose db container."; \
 				TEST_EXIT=1; \
-			elif [ -z "$$NETWORK" ]; then \
-				echo "[ERROR] Could not resolve the Compose network from the db container."; \
+			elif [ "$$(printf '%s\n' "$$NETWORK" | awk 'NF {n++} END {print n+0}')" -ne 1 ]; then \
+				echo "[ERROR] Expected one default network owned by this Compose project."; \
 				TEST_EXIT=1; \
 			else \
 				HOST_ROOT=$$(pwd -W 2>/dev/null || pwd); \
 				MSYS_NO_PATHCONV=1 docker run --rm \
 					--network "$$NETWORK" \
+					--label "ecommerceapi.test-project=$$COMPOSE_PROJECT_NAME" \
 					--env-file .env \
 					-e AUTO_ALLURE_REPORT=false \
 					-e "DB_USER=$$DB_USER" \
@@ -422,13 +407,13 @@ test-docker: ensure-env
 					-e "DB_DATABASE=$$DB_DATABASE" \
 					-e API_ENV=docker \
 					-e DOCKER_INFRA="$(DOCKER_INFRA)" \
-					-e TEST_EXECUTION_LOCK_HELD_BY_MAKE=0 \
+					-e TEST_EXECUTION_LOCK_HELD_BY_MAKE=1 \
 					-e DB_HOST=db \
-					-e DB_PORT=3306 \
+					-e DB_PORT=3306 -e DB_SOCKET= \
 					-e LOG_DIR=/app/reports/logs \
 					--mount "type=bind,source=$$HOST_ROOT/reports,target=/app/reports" \
 					--mount "type=bind,source=$$HOST_ROOT/test-results,target=/app/test-results" \
-					ecommerceapi-test-runner pytest --clean-alluredir \
+					"$$STACK_RUNNER_IMAGE" pytest --clean-alluredir \
 						--tracing retain-on-failure \
 						--screenshot only-on-failure \
 						--video retain-on-failure \
@@ -462,39 +447,10 @@ test-docker: ensure-env
 #
 #   make run
 # --------------------------------------------------
-run:
-	@set +e; \
-		TEST_EXIT=0; \
-		LOCK_ACQUIRED=0; \
-		LOCK_DIR=.test-execution.lock; \
-		LOCK_TOKEN="make-run-$$(date +%s)-$$$$"; \
-		if ! mkdir "$$LOCK_DIR" 2>/dev/null; then \
-			echo "[ERROR] Another test execution already owns the local environment lock."; \
-			if [ -f "$$LOCK_DIR/owner.txt" ]; then cat "$$LOCK_DIR/owner.txt"; fi; \
-			exit 2; \
-		fi; \
-		LOCK_ACQUIRED=1; \
-		if ! printf 'token=%s\npid=%s\nmode=host-run\n' "$$LOCK_TOKEN" "$$$$" > "$$LOCK_DIR/owner.txt"; then \
-			rm -f "$$LOCK_DIR/owner.txt"; rmdir "$$LOCK_DIR"; \
-			echo "[ERROR] Could not write the local environment lock."; \
-			exit 2; \
-		fi; \
-		cleanup() { \
-			STATUS=$$?; \
-			trap - 0 INT TERM; \
-			if [ "$$LOCK_ACQUIRED" -eq 1 ] && grep -Fqx "token=$$LOCK_TOKEN" "$$LOCK_DIR/owner.txt" 2>/dev/null; then \
-				rm -f "$$LOCK_DIR/owner.txt"; \
-				rmdir "$$LOCK_DIR" || { if [ "$$TEST_EXIT" -eq 0 ]; then TEST_EXIT=2; fi; }; \
-			fi; \
-			if [ "$$TEST_EXIT" -ne 0 ]; then exit "$$TEST_EXIT"; fi; \
-			exit "$$STATUS"; \
-		}; \
-		trap cleanup 0; \
-		trap 'TEST_EXIT=130; exit 130' INT; \
-		trap 'TEST_EXIT=143; exit 143' TERM; \
-		TEST_EXECUTION_LOCK_HELD_BY_MAKE=1 $(MAKE) --no-print-directory ensure-env up setup install; \
-		TEST_EXIT=$$?; \
-		if [ "$$TEST_EXIT" -ne 0 ]; then exit "$$TEST_EXIT"; fi; \
+_run: _up
+	@$(MAKE) --no-print-directory _setup
+	@$(MAKE) --no-print-directory install
+	@set -e; \
 		DB_CONTAINER="$$(docker compose -f docker-compose.wp.yml ps -q db)"; \
 		if [ -z "$$DB_CONTAINER" ]; then \
 			echo "[ERROR] Could not find the Compose db container for host-based pytest."; \
@@ -514,7 +470,7 @@ run:
 		DB_USER="$$RUN_DB_USER" \
 		DB_PASSWORD="$$RUN_DB_PASSWORD" \
 		DB_HOST=127.0.0.1 \
-		DB_PORT=3306 \
+		DB_PORT="$$MYSQL_HOST_PORT" \
 		DB_DATABASE="$$RUN_DB_DATABASE" \
 		DB_TABLE_PREFIX=wp_ \
 		$(VENV_PYTHON) -m pytest -v; \
@@ -527,7 +483,7 @@ run:
 #
 # NOTE: this does NOT remove ./wp-data — see `clean` below.
 # --------------------------------------------------
-down: guard-test-lock
+_down:
 	docker compose -f docker-compose.wp.yml down -v --remove-orphans
 
 # --------------------------------------------------
@@ -537,5 +493,5 @@ down: guard-test-lock
 # Docker-managed volume — Docker has no authority to delete host folders.
 # Use this target when you want a truly from-scratch environment.
 # --------------------------------------------------
-clean: down
+_clean: _down
 	rm -rf wp-data
