@@ -220,12 +220,14 @@ New to the framework? Follow this path:
 
 1. 📖 [Framework Overview](./docs/getting-started/README_FRAMEWORK_OVERVIEW.md)
 2. 🧭 [Project Navigation Guide](./docs/project-structure/README_project_navigation.md)
-3. 🧪 [Test Development Guide](./docs/development/README_TEST_DEVELOPMENT_GUIDE.md)
-4. 🎭 [UI Testing Guide](./docs/development/README_UI_TESTING_GUIDE.md)
+3. ▶️ [Test Execution Guide](./docs/getting-started/README_TEST_EXECUTION_GUIDE.md) — choose an execution mode and run your first tests
+4. 🧪 [Test Development Guide](./docs/development/README_TEST_DEVELOPMENT_GUIDE.md)
+5. 🎭 [UI Testing Guide](./docs/development/README_UI_TESTING_GUIDE.md)
 
 This will give you:
 - what the framework does
 - how it's structured
+- how to select and execute tests locally, in Docker, or in CI
 - how to write API tests
 - how to write and run Playwright UI tests
 
@@ -309,6 +311,10 @@ The diagram shows how the main framework components connect through a single pyt
 ---
 
 ## 🖥️ Quick Setup (Without Running Tests)
+
+> 📚 For all supported execution modes, setup commands, pytest markers and
+> parallel execution examples, see the **[Test Execution Guide](./docs/getting-started/README_TEST_EXECUTION_GUIDE.md)**.
+> The steps below are the quick start for host-based development against Docker.
 
 Make sure **Docker Desktop is running**, then clone the repository:
 
@@ -446,6 +452,11 @@ the selected profile without starting or provisioning infrastructure.
 
 ## 🧪 Manual Test Execution
 
+The **[Test Execution Guide](./docs/getting-started/README_TEST_EXECUTION_GUIDE.md)** is the canonical reference for running tests:
+local host-based pytest, Docker managed/reuse modes, WAMP, GitHub Actions,
+marker expressions, test paths, parallel worktrees, reports and troubleshooting.
+The commands below are common examples for quick reference.
+
 For normal development:
 
 ```bash
@@ -548,6 +559,7 @@ This README is the **landing page**. Detailed implementation and operational gui
 |---|---|---|
 | **Getting Started** | [Framework Overview](./docs/getting-started/README_FRAMEWORK_OVERVIEW.md) | High-level framework tour |
 | | [QA Developer Onboarding](./docs/getting-started/README_QA_DEVELOPER_ONBOARDING.md) | Contributor onboarding |
+| | [Test Execution Guide](./docs/getting-started/README_TEST_EXECUTION_GUIDE.md) ⭐ | Canonical guide for running tests locally, in Docker and in GitHub Actions; markers, parallel execution and reports |
 | | [Architecture Quick Start](./docs/getting-started/README_ARCHITECTURE_QUICK_START.md) | Fast architecture primer |
 | **Development** | [Test Development Guide](./docs/development/README_TEST_DEVELOPMENT_GUIDE.md) ⭐ | Canonical guide for writing tests |
 | | [API Client Guide](./docs/development/README_API_CLIENT.md) | API client design and usage |
@@ -580,11 +592,12 @@ New to the framework? Start here:
 
 1. [Framework Overview](./docs/getting-started/README_FRAMEWORK_OVERVIEW.md)
 2. [Project Navigation Guide](./docs/project-structure/README_project_navigation.md)
-3. [Test Data Architecture](./docs/development/README_TEST_DATA_ARCHITECTURE.md)
-4. [Test Development Guide](./docs/development/README_TEST_DEVELOPMENT_GUIDE.md)
-5. [UI Testing Guide](./docs/development/README_UI_TESTING_GUIDE.md)
+3. [Test Execution Guide](./docs/getting-started/README_TEST_EXECUTION_GUIDE.md)
+4. [Test Data Architecture](./docs/development/README_TEST_DATA_ARCHITECTURE.md)
+5. [Test Development Guide](./docs/development/README_TEST_DEVELOPMENT_GUIDE.md)
+6. [UI Testing Guide](./docs/development/README_UI_TESTING_GUIDE.md)
 
-This path explains **what the framework does, how it is structured, and how to extend both API and UI automation**.
+This path explains **what the framework does, how it is structured, how to run tests, and how to extend both API and UI automation**.
 
 ---
 
@@ -697,6 +710,7 @@ When invoking Docker Compose manually from Git Bash, apply the same environment 
 | 🌐 QA Portal | [Live portal](https://kwakic.github.io/TestingWoocommerceAPI) |
 | 🎭 UI Allure Report | [Playwright report](https://kwakic.github.io/TestingWoocommerceAPI/ui/) |
 | ⚙️ CI Workflows | [GitHub Actions](https://github.com/Kwakic/TestingWoocommerceAPI/actions) |
+| ▶️ Run Tests | [Test Execution Guide](./docs/getting-started/README_TEST_EXECUTION_GUIDE.md) |
 | 🧪 Test Suite Docs | [Tests README](tests/README.md) |
 | 🔧 Config Guide | [Environment & Config Guide](./docs/framework/README_ENVIRONMENT_CONFIG_GUIDE.md) |
 | 🚀 CI Architecture | [CI/CD Architecture Guide](./docs/ci/README_CI_ARCHITECTURE.md) |

@@ -241,18 +241,24 @@ git diff -- docs/framework/README_ENTITY_DISCOVER_ARCHITECTURE_GUIDE.md
 
 Use this after editing a file and before staging it, to review exactly what changed. The `--` separates revision/options from file paths. Lines beginning with `-` were removed; `+` lines were added. It does not modify any files.
 
-| Command | Comparison |
-| --- | --- |
-| `git diff` | Working directory vs staging area (unstaged tracked changes). |
-| `git diff -- file.py` | Same, limited to a specific path. |
-| `git diff --staged` | Staging area vs HEAD (what is ready to commit). |
-| `git diff --cached` | Same as `--staged`. |
+| Command                        | Comparison |
+|--------------------------------| --- |
+| `git diff`                     | Working directory vs staging area (unstaged tracked changes). |
+| `git diff -- file.py`          | Same, limited to a specific path. |
+| `git diff --staged`            | Staging area vs HEAD (what is ready to commit). |
+| `git diff --cached`            | Same as `--staged`. |
 | `git diff --staged -- file.py` | Staged changes to one file. |
-| `git diff HEAD` | Working directory vs HEAD (staged and unstaged tracked changes). |
-| `git diff HEAD -- file.py` | Both kinds of tracked changes for one file. |
-| `git diff --name-only` | Names of files with unstaged tracked changes. |
-| `git diff --stat` | Summary of unstaged changes by file. |
-| `git diff --check` | Check unstaged changes for whitespace errors and conflict markers. |
+| `git diff HEAD`                | Working directory vs HEAD (staged and unstaged tracked changes). |
+| `git diff HEAD --stat`         | Summary of working directory vs HEAD (staged and unstaged tracked changes).|
+| `git diff HEAD -- file.py`     | Both kinds of tracked changes for one file. |
+| `git diff --name-only`         | Names of files with unstaged tracked changes. |
+| `git diff --stat`              | Summary of unstaged changes by file. |
+| `git diff --check`             | Check unstaged changes for whitespace errors and conflict markers. |
+
+Note: `--stat` turns that into a file-by-file summary.
+* `git diff `(full code) → git diff --stat (file-by-file summary)
+* `git diff --staged `(full code) → git diff --staged --stat (file-by-file summary)
+* `git diff HEAD` (full code) → git diff HEAD --stat (file-by-file summary)
 
 Untracked files are not included in ordinary diff output; discover them with `git status`. A blank diff may mean your changes are already staged, not that they are gone.
 
