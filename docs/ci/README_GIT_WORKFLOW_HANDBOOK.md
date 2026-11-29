@@ -56,31 +56,33 @@ Uncommitted edits are in the working directory/index, not stored in a branch com
 
 These are the most useful commands to learn first. Run them from the repository root unless a different directory is intended.
 
-| Command | What it does / when to use it |
-| --- | --- |
-| `git clone <url>` | Download a repository for the first time. |
-| `git status` | Check current branch, staged, unstaged and untracked files. Start here. |
-| `git branch` | List local branches. |
-| `git branch -a` | List local and remote-tracking branches. |
-| `git branch -r` | List remote-tracking branches only. |
-| `git branch -vv` | Inspect local branches and upstream tracking. |
-| `git switch main` | Switch to an existing local branch. |
-| `git switch -c feature/QA-123` | Create and switch to a new branch. |
-| `git switch -` | Return to your previously checked-out branch. |
-| `git diff` | Inspect unstaged changes to tracked files. |
-| `git add <file>` | Stage a specific file. |
-| `git add -p` | Interactively stage selected changes within files. |
-| `git add .` | Stage changes, including deletions and nonignored new files, under the current directory. Review before using. |
-| `git diff --staged` | Review exactly what the next ordinary commit will include. |
-| `git commit -m "test: add checkout coverage"` | Save staged changes locally. |
-| `git fetch origin` | Download remote updates without integrating them into your current branch. |
-| `git pull --ff-only` | Fetch and integrate the configured upstream only if no merge commit or rebase is needed. |
-| `git push -u origin feature/QA-123` | First push; publish the branch and set upstream tracking. |
-| `git push` | Publish subsequent commits to the configured destination. |
-| `git log --oneline -10` | Inspect recent commits. |
-| `git stash push -u -m "WIP: QA-123"` | Temporarily save tracked edits and untracked, nonignored files. |
-| `git stash pop` | Restore the latest stash and remove it if successful. |
-| `git branch -d feature/QA-123` | Delete a local branch subject to Git's merged-history checks. |
+| Command                                      | What it does / when to use it                                                                                                                                |
+|----------------------------------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| `git clone <url>`                            | Download a repository for the first time.                                                                                                                    |
+| `git status`                                 | Check current branch, staged, unstaged and untracked files. Start here.                                                                                      |
+| `git branch`                                 | List local branches.                                                                                                                                         |
+| `git branch -a`                              | List local and remote-tracking branches.                                                                                                                     |
+| `git branch -r`                              | List remote-tracking branches only.                                                                                                                          |
+| `git branch -vv`                             | Inspect local branches and upstream tracking.                                                                                                                |
+| `git switch main`                            | Switch to an existing local branch.                                                                                                                          |
+| `git switch -c feature/QA-123`               | Create and switch to a new branch.                                                                                                                           |
+| `git switch -`                               | Return to your previously checked-out branch.                                                                                                                |
+| `git diff`                                   | Inspect unstaged changes to tracked files.                                                                                                                   |
+| `git add <file>`                             | Stage a specific file.                                                                                                                                       |
+| `git add -p`                                 | Interactively stage selected changes within files.                                                                                                           |
+| `git add .`                                  | Stage changes, including deletions and nonignored new files, under the current directory. Review before using.                                               |
+| `git diff --staged`                          | Review exactly what the next ordinary commit will include.                                                                                                   |
+| `git commit -m "test: add checkout coverage"` | Save staged changes locally.                                                                                                                                 |
+| `git fetch origin`                           | Download remote updates without integrating them into your current branch.                                                                                   |
+| `git merge origin/main`                      | Integrates changes from the remote main branch (as saved in your local cache) into your currently checked-out branch.                                        |
+| `git merge --no-edit`                        | Merges the cached remote main branch into your current branch and automatically accepts Git's default merge commit message without opening your text editor. |
+| `git pull --ff-only`                         | Fetch and integrate the configured upstream only if no merge commit or rebase is needed.                                                                     |
+| `git push -u origin feature/QA-123`          | First push; publish the branch and set upstream tracking.                                                                                                    |
+| `git push`                                   | Publish subsequent commits to the configured destination.                                                                                                    |
+| `git log --oneline -10`                      | Inspect recent commits.                                                                                                                                      |
+| `git stash push -u -m "WIP: QA-123"`         | Temporarily save tracked edits and untracked, nonignored files.                                                                                              |
+| `git stash pop`                              | Restore the latest stash and remove it if successful.                                                                                                        |
+| `git branch -d feature/QA-123`               | Delete a local branch subject to Git's merged-history checks.                                                                                                |
 
 ### Modern vs classic syntax
 
