@@ -1,5 +1,5 @@
 "Status","Start Time","Stop Time","Duration in ms","Parent Suite","Suite","Sub Suite","Test Class","Test Method","Name","Description"
-"passed","Sun Nov 22 12:21:13 UTC 2026","Sun Nov 22 12:21:16 UTC 2026","2839","tests.customers.performance","test_customer_performance","","","","test_customer_response_times","
+"passed","Sun Nov 29 13:01:18 UTC 2026","Sun Nov 29 13:01:22 UTC 2026","3593","tests.customers.performance","test_customer_performance","","","","test_customer_response_times","
 Benchmark the Customers endpoint.
 
 The benchmark first sends excluded warm-up requests, then measures the
