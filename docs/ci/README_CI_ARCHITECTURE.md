@@ -83,45 +83,178 @@ test results → report generation → report artifacts / QA Portal
 
 ## Run an entity suite on demand
 
-1. Open **Actions → Manual Entity Tests → Run workflow** and select the branch to test. GitHub enables dispatch once the workflow exists on the default branch. Starting a run requires write access. [GitHub manual workflow guide](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/manually-run-a-workflow)
-2. Choose an **Entity** and **Test suite**, then click **Run workflow**. For example, `orders` + `regression` selects `pytest tests/orders -m regression`. Choosing `all` + `regression` runs that suite across every registered entity.
-3. Open the new run, for example **Manual regression • orders**. Each selected entity has its own test job, WooCommerce stack and report job. CI cleans up each stack after its tests finish.
+### Manual CI execution
 
-To start the same run from GitHub CLI, use this command.
+**Choose what to test, directly from GitHub Actions.** A QA engineer can run a
+particular business domain and test suite without creating a PR, changing
+local configuration, or starting Docker Desktop. GitHub Actions prepares the
+WooCommerce environment, runs the selected tests and saves the results.
+
+#### Step 1 — Open the workflow and choose your tests
+
+1. Open the repository's [Actions → Manual Entity Tests](https://github.com/Kwakic/TestingWoocommerceAPI/actions/workflows/manual-entity-tests.yml).
+2. Click the green **Run workflow** button in the upper-right corner.
+3. Under **Use workflow from**, select the branch to test (for example, `main`).
+4. Choose an **Entity** and a **Test suite** from the dropdowns.
+5. Click **Run workflow** again to start the execution.
+6. Open the new run, for example **Manual regression • orders**, to follow its progress.
+
+GitHub enables manual dispatch once the workflow exists on the default branch.
+Starting a run requires write access. See the [GitHub manual workflow guide](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/manually-run-a-workflow).
+
+| Input | Available choices | What it controls |
+|---|---|---|
+| Branch | A branch available in the workflow selector | Which revision of the framework is tested |
+| Entity | `all`, `customers`, `products`, `orders`, `coupons` | Which business domain(s) to test |
+| Test suite | `smoke`, `integration`, `regression`, `performance` | Which pytest marker filters the tests |
+
+For example, select `main`, `orders` and `regression`:
+
+```mermaid
+flowchart TD
+    A["Actions → Manual Entity Tests"] --> B["Run workflow"]
+    B --> C["Branch: main"]
+    C --> D["Entity: orders"]
+    D --> E["Test suite: regression"]
+    E --> F["Run workflow"]
+    F --> G["Manual regression • orders"]
+```
+
+#### Step 2 — Understand what your selection means
+
+| What you want to test | Entity | Test suite |
+|---|---|---|
+| Critical customer functionality | `customers` | `smoke` |
+| Product regression tests | `products` | `regression` |
+| Order integration scenarios | `orders` | `integration` |
+| Coupon response times | `coupons` | `performance` |
+| Critical functionality across all API entities | `all` | `smoke` |
+| Regression across all API entities | `all` | `regression` |
+
+Selecting `orders` + `regression` is equivalent to this pytest selection:
+
+```bash
+pytest tests/orders -m regression
+```
+
+The path selects the Orders domain; the marker selects its regression tests.
+This illustrates the test selection, not the complete CI command. CI also
+supplies its environment configuration and reporting options.
+
+Manual Smoke and Integration are not restricted to the curated `pr` subset.
+The workflow accepts one entity or `all`, and one suite at a time. It does
+not accept an arbitrary list of entities, a single test ID or free-form pytest
+arguments. Shared Contract, Security, Preflight and browser UI tests have their
+own workflows.
+
+If you prefer the GitHub CLI (authenticated with sufficient access), the same
+Orders regression run can be started with:
 
 ```bash
 gh workflow run manual-entity-tests.yml -f entity=orders -f suite=regression
 ```
 
-| Selection | What runs |
-|---|---|
-| One entity | Only tests under its `tests/<entity>/` directory that carry the selected marker. |
-| `all` | The chosen suite once each for Customers, Orders, Products and Coupons. If one entity fails, the others continue. Each entity has a separate set of artifacts in the same run. |
-| `smoke`, `integration`, `regression`, `performance` | The matching pytest marker. Manual Smoke and Integration include eligible tests beyond the curated PR subset. |
+To choose a specific branch explicitly, for example `main`:
 
-Shared Contract, Security, Preflight and browser UI checks have their own workflows. A selected entity with zero matching tests fails its job. When tests fail, available results and logs are uploaded and the report job can still generate HTML. Early setup failures or cancellation can leave fewer artifacts.
+```bash
+gh workflow run manual-entity-tests.yml --ref main -f entity=orders -f suite=regression
+```
 
-Manual reports stay in the Actions run. The published Allure dashboard and its trend history come from the operational suite workflows. **Pull Request Validation** supplies the **PR Quality Gate** independently of manual runs.
+#### Step 3 — What happens behind the scenes?
+
+```mermaid
+flowchart TD
+    A["QA engineer selects orders + regression"] --> B["manual-entity-tests.yml"]
+    B --> C["Entity discovery and matrix selection"]
+    C --> D["Orders test job"]
+    subgraph J["Independent GitHub Actions test job"]
+        D --> E["Provision WordPress / WooCommerce and MySQL"]
+        E --> F["Host pytest on CI runner: API_ENV=ci"]
+        F --> G["Save available Allure results, JUnit XML and logs"]
+        G --> H["Clean up the owned Docker stack"]
+    end
+    G --> I["Report job: generate Allure HTML"]
+    I --> K["Workflow run artifacts"]
+```
+
+The workflow filters the existing entity matrix rather than creating a separate
+workflow for every possible selection. Pytest runs on the GitHub-hosted runner
+against Dockerized services; it does not use your local `.venv`, local Docker
+stack, or custom test-runner image. Each entity has its own test job, WooCommerce
+stack and report job. CI cleans up its stack after testing. Reports are generated
+from the available uploaded results, separately from test execution.
+
+#### What happens if you select `all`?
+
+```mermaid
+flowchart TD
+    A["Manual Entity Tests: all + regression"] --> B["Entity discovery: build matrix"]
+    B --> C["Customers: own job, stack and database"]
+    B --> P["Products: own job, stack and database"]
+    B --> O["Orders: own job, stack and database"]
+    B --> Q["Coupons: own job, stack and database"]
+    C --> CR["report-customers-regression"]
+    P --> PR["report-products-regression"]
+    O --> OR["report-orders-regression"]
+    Q --> QR["report-coupons-regression"]
+```
+
+GitHub creates one independent matrix job per registered entity for the chosen
+suite. If one entity fails, the other entity jobs continue. Each entity has a
+separate set of artifacts within the same workflow run. Selecting `all` does
+not mean running every test in the repository: it means the selected suite
+across all registered API entities.
+
+A selected entity with zero matching tests fails its job. When tests fail,
+available results and logs are uploaded and the report job can still generate
+HTML. Early setup failures or cancellation can leave fewer artifacts.
 
 ### Open the Allure HTML report
 
-1. Open the completed run's **Summary** and scroll to **Artifacts**. Click `report-orders-regression` to download the generated HTML as a ZIP. For an `all` run, choose the `report-<entity>-<suite>` artifact for the entity you want to inspect. [GitHub artifact download guide](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/download-workflow-artifacts)
-2. Open a terminal in the download folder. These commands extract the entire Orders report and enter the folder containing `index.html`.
+1. Open the completed run's **Summary** and scroll to **Artifacts**. Click
+   `report-orders-regression` to download the generated HTML as a ZIP. For an
+   `all` run, choose the `report-<entity>-<suite>` artifact for the entity you
+   want to inspect. See the [GitHub artifact download guide](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/download-workflow-artifacts).
+2. Open a terminal in the download folder. Extract the entire Orders report
+   and enter the folder containing `index.html`:
 
    ```bash
    python -m zipfile -e report-orders-regression.zip report-orders-regression
    cd report-orders-regression
    ```
 
-3. Start a local server from that folder so the report can load its scripts and data.
+3. Start a local server from that folder so the report can load its scripts and data:
 
    ```bash
    python -m http.server 8000 --bind 127.0.0.1
    ```
 
-4. Open `http://127.0.0.1:8000/` in your browser. Choose **Suites** to inspect individual test results. Press **Ctrl+C** in the terminal when finished.
+4. Open `http://127.0.0.1:8000/` in your browser. Choose **Suites** to inspect
+   individual test results. Press **Ctrl+C** in the terminal when finished.
 
-The matching `orders-regression-allure-results`, `orders-regression-junit-results` and `orders-regression-structured-logs` artifacts contain raw Allure data, JUnit XML and logs. GitHub retains those artifacts for 14 days and the generated HTML for 30 days.
+| Artifact (Orders regression example) | Contents | Retention |
+|---|---|---|
+| `report-orders-regression` | Generated Allure HTML report | 30 days |
+| `orders-regression-allure-results` | Raw Allure results | 14 days |
+| `orders-regression-junit-results` | JUnit XML | 14 days |
+| `orders-regression-structured-logs` | Structured logs | 14 days |
+
+**Manual reports stay in the Actions run.** They do not replace the published
+Allure dashboard or update its trend history. See the [Allure Reporting Guide](README_ALLURE.md)
+for the reporting architecture.
+
+### Manual execution vs pull-request validation
+
+| | Manual Entity Tests | Pull Request Validation |
+|---|---|---|
+| Trigger | QA engineer clicks Run workflow (or uses CLI) | PR opened or updated, according to workflow triggers |
+| Who selects tests? | QA engineer chooses entity and suite | CI applies the configured PR selections |
+| Purpose | On-demand remote testing | Automated validation before merging |
+| Required PR Quality Gate | No; manual execution is independent | Yes; the central PR workflow supplies the gate |
+
+A successful manual run is useful evidence, but does not replace the required
+PR checks. For other local and remote execution modes, see the
+[Test Execution Guide](../getting-started/README_TEST_EXECUTION_GUIDE.md).
 
 ## Local Pre-Commit Validation
 
@@ -209,11 +342,90 @@ flowchart LR
 are three different things. A workflow runs tests; a gate aggregates their
 results; branch protection decides whether that gate blocks a merge.
 
-The target repository policy is to require **PR Quality Gate** only after
-the central workflow and migration have been verified. Until branch
-protection is updated, the previously configured Smoke and Integration
-checks may remain required. Contract and UI are informational under the
-documented target policy.
+The repository's documented branch-protection policy requires the single
+**PR Quality Gate** check rather than individual Smoke and Integration jobs.
+Contract and UI are informational under this policy. Human review is a separate
+requirement, explained in the next section.
+
+---
+
+## Domain ownership and code reviews
+
+### Domain ownership, team responsibilities and CODEOWNERS
+
+**Ownership answers who is responsible for a part of the framework. Branch
+protection answers what must happen before a PR can be merged.** They work
+alongside automated CI validation; neither replaces the other.
+
+#### Current ownership model
+
+| Business domain | Logical team | Current GitHub code owner |
+|---|---|---|
+| Customers | Commerce | `@Kwakic` |
+| Products | Catalog | `@Kwakic` |
+| Orders | Purchase | `@Kwakic` |
+| Coupons | Promo | `@Kwakic` |
+| Shared framework, CI, infrastructure | QA Platform | `@Kwakic` |
+
+The logical teams represent engineering responsibilities, not five separate
+GitHub accounts or actual organization teams in this personal repository.
+All five currently map to the same GitHub account. In an enterprise, each
+logical team could map to its own eligible GitHub organization team or users.
+
+| Component | Responsibility |
+|---|---|
+| Entity registry and ownership metadata | Identifies the business domains, their logical teams and ownership |
+| `.github/CODEOWNERS` | Maps repository paths to eligible GitHub code owners for review requests |
+| Shared Unit checks | Validate the generated ownership rules as part of PR validation |
+| `pr-validation.yml` | Executes the configured mandatory automated checks and exposes `PR Quality Gate` |
+| GitHub branch protection | Enforces required status checks and, when configured, human/code-owner approvals |
+
+CODEOWNERS is generated from the framework's ownership model. Keep the
+source metadata and generated file consistent. See the
+[Entity Discovery Architecture Guide](../framework/README_ENTITY_DISCOVER_ARCHITECTURE_GUIDE.md#code-ownership-and-reviews)
+for the detailed ownership rules and maintenance process.
+
+### How Phase 3 would work in an enterprise
+
+Imagine a developer changes a test under `tests/customers/` and opens a PR
+against `main`. GitHub uses the CODEOWNERS rules from the PR's base branch to
+identify the appropriate code owner. In an enterprise configuration with real
+team membership and required owner reviews, the Commerce team is responsible
+for reviewing that change. CI independently runs the required PR tests.
+
+```mermaid
+flowchart TD
+    A["Developer creates a PR: modifies tests/customers/"] --> B["CODEOWNERS identifies Commerce team"]
+    A --> C["Automated validation: CI runs required tests"]
+    B --> D["Human validation: Commerce team reviews changes"]
+    D --> E["Code-owner approval"]
+    C --> F["PR Quality Gate passed"]
+    E --> G{"Branch protection: both requirements satisfied?"}
+    F --> G
+    G -->|Yes| H["Ready to merge, if other requirements are met"]
+    G -->|No| I["Merge blocked until requirements are met"]
+```
+
+A green PR Quality Gate does not mean that a code owner has approved the
+changes. Similarly, a human approval does not mean that CI passed. With both
+requirements enforced, GitHub requires both before allowing the merge.
+
+#### Where is the review policy configured?
+
+CODEOWNERS defines who should review a change; GitHub branch protection
+determines whether those approvals are required. The `PR Quality Gate`
+remains the required automated check, independent of human review.
+
+All logical teams currently map to `@Kwakic`. A PR author cannot approve
+their own PR, so mandatory independent code-owner review requires another
+eligible owner for the affected paths. A passing CI gate cannot substitute
+for that approval.
+
+See the [GitHub Production Settings Guide](README_GITHUB_PRODUCTION_SETTINGS.md)
+for the enterprise baseline, the repository's latest branch-protection
+settings, approval scenarios and the optional solo-maintainer alternative.
+That guide is the authoritative reference for merge policy; GitHub settings
+can change independently of the workflow files.
 
 ---
 
@@ -644,7 +856,7 @@ standalone UI testing domain independent from the API entity matrix.
             GitHub Pages
 
 ```
-The matrix carries each entity's registered team and tier. Missing ownership fails discovery with a configuration error. The shared Unit job checks the generated CODEOWNERS rules as part of the existing PR Quality Gate. GitHub requests reviewers through CODEOWNERS and enforces approvals through repository settings. [Ownership and review rules](../framework/README_ENTITY_DISCOVER_ARCHITECTURE_GUIDE.md#code-ownership-and-reviews)
+The matrix carries each entity's registered team and tier. Missing ownership fails discovery with a configuration error. The shared Unit job checks the generated CODEOWNERS rules as part of the existing PR Quality Gate. GitHub uses CODEOWNERS to identify eligible reviewers, while repository settings determine whether approval is mandatory. See [Domain ownership and code reviews](#domain-ownership-and-code-reviews). [Ownership and review rules](../framework/README_ENTITY_DISCOVER_ARCHITECTURE_GUIDE.md#code-ownership-and-reviews)
 
 ---
 
@@ -1828,10 +2040,10 @@ or a repository ruleset selects it as a required status check.
 | UI | Runs separately on eligible/trusted PRs; informational |
 | Allure report generation | Diagnostic/reporting output; not a gate dependency |
 
-The target branch-protection policy is one required check: **PR Quality
-Gate**. During migration, keep the old required checks until the new gate
-has been verified and GitHub branch protection has been updated. Workflow
-YAML does not change branch-protection settings automatically.
+The documented branch-protection policy is one required check: **PR Quality
+Gate**. Workflow YAML does not change branch-protection settings automatically.
+Human/code-owner approvals are a separate policy; see
+[Domain ownership and code reviews](#domain-ownership-and-code-reviews).
 
 ### Why Preflight remains on pull requests
 

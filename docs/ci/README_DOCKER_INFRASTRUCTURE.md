@@ -33,7 +33,7 @@ This document describes the Docker layer of the [TestingWoocommerceAPI](https://
                        ▼
           write_env_credentials.sh
                        │
-          updates only WC_KEY / WC_SECRET
+          updates generated REST / GraphQL credentials
                        │
                        ▼
            Seed deterministic UI/E2E data
@@ -51,7 +51,7 @@ This document describes the Docker layer of the [TestingWoocommerceAPI](https://
                     pytest
 ```
 
-The same infrastructure is used locally and in GitHub Actions.
+Local runs and GitHub Actions use the same Compose service design, but separate running instances.
 
 Both environments execute the same `scripts/setup.sh` bootstrap, so WooCommerce
 checkout configuration and local test-only WordPress policies are applied
@@ -102,7 +102,7 @@ The stack gives you a disposable, reproducible WordPress/WooCommerce instance to
 | Service  | Role                                    |
 |----------|------------------------------------------|
 | `db`     | MySQL — backing database for WordPress   |
-| `wordpress` | WordPress + WooCommerce plugin, exposed on http://localhost:8080 |
+| `wordpress` | WordPress + WooCommerce plugin, exposed on `http://localhost:8080` by default (named stacks use their configured host port) |
 | `wpcli`  | WP-CLI — runs one-off commands (install WP, install/activate WooCommerce, generate API keys) |
 
 This is orchestrated by `docker-compose.wp.yml` at the repo root, and bootstrapped by `scripts/setup.sh`.
@@ -338,7 +338,7 @@ Executes API, GraphQL and database tests
 ```bash
 docker compose -f docker-compose.wp.yml up -d
 ```
-Creates the `db`, `wordpress`, and `wpcli` containers. At this point:
+On a fresh stack this prepares the Compose services; WP-CLI is used for one-off provisioning commands. At this point:
 - ❌ WordPress is not installed yet
 - ❌ WooCommerce is not installed
 - ❌ No API keys exist
@@ -382,6 +382,12 @@ not require a separate Docker service or network.
 
 ## 5. Common Docker commands
 
+For normal lifecycle operations, prefer `make up`, `make setup`, `make down`
+and the supported runner targets from the owning checkout. Raw Compose
+commands bypass the Make ownership, locking and configuration safeguards.
+The direct Compose examples below illustrate Docker operations; do not use
+them to bypass the safeguards for an active or named stack.
+
 | Purpose | Command |
 |---|---|
 | Start the stack | `docker compose -f docker-compose.wp.yml up -d` |
@@ -417,7 +423,22 @@ The project uses `./wp-data` as a **bind mount** for the WordPress application f
 
 The next `make run` therefore performs a completely clean WordPress/WooCommerce setup.
 
-> ⚠️ `make down` only stops/removes the running Docker services. It does not delete `wp-data`, so application data and uploaded files remain available for the next `make run`.
+### What is retained after `make down`?
+
+`make down` removes the owning stack's containers and MySQL volume. It does
+not delete the checkout's `wp-data/`, `reports/` or `test-results/` directories.
+
+| Resource | After `make down` |
+|---|---|
+| Stack containers and MySQL volume | Removed |
+| WooCommerce database records | Removed with the database |
+| WordPress files and uploaded files in `wp-data/` | Retained |
+| Reports, logs and UI artifacts | Retained |
+
+Keeping WordPress files does **not** preserve the database. If you want to
+inspect or reuse the same database, leave the provisioned stack running and
+use `DOCKER_INFRA=reuse` for containerized runs. Perform teardown only from
+the owning checkout and after active tests have stopped.
 
 ---
 
@@ -522,7 +543,7 @@ All four scenarios use the same repository and endpoint configuration architectu
 
 **Use this for normal day-to-day development.** Pytest runs on your computer using the project's local Python environment (`.venv`). Docker is still used for the application under test: WordPress, WooCommerce and MySQL.
 
-You are not running a separate local Apache or WordPress server. The WordPress web server is inside the Dockerized application environment. Your local pytest process sends requests to it through the published `localhost:8080` port.
+You are not running a separate local Apache or WordPress server. The WordPress web server is inside the Dockerized application environment. Your local pytest process sends requests to it through the published host port (`localhost:8080` for the default stack).
 
 #### Architecture
 
@@ -595,7 +616,9 @@ make setup
 
 #### Connection configuration
 
-The host-based test runner uses host-accessible endpoints:
+The host-based test runner uses host-accessible endpoints. The examples below
+show the default stack; for named stacks, use the saved `WP_PORT` and
+`MYSQL_HOST_PORT` settings.
 
 - `API_ENV=test`
 - REST API: `http://localhost:8080/wp-json/wc/v3/`
@@ -675,7 +698,7 @@ For commands and pytest selections see [Dockerized test execution](../getting-st
 With `DOCKER_INFRA=reuse`, wait for Make to restore the WordPress URLs, then inspect data **before running `make down`**. The `wp-data/` folder holds WordPress files. WooCommerce records, including coupons, live in MySQL. Keeping those files alone does not preserve the database after `make down`.
 
 1. Read **SESSION CLEANUP SUMMARY** at the end of pytest for one total across modules and workers. Both managed and reuse runs report the Docker profile and mode. To investigate a missing or failed deletion, find the individual ID and its DELETE response or exception under `reports/logs/` for the same run and worker. Save any evidence you need before the next run rotates logs or clears Allure results.
-2. Open the local [WordPress admin](http://localhost:8080/wp-admin/) and inspect **Marketing → Coupons**. To look up one logged coupon ID directly, replace the example ID below with yours. This WP-CLI command only reads the record.
+2. Open the local [WordPress admin](http://localhost:8080/wp-admin/) (replace `8080` with the selected stack's WordPress port if named) and inspect **Marketing → Coupons**. To look up one logged coupon ID directly, replace the example ID below with yours. This WP-CLI command only reads the record.
 
    ```bash
    coupon_id=123
@@ -718,8 +741,8 @@ For UI test diagnostics, `make test-docker` writes artifacts to
 screenshots are captured on failure. The directory is bind-mounted from the
 host, so these files remain available after the runner container exits. Allure
 results and structured logs remain under `reports/` through the other bind
-mount. Rebuild the image after changing the Dockerfile or Playwright
-dependencies.
+mount. For the default runner, rebuild the image after changing the Dockerfile or
+Playwright dependencies. Named runners build automatically.
 
 `make run` remains the normal host-based development workflow. Use `make test-docker` when you want pytest to run inside the packaged image. See [Default Local Execution — Host-Based](#81--default-local-execution--host-based) for the standard workflow.
 
@@ -874,26 +897,30 @@ The project's reusable workflows and composite actions coordinate common setup, 
 
 #### Example: pull request validation
 
-```text
-Pull Request
-     │
-     ▼
-PR Validation Workflow
-     │
-     ├── Preflight Checks
-     │
-     ├── Unit Tests
-     │
-     └── Integration Tests
-              │
-              ▼
-         Quality Gate
-              │
-              ▼
-       PR Validation Result
+```mermaid
+flowchart TD
+    A["Pull Request"] --> B["pr-validation.yml"]
+    B --> U["Shared Unit"]
+    B --> P["Shared Preflight"]
+    B --> D["Discover entities"]
+    D --> S["Entity Smoke matrix"]
+    B --> SS["Shared Smoke"]
+    D --> I["Curated Entity Integration matrix"]
+    U --> G["PR Quality Gate"]
+    P --> G
+    S --> G
+    SS --> G
+    I --> G
+    G --> M["Required automated check"]
+    A --> C["Separate informational Contract and UI workflows"]
 ```
 
-Other workflows can run smoke, regression, performance, contract and security tests according to their configured triggers.
+The gate aggregates the mandatory job results; it does not replace required
+human reviews or other branch-protection conditions. See the
+[CI Architecture Guide](README_CI_ARCHITECTURE.md) for the complete workflow
+design and [GitHub Production Settings](README_GITHUB_PRODUCTION_SETTINGS.md)
+for merge requirements. Manual Entity Tests and the operational suites use
+their own configured triggers.
 
 #### Configuration
 
@@ -927,8 +954,8 @@ The hosted runner reaches the Dockerized services through their published host p
 | Where pytest runs | Developer's computer | Developer's computer / `.venv` | Custom test-runner container | GitHub-hosted runner |
 | Where WordPress + WooCommerce run | Existing WAMP outside Docker | Compose `wordpress` service | Compose `wordpress` service | Compose `wordpress` service |
 | Where MySQL runs | Existing WAMP installation | Compose `db` service | Compose `db` service | Compose `db` service |
-| API address | `localhost:8888/kwakiweb` | `localhost:8080` | `wordpress` | `localhost:8080` |
-| Direct DB address | `.env.wamp` values (current WAMP port `8889`) | `127.0.0.1:3306` | `db:3306` | `127.0.0.1:3306` |
+| API address | `localhost:8888/kwakiweb` | `localhost:8080` by default; named stack uses `WP_PORT` | `wordpress` | `localhost:8080` |
+| Direct DB address | `.env.wamp` values (current WAMP port `8889`) | `127.0.0.1:3306` by default; named stack uses `MYSQL_HOST_PORT` | `db:3306` | `127.0.0.1:3306` |
 | Credentials | `.env.wamp` | `.env`; `make run` injects the live Compose DB credentials | `.env` plus explicit runner DB/profile overrides | GitHub Actions environment and generated secrets |
 | Command | Direct pytest with `API_ENV=local`; REST suites only | `make run` | `make test-docker` | Run a GitHub Actions workflow |
 
@@ -943,7 +970,7 @@ API_ENV=local pytest -m orders -n auto
 ```
 
 In PowerShell, set `$env:API_ENV = "local"` and run
-`\.venv\Scripts\python.exe -m pytest -m orders -n auto`, then clear the
+`.\.venv\Scripts\python.exe -m pytest -m orders -n auto`, then clear the
 variable with `Remove-Item Env:API_ENV`. Add `tests/orders/api` before the
 marker when you want to restrict collection to that directory. GraphQL and UI
 suites currently require the provisioned Docker/CI setup and are not supported
@@ -1032,7 +1059,7 @@ The key principle is to maintain **one shared framework and one test suite**, in
 
 ## 9. Core Docker concepts (quick reference)
 
-- **Image** — a blueprint (e.g. `mysql:8`, `wordpress:latest`)
+- **Image** — a blueprint (e.g. a versioned MySQL or WordPress image)
 - **Container** — a running instance of an image
 - **Dockerfile** — instructions for building a custom image (used here for the test-runner image, not for WordPress/MySQL)
 - **docker-compose** — orchestrates multiple containers as one stack
@@ -1055,8 +1082,8 @@ Makefile                   → single entrypoint tying it all together
 
 - Docker
 - Docker Compose
-- Python 3.13+
-- Make (or Git Bash on Windows)
+- Python 3.13+ for host-based development (not required on the host for Docker-only execution)
+- GNU Make and a compatible Bash shell (Git Bash on Windows)
 
 ---
 
@@ -1091,7 +1118,9 @@ The bootstrap process generates only authentication credentials.
 It intentionally does **not** generate or overwrite `WC_API_URL`.
 
 The framework resolves API endpoints from the selected execution
-environment (`API_ENV`) using dedicated configuration.
+profile (`API_ENV`) and the applicable local stack configuration.
+For named local stacks, the saved host ports determine the host-based
+endpoints; changing the capitalization of `test` does not select a different stack.
 
 REST entity APIs use the entity configuration files.
 

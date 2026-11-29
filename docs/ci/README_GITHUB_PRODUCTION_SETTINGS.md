@@ -20,8 +20,9 @@ or another CI/CD platform but are new to GitHub Actions.
 > **Enterprise governance target:** Require at least one independent approval,
 > applicable code-owner approval, and the `PR Quality Gate` before merging to
 > `main`. See Section 22 for the
-> recommended baseline and stronger risk-based controls. Section 23 documents
-> the temporary solo-maintainer exception.
+> recommended baseline and stronger risk-based controls. Section 23 records
+> the latest repository settings and explains the optional solo-maintainer
+> alternative.
 
 ------------------------------------------------------------------------
 
@@ -45,7 +46,7 @@ GitHub Pull Request → main
    ├── Smoke ──────────────┼── PR Quality Gate
    └── Curated Integration┘          │
                                       ├── FAIL → Block PR
-                                      └── PASS → Merge allowed
+                                      └── PASS → CI requirement satisfied
 
 Contract and UI run separately as informational checks.
 ```
@@ -364,11 +365,15 @@ For the framework's logical ownership model, path examples and review workflow, 
    In a ruleset, set the required approval count to `1` (or more according to risk) and enable the code-owner option under the pull request rule. Review the bypass configuration separately. For the selective alternative, use count `0` with code-owner approval enabled. Do not enable an independent latest-push approval requirement if unowned PRs are intended to merge without a review.
 5. Save the rule and verify it with a test PR. First confirm that a passing CI gate without the necessary approval does not allow a merge. Then obtain approval from an eligible code owner other than the author and confirm the requirements are satisfied. Also verify that an owner approval cannot replace a failing required CI check. Test an unrelated reviewer, a multi-domain change, and (if using selective reviews) a change limited to an unowned path.
 
-### Recommended solo portfolio configuration
+### Optional solo-maintainer policy
 
-Keep `.github/CODEOWNERS` in the repository, but leave **Require approvals** and **Require review from Code Owners** disabled while all roles map to `@Kwakic`. A PR author cannot approve their own PR. Continue to require the automated `PR Quality Gate`. The file can still route reviews for PRs opened by other contributors once it exists on the base branch.
+A repository with only one eligible reviewer may deliberately choose not to
+require human approvals while retaining CODEOWNERS and the required automated
+`PR Quality Gate`. This is an alternative operating policy, not the current
+configuration described in Section 23 and not the enterprise baseline.
 
-These are recommended settings, not confirmation of the live configuration. Do not enable mandatory owner approval until a different eligible reviewer is available for every affected area, or an intentional bypass policy has been agreed.
+A PR author cannot approve their own PR. With mandatory owner reviews enabled,
+ensure that another eligible code owner is available for every affected area.
 
 Official references: [GitHub CODEOWNERS](https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/customizing-your-repository/about-code-owners) · [Classic branch protection](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-protected-branches/managing-a-branch-protection-rule) · [Rulesets](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/available-rules-for-rulesets)
 
@@ -995,53 +1000,76 @@ Merge queue:
 
 ------------------------------------------------------------------------
 
-# 23.🔥 Recommended Configuration for a Personal QA/SDET Portfolio
+# 23. 🔥 Current Repository Configuration and Solo-Maintainer Considerations
 
-This framework is designed to follow the enterprise target in Section 22. The solo-maintainer policy below is a temporary operational exception, not the target architecture. Enable mandatory independent reviews once real domain/platform reviewers are available; do not simulate independence with self-approval or routine bypasses.
+The repository follows the enterprise baseline in Section 22. The following
+snapshot reflects the GitHub classic branch-protection settings shown on
+**2026-11-29** for `main`. The maintainer reported changing the settings;
+verify that they have been saved and are active in GitHub before relying on them.
 
-Recommended:
+## Current settings
 
-``` text
-[x] Require pull request before merging
+| GitHub branch protection setting | Latest configured value | Purpose |
+|---|---|---|
+| Require a pull request before merging | Enabled | Changes go through a PR |
+| Require approvals | Enabled — 1 | At least one eligible independent approval |
+| Dismiss stale pull request approvals when new commits are pushed | Enabled | Review the updated changes |
+| Require review from Code Owners | Enabled | Require applicable domain/platform owner approval |
+| Require approval of the most recent reviewable push | Disabled | Optional additional review-freshness control |
+| Require status checks to pass before merging | Enabled | Enforce automated validation |
+| Required status check | `PR Quality Gate` (GitHub Actions) | Stable required CI check |
+| Require branches to be up to date before merging | Enabled | Validate against the latest base branch |
+| Require conversation resolution before merging | Enabled | Resolve review discussions |
+| Require signed commits | Disabled | Optional commit provenance control |
+| Require linear history | Disabled | Leave merge strategy flexible |
+| Require deployments to succeed before merging | Disabled | No required deployment gate |
+| Lock branch | Disabled | Permit compliant merges |
+| Do not allow bypassing the above settings | Enabled | Apply protections to administrators too |
+| Allow force pushes | Disabled | Protect shared history |
+| Allow deletions | Disabled | Protect `main` from deletion |
 
-[ ] Require approvals
-    → unless another reviewer is available
+Contract and UI remain informational checks. The review requirements do not
+replace the PR Quality Gate. See Section 6 for approval scenarios and
+[Domain ownership and code reviews](README_CI_ARCHITECTURE.md#domain-ownership-and-code-reviews)
+for the logical teams and CODEOWNERS architecture.
 
-[ ] Require review from Code Owners
-    → keep CODEOWNERS present, but do not require its approval while solo
+## What happens when you open your own PR?
 
-[x] Require status checks
-
-Required:
-    ✓ PR Quality Gate
-
-Informational:
-    • Contract tests / Contract Quality Gate
-    • UI Tests
-
-[x] Require branches to be up to date
-
-[x] Require conversation resolution
-
-[ ] Require signed commits
-    → optional
-
-[ ] Require linear history
-    → optional
-
-[ ] Allow force pushes
-
-[ ] Allow deletions
-
-[ ] Do not allow bypassing
-    → consider carefully on a solo repository
+```mermaid
+flowchart TD
+    A[Open PR against main] --> B[CI runs required tests]
+    A --> C[Independent code-owner review]
+    B --> D{PR Quality Gate passed?}
+    C --> E{Required approvals satisfied?}
+    D -->|No| F[Merge blocked]
+    E -->|No| F
+    D -->|Yes| G{All merge requirements met?}
+    E -->|Yes| G
+    G -->|Yes| H[Ready to merge]
+    G -->|No| F
 ```
 
-This gives you a very strong portfolio story:
+All logical teams currently map to `@Kwakic`. If that account authors a PR
+and no other eligible code owner is configured, the independent approval
+requirement cannot be satisfied. Even a green CI gate will not make the PR
+mergeable through the normal protected workflow. With bypass disabled for
+administrators as well, ordinary administrative merging cannot replace review.
 
-> "The default branch is protected. Changes are made through pull
-> requests, CI executes the appropriate test suites, and required
-> quality gates prevent failed changes from being merged."
+To operate with this policy, configure actual eligible independent reviewers
+with the appropriate repository access and ownership for the affected paths.
+One eligible owner approval can satisfy both the one-approval minimum and the
+owner requirement. Verify the policy with a real independent review; merely
+enabling the checkboxes does not demonstrate a completed human review.
+
+## Optional solo-maintainer alternative (not the current policy)
+
+If a repository is intentionally operated by one person without any eligible
+independent reviewer, it may choose to disable mandatory general approvals and
+code-owner reviews while retaining CODEOWNERS, the required PR Quality Gate,
+up-to-date branches, conversation resolution and branch safety protections.
+This is a deliberate exception to the enterprise review baseline, not a way
+to simulate independent approval. Do not use routine bypasses or self-approval
+as substitutes for review.
 
 ------------------------------------------------------------------------
 
@@ -1381,14 +1409,12 @@ MAIN BRANCH
 REVIEWS
 ────────────────────────────────────────
 
-[ ] Approval required for solo repository
-[x] At least 1 general approval for the enterprise baseline
+[x] At least 1 general approval for the enterprise baseline and current policy
     → 2 or more for a higher-assurance policy, depending on risk
 [ ] 0 general approvals for a deliberately selective owner-only policy (alternative)
 [x] Dismiss stale approvals for team repository
 [x] CODEOWNERS file present and valid on the base branch
-[ ] Require code-owner approval for solo repository
-[x] Require code-owner approval for team repository with eligible owners
+[x] Require code-owner approval (current policy; independent eligible owners needed)
 [x] Verify full ownership coverage and independent reviewer availability
 [x] Protect ownership rules and their generation/configuration paths
 
@@ -1507,7 +1533,7 @@ For this project, the target PR validation state is:
 ``` text
 Pull Request → main
   ├── Unit + Preflight ────────────┐
-  ├── Smoke (entity + shared) ─────┼── PR Quality Gate → block or allow merge
+  ├── Smoke (entity + shared) ─────┼── PR Quality Gate → fail or satisfy CI requirement
   └── Curated Integration subset ──┘
   ├── Contract Quality Gate            Informational
   └── UI Tests                         Informational
@@ -1570,4 +1596,4 @@ The latter are implementation details of the CI pipeline.
 Gate guide\
 **Audience:** Developers, QA Engineers, SDETs, juniors, and engineers
 migrating from other CI/CD platforms\
-**Last updated:** 2026-11-26 (enterprise baseline and higher-assurance review policy clarified)
+**Last updated:** 2026-11-29 (repository branch-protection settings and independent review requirements clarified)

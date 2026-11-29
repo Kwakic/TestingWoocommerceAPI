@@ -27,16 +27,24 @@ Typical topics include:
 
 ## Local development
 
+For the complete command reference, test markers and supported execution modes,
+see the [Test Execution Guide](../getting-started/README_TEST_EXECUTION_GUIDE.md).
+This runbook focuses on everyday operations and troubleshooting.
+
 ### .env
-- `.env` is the Docker host-based profile (`API_ENV=test`). Copy the example and **do not commit** its real credentials:
+- `.env` supplies local Docker settings and credentials (`API_ENV=test` for
+  host pytest). For a fresh named worktree, use `make configure-stack` **before**
+  creating `.env` or `wp-data/`. For a default checkout, Make creates `.env`
+  when needed; if preparing it manually, copy the example only when `.env`
+  does not already exist. **Do not commit** real credentials:
   - macOS / Linux / Git Bash:
     ```bash
-    cp .env.example .env
+    cp -n .env.example .env
     # edit .env
     ```
   - Windows (PowerShell):
     ```powershell
-    Copy-Item .env.example .env
+    if (-not (Test-Path .env)) { Copy-Item .env.example .env }
     # edit .env in your editor
     ```
 - `API_ENV=local` selects `.env.wamp` instead. Copy `.env.wamp.example` to `.env.wamp` for an existing WAMP installation; the runtime does not load Docker `.env` in that profile.
@@ -55,12 +63,34 @@ PowerShell syntax, see the project [README](../../README.md).
 |---|---|
 | Docker-backed local development (host pytest) | Run `make run` for first-time setup. When the Compose services are running, use `make test` for the full suite or `API_ENV=test pytest -m "orders and smoke" -n auto` for a focused selection. |
 | Existing WAMP site | Copy `.env.wamp.example` to `.env.wamp`, add the WAMP REST and DB settings, then run `API_ENV=local pytest -m orders -n auto`. WAMP currently supports REST tests only. |
-| Dockerized test runner | Build with `docker build -t ecommerceapi-test-runner .`, then use `make test-docker` (managed lifecycle) or `make test-docker DOCKER_INFRA=reuse` (keep an existing provisioned stack running). Forward a pytest selection with `PYTEST_ARGS='-m "orders and smoke" -n auto'`. |
+| Dockerized test runner | For the default stack, build with `docker build -t ecommerceapi-test-runner .` before the first run and after image inputs change. Named stacks build automatically. Use `make test-docker` (managed lifecycle) or `make test-docker DOCKER_INFRA=reuse` (keep an existing provisioned stack running). Forward a pytest selection with `PYTEST_ARGS='-m "orders and smoke" -n auto'`. |
 | GitHub Actions | Pull requests and pushes trigger configured workflows. For a manual run, open **Actions**, select a workflow that supports manual execution, then choose **Run workflow**. CI supplies `API_ENV=ci` and its own credentials. |
 
 For PowerShell syntax and more detail about each mode, see the project
 [README](../../README.md) and [Docker Infrastructure Guide](README_DOCKER_INFRASTRUCTURE.md).
 `make test-ci` is a local Allure-ready pytest run; it does not start a CI workflow.
+
+### Working with multiple local checkouts
+
+Each worktree can have its own `.venv` and its own Docker stack. For example,
+in a fresh second checkout, before creating `.env` or `wp-data/`:
+
+```bash
+make configure-stack STACK_ID=qa-b WP_PORT=8081 MYSQL_HOST_PORT=3307
+```
+
+Keep an existing default stack in the original checkout unchanged. Both
+checkouts must contain the parallel-stack implementation and use distinct
+stack identities and free host ports. The same `API_ENV=test` profile can
+target different stacks because their saved local configurations differ.
+`API_ENV=TEST` is equivalent to `API_ENV=test`; capitalization does not
+select another environment.
+
+For setup, locking and recovery, see
+[Concurrent worktrees on one machine](README_DOCKER_INFRASTRUCTURE.md#concurrent-worktrees-on-one-machine)
+and the [Git Worktree Guide](../contributing/README_GIT_WORKTREE_GUIDE.md).
+Use separate terminals and activate each checkout's own `.venv` for host
+testing; the Docker runner does not require a host `.venv`.
 
 ---
 
@@ -95,9 +125,17 @@ GitHub Actions
 The same workflow is used by all entity teams
 (customers, products, orders and coupons).
 
-For an on-demand CI run, choose the entity and suite in **Manual Entity Tests**.
-CI provisions a separate WooCommerce stack for each selected entity.
-[Manual selection and reports](./README_CI_ARCHITECTURE.md#run-an-entity-suite-on-demand)
+### On-demand CI execution
+
+Open **GitHub → Actions → Manual Entity Tests → Run workflow**. Choose the
+branch, entity (`all`, `customers`, `products`, `orders`, `coupons`) and suite
+(`smoke`, `integration`, `regression`, `performance`), then start the run.
+No local Docker stack or local Python environment is needed to start it from
+GitHub. CI provisions a separate WooCommerce stack for each selected entity.
+
+See the [step-by-step manual execution guide](./README_CI_ARCHITECTURE.md#run-an-entity-suite-on-demand)
+for examples, diagrams, CLI commands and report downloads. Manual runs do not
+replace the required PR Quality Gate.
 
 ---
 
@@ -207,7 +245,8 @@ GitHub branch protection currently requires **PR Quality Gate**. Contract and
 UI workflows still run separately on eligible PRs as informational checks and
 are not dependencies of the required gate. Keep them off the required status
 check list unless the merge policy changes. Workflow files do not change
-GitHub's branch-protection settings.
+GitHub's branch-protection settings. Passing the gate does not replace any
+required human or code-owner approvals.
 
 ### What exactly is Shared Smoke?
 
@@ -254,6 +293,8 @@ and marker expression are passed to pytest.
 For marker assignment conventions, see [`tests/README.md`](../../tests/README.md)
 and the declarations in [`pytest.ini`](../../pytest.ini). The branch-protection
 policy is described in [`README_GITHUB_PRODUCTION_SETTINGS.md`](README_GITHUB_PRODUCTION_SETTINGS.md).
+For the distinction between domain ownership, human approval and automated
+validation, see [Phase 3 — Domain ownership and code reviews](README_CI_ARCHITECTURE.md#domain-ownership-and-code-reviews).
 
 ---
 
@@ -401,7 +442,7 @@ Instead, the active endpoint is resolved dynamically from
 This separation provides several advantages:
 
 - 🔐 Authentication and infrastructure remain independent
-- 🌍 Switching environments only requires changing `API_ENV`
+- 🌍 `API_ENV` chooses the profile; saved stack settings choose the local Docker instance and its published ports
 - 🐳 Docker, local development and CI use the same configuration model
 - 🧩 Entity teams own their endpoint mappings without modifying `.env`
 
@@ -484,64 +525,55 @@ pytest tests/customers --alluredir=./reports/allure-results
 ```bash
 pytest -m ui --browser chromium
 ```
-- If you run tests inside containers, the `SERVICE` env var (or Docker `ARG`) can limit the scope.
+- For the Dockerized test runner, pass pytest paths and markers through `PYTEST_ARGS` (see below).
 
 
 ### Generate Allure HTML locally
-- Allure CLI is not bundled in the test Docker image. Install it locally if you want HTML:
-  - macOS (Homebrew):
-    ```bash
-    brew install allure
-    ```
-  - Linux (manual):
-    ```bash
-    ALLURE_VER=2.29.0
-    curl -fsSL "https://github.com/allure-framework/allure2/releases/download/${ALLURE_VER}/allure-${ALLURE_VER}.tgz" \
-      | tar -xz -C /opt
-    sudo ln -s /opt/allure-${ALLURE_VER}/bin/allure /usr/local/bin/allure
-    ```
-- Or use the helper script included in this repo:
-  ```bash
-  # generate HTML from results (default: reports/allure-results)
-  ./scripts/generate_allure.sh reports/customers/allure-results
-  ```
 
----
+Install Allure CLI and its Java runtime on the host if you want to view the
+raw results from local host or Docker runs. See the [Allure Reporting
+Guide](README_ALLURE.md) for requirements and report commands.
 
-## Helper: scripts/generate_allure.sh (recommended)
-Create `scripts/generate_allure.sh` (executable). It downloads a temporary Allure binary if none is found and generates the HTML report.
-
-Usage:
 ```bash
-chmod +x scripts/generate_allure.sh
-./scripts/generate_allure.sh reports/customers/allure-results
+allure serve reports/allure-results
+# Or generate a reusable HTML report:
+allure generate reports/allure-results -o reports/allure-report --clean
+allure open reports/allure-report
 ```
-
-(If you want, I can add this script to the repo — say the word and I’ll produce the file content.)
 
 ---
 
 ## Docker notes (developer image)
 
-- The runtime image intentionally does **not** include Allure CLI (keeps image small). CI installs Allure during the job runtime when HTML is required.
-- Default behavior:
-  - Results written to `reports/allure-results` or `reports/<service>/allure-results` when `SERVICE` is set.
-  - If `AUTO_ALLURE_REPORT=true` and `allure` exists on PATH, the image will attempt to generate HTML after pytest finishes.
-- Run examples:
-  - Run everything:
-    ```bash
-    docker run --rm my-ecommerce-tests
-    ```
-  - Run one service:
-    ```bash
-    docker run --rm -e SERVICE=customers my-ecommerce-tests
-    ```
-  - Run without auto HTML generation:
-    ```bash
-    docker run --rm -e AUTO_ALLURE_REPORT=false my-ecommerce-tests
-    ```
+Use the supported Make targets from the owning checkout. The default stack
+requires a prebuilt runner image; named stacks build their own runner
+automatically. Follow the [Test Execution Guide](../getting-started/README_TEST_EXECUTION_GUIDE.md)
+for the image build and setup commands.
 
-> Tip: when running locally and your image lacks Allure, set `AUTO_ALLURE_REPORT=false` and use the helper script on host to generate HTML.
+```bash
+# Managed: provisions and tears down its own stack
+make test-docker
+
+# Managed: Customers only
+make test-docker PYTEST_ARGS='-m customers'
+
+# Reuse: requires an already provisioned, running stack
+make test-docker DOCKER_INFRA=reuse PYTEST_ARGS='-m customers'
+```
+
+Make selects the Docker execution profile and project network, coordinates
+the project lock and handles WordPress URL restoration. Raw Docker commands
+do not provide those safeguards.
+
+The runner does not include Allure CLI. Make disables automatic HTML
+generation inside it; raw Allure results and logs remain under `reports/`,
+and UI artifacts under `test-results/`, in the owning checkout. Generate
+HTML on the host using the commands above.
+
+Reuse mode retains the application and database for later inspection.
+`make down` removes the selected stack and its MySQL volume; use it only
+when that data is no longer needed. For interrupted runs, follow
+[Recover an interrupted Docker run](README_DOCKER_INFRASTRUCTURE.md#recover-an-interrupted-docker-run).
 
 ---
 
@@ -557,78 +589,35 @@ Actions secrets. In this repository, UI tests are skipped on Dependabot PRs and
 run on trusted pushes to `main`, where those credentials are available.
 
 Recommended CI habits:
-1. Use a matrix of jobs (one per microservice) to get fast, isolated feedback.
-2. Install Allure CLI in the job runtime (per-job installation) — do not bake it into the runtime Docker image.
-3. Use `--alluredir` to write results to a predictable location (per-service folder for matrix jobs).
-4. Generate and publish reports even on failed test runs to preserve trend consistency.
 
-### GitHub Actions — workflow_dispatch example
-Add `workflow_dispatch` with an optional `SERVICE` input so you can run one service manually from the Actions UI:
+1. Use separate matrix jobs for the selected business entities for isolated feedback.
+2. Keep test execution and Allure report generation in the reusable workflows.
+3. Upload available results and logs even when tests fail.
+4. Publish only eligible operational reports to GitHub Pages; keep manual and diagnostic reports with their Actions runs.
 
-```yaml
-on:
-  push:
-    branches: [ main, develop ]
-  pull_request:
-    branches: [ main, develop ]
-  workflow_dispatch:
-    inputs:
-      SERVICE:
-        description: 'Optional single service to run (e.g. customers)'
-        required: false
-        default: ''
+### GitHub Actions — manual entity execution
+
+The implemented `.github/workflows/manual-entity-tests.yml` already supports
+`workflow_dispatch` with `entity` and `suite` inputs. Use **Manual Entity Tests**
+in GitHub Actions or the GitHub CLI:
+
+```bash
+gh workflow run manual-entity-tests.yml -f entity=orders -f suite=regression
 ```
 
-### Install Allure in a workflow & upload artifacts
-Example steps (insert into your job):
-```yaml
-- name: Install Allure CLI
-  if: env.AUTO_ALLURE_REPORT == 'true'
-  run: |
-    ALLURE_VER="2.29.0"
-    curl -fsSL "https://github.com/allure-framework/allure2/releases/download/${ALLURE_VER}/allure-${ALLURE_VER}.tgz" | tar -xz
-    sudo mv "allure-${ALLURE_VER}" /opt/allure-${ALLURE_VER}
-    sudo ln -sf /opt/allure-${ALLURE_VER}/bin/allure /usr/bin/allure
-    allure --version
+No workflow edits are needed to select an entity or suite. See
+[Run an entity suite on demand](README_CI_ARCHITECTURE.md#run-an-entity-suite-on-demand).
 
-- name: Generate Allure HTML (if results exist)
-  if: env.AUTO_ALLURE_REPORT == 'true'
-  run: |
-    RESULTS=reports/${{ matrix.service }}/allure-results
-    if [ -d "$RESULTS" ] && [ "$(ls -A $RESULTS)" ]; then
-      allure generate "$RESULTS" -o reports/${{ matrix.service }}/allure-report --clean || true
-    else
-      echo "No Allure results for ${{ matrix.service }}; skipping."
-    fi
+### CI report generation and merge policy
 
-- name: Upload Allure results & report
-  if: always()
-  uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-  with:
-    name: allure-${{ matrix.service }}
-    path: |
-      reports/${{ matrix.service }}/allure-results/**
-      reports/${{ matrix.service }}/allure-report/**
-```
+See [CI Architecture](README_CI_ARCHITECTURE.md) for the reusable test runner
+and report jobs, [Allure Reporting](README_ALLURE.md) for artifacts and history,
+and [GitHub Production Settings](README_GITHUB_PRODUCTION_SETTINGS.md) for
+branch protection and independent review requirements.
 
-This ensures results and HTML are downloadable from the Actions UI even if the job fails.
-
-### Legacy GitLab CI — child job artifacts
-
-This is a retained example only. The project currently runs CI through GitHub
-Actions; this GitLab snippet is not used by the active workflows.
-When dynamically generating child jobs, ensure each generated job includes `artifacts` so CI stores results/report:
-
-```yaml
-artifacts:
-  when: always
-  paths:
-    - reports/$s/allure-results/**
-    - reports/$s/allure-report/**
-```
+GitHub Actions is the active CI platform for this repository.
 
 ---
-
 
 ## Persistent Allure History (GitHub Pages)
 
@@ -669,19 +658,13 @@ the staged site before deployment.
 
 ### Restore previous Allure history
 
-Before generating a new report, CI restores:
+Before generating an eligible operational report, CI restores that
+report's own history. For example, Orders regression uses the history
+belonging to `/orders/regression/`, not a single global history shared by
+all reports. Manual execution reports do not update published history.
 
-```text
-gh-pages/history
-```
-
-into:
-
-```text
-reports/allure-results/history
-```
-
-This is required for Allure trend graphs and historical charts to function correctly across multiple executions.
+Restoring the corresponding `history/` directory into the new Allure
+results enables trend graphs and historical charts across executions.
 
 ### Recommended reporting flow
 
@@ -701,7 +684,9 @@ dashboard-publisher restores gh-pages and deploys the assembled portal
 preserve trends for next execution
 ```
 
-Generate and publish reports even on failed test runs to preserve trend consistency and historical analytics.
+Generate available reports even on failed test runs. Publish only eligible
+operational reports to preserve trend consistency; manual reports remain
+with their Actions runs.
 
 
 ---
@@ -710,7 +695,7 @@ Generate and publish reports even on failed test runs to preserve trend consiste
 
 - "No Allure results / no HTML":
   - Confirm pytest ran with `--alluredir` and the results directory is non-empty.
-  - Confirm `AUTO_ALLURE_REPORT` is set to `"true"` (CI) if you expect auto-generation.
+  - For local host HTML auto-generation, check `AUTO_ALLURE_REPORT` and the Allure CLI. Docker runs produce raw results; CI generates HTML in its report workflow where configured.
   - If running in container, ensure `LOG_DIR` and `reports/` are writable.
 
 - "Structured logs missing":
