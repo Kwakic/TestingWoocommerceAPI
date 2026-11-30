@@ -395,7 +395,7 @@ for reviewing that change. CI independently runs the required PR tests.
 
 ```mermaid
 flowchart TD
-    A["Developer creates a PR: modifies tests/customers/"] --> B["CODEOWNERS identifies Commerce team"]
+    A["Developer or QA creates a PR: modifies tests/customers/"] --> B["CODEOWNERS identifies Commerce team"]
     A --> C["Automated validation: CI runs required tests"]
     B --> D["Human validation: Commerce team reviews changes"]
     D --> E["Code-owner approval"]
@@ -405,6 +405,14 @@ flowchart TD
     G -->|Yes| H["Ready to merge, if other requirements are met"]
     G -->|No| I["Merge blocked until requirements are met"]
 ```
+> Note:
+> * CODEOWNERS identifies WHO should review the code.
+> * Human validation is the actual review performed by that person.
+> * Code-owner approval is the result of that review.
+>
+>The reviewer must be: Someone other than the PR author.
+> An eligible code owner of the modified files. An eligible code owner of the modified files
+
 
 A green PR Quality Gate does not mean that a code owner has approved the
 changes. Similarly, a human approval does not mean that CI passed. With both

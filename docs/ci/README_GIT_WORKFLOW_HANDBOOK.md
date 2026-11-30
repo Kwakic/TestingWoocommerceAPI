@@ -67,7 +67,7 @@ These are the most useful commands to learn first. Run them from the repository 
 | `git switch main`                            | Switch to an existing local branch.                                                                                                                          |
 | `git switch -c feature/QA-123`               | Create and switch to a new branch.                                                                                                                           |
 | `git switch -`                               | Return to your previously checked-out branch.                                                                                                                |
-| `git diff`                                   | Inspect unstaged changes to tracked files.                                                                                                                   |
+| `git diff`                                   | Shows unstaged changes—the edits you have made in your working directory that haven't been added to the staging area yet.                                    |
 | `git add <file>`                             | Stage a specific file.                                                                                                                                       |
 | `git add -p`                                 | Interactively stage selected changes within files.                                                                                                           |
 | `git add .`                                  | Stage changes, including deletions and nonignored new files, under the current directory. Review before using.                                               |
