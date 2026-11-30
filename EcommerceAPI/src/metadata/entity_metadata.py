@@ -74,18 +74,22 @@ ENTITY_METADATA = {
     "customers": {
         "tier": "tier: critical",
         "team": "commerce team",
+        "pr_dependencies": (),
     },
     "orders": {
         "tier": "tier: critical",
         "team": "purchase team",
+        "pr_dependencies": ("customers", "products", "coupons"),
     },
     "coupons": {
         "tier": "tier: low",
         "team": "promo team",
+        "pr_dependencies": (),
     },
     "products": {
         "tier": "tier: high",
         "team": "catalog team",
+        "pr_dependencies": (),
     },
 }
 

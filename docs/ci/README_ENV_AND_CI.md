@@ -230,8 +230,12 @@ quality-gate results block a merge.
 | Contract | Shared tests marked `contract` | Informational |
 
 `Pull Request Validation` is the central PR workflow. Its **PR Quality Gate**
-depends on Unit, Preflight, entity Smoke, shared Smoke, and the curated
-Integration matrix. Unit and Preflight run independently. Allure report jobs
+requires successful change-impact analysis, Unit, Preflight and Shared Smoke on every PR.
+Entity Smoke and curated Integration run for each selected entity. Documentation-only
+changes skip the entity jobs. Shared, infrastructure and unknown changes select
+the full registry. [PR change-impact selection](README_CI_ARCHITECTURE.md#pr-change-impact-selection)
+
+Unit and Preflight run independently. Allure report jobs
 are separate from the gate and run after their test matrix finishes, including
 when tests fail.
 
