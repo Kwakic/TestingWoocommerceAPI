@@ -561,6 +561,11 @@ Unit and Preflight run independently so a Unit failure does not suppress
 Preflight diagnostics. Allure reports run separately and do not affect the
 gate result.
 
+Keep `PR Quality Gate` as the required check. Its summary verifies each selected
+entity's Smoke and curated Integration jobs. Documentation-only PRs can skip
+both entity matrices once impact analysis confirms the selection. Unit,
+Preflight and Shared Smoke must still succeed. [PR change-impact selection](README_CI_ARCHITECTURE.md#pr-change-impact-selection)
+
 ### Why Shared Smoke is a separate job
 
 Shared Smoke is not a duplicate run of every entity's Smoke tests. It

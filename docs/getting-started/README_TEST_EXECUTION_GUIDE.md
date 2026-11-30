@@ -529,21 +529,25 @@ Open/update a PR targeting `main` to trigger the configured workflows. The follo
 |---|---|---|
 | Unit | `pytest tests/shared/unit_tests -m "unit and pr" -v` | Mandatory |
 | Preflight | `pytest -m "preflight and pr" -v` | Mandatory |
-| Entity Smoke (example Orders) | `pytest tests/orders -m "smoke and pr" -n 2` | Mandatory, per entity |
+| Entity Smoke (example Orders) | `pytest tests/orders -m "smoke and pr" -n 2` | Mandatory for each selected entity |
 | Shared Smoke | `pytest tests/shared -m "smoke and pr" -v` | Mandatory, shared |
-| Curated Integration (example Orders) | `pytest tests/orders -m "integration and pr and not smoke" -n 2` | Mandatory, per entity |
+| Curated Integration (example Orders) | `pytest tests/orders -m "integration and pr and not smoke" -n 2` | Mandatory for each selected entity |
 | Contract | `pytest -m contract -v` | Informational |
 | UI (trusted PRs) | `pytest -m "ui and pr" --browser chromium` | Informational |
 
-The **PR Quality Gate** aggregates mandatory jobs; it is distinct from human approvals and GitHub's required status-check setting. `make test-ci` and manual entity workflows do not replace PR validation.
+Unit, Preflight and Shared Smoke run on every PR. Changes to Customers, Products or Coupons also select Orders. Shared or unknown paths select all entities. Recognized documentation alone skips both entity matrices. To preview the selection locally after fetching both PR commits, run `python .github/scripts/pr_impact.py <base-commit-sha> <head-commit-sha>` from the repository root with the project environment active. Use full commit SHAs.
+
+The **PR Quality Gate** checks that each required test job executed successfully. Its summary identifies intentionally unselected entities. [PR change-impact selection](../ci/README_CI_ARCHITECTURE.md#pr-change-impact-selection)
 
 ```mermaid
 flowchart TD
     P[Pull request targeting main] --> U[Unit]
     P --> F[Preflight]
-    P --> S[Entity Smoke]
+    P --> A[PR change impact]
+    A --> S[Selected entity Smoke]
     P --> SS[Shared Smoke]
-    P --> I[Curated Integration]
+    A --> I[Selected entity curated Integration]
+    A --> G
     U --> G[PR Quality Gate]
     F --> G
     S --> G

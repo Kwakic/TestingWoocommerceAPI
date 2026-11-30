@@ -47,9 +47,9 @@ Pull Request → main
 pr-validation.yml
     │
     ▼
-discover-entities
-    │
-    ├── Unit Tests (shared) ──────────────┐
+    ├── PR change impact ─────────────────┐
+    │                                     │
+    ├── Unit Tests (shared) ──────────────┤
     │                                     │
     ├── Preflight (shared) ───────────────┤
     │                                     │
@@ -195,12 +195,12 @@ flowchart LR
 
 | Component | Responsibility |
 |---|---|
-| **Entity discovery** | Finds the supported entities used to build the Smoke and Integration matrices. |
+| **PR change impact** | Filters the discovered entity matrix using changed paths and test dependencies. |
 | **Unit** | Runs isolated shared framework tests. |
 | **Preflight** | Checks framework/test-harness readiness without starting the WooCommerce stack. |
-| **Entity Smoke** | Runs critical tests for each discovered business entity. |
+| **Entity Smoke** | Runs critical tests for each selected entity. |
 | **Shared Smoke** | Runs common framework/application checks once from `tests/shared/`. |
-| **Curated Integration** | Runs the explicitly selected, PR-eligible integration tests for each entity. |
+| **Curated Integration** | Runs PR-eligible integration tests for each selected entity. |
 | **PR Quality Gate** | Checks that every mandatory dependency completed successfully; it does not execute the tests again. |
 | **Allure reporting** | Generates diagnostic reports from uploaded results; report jobs are not inputs to the PR Quality Gate. |
 | **Branch protection** | Decides whether GitHub requires the PR Quality Gate before merging. |
@@ -1064,7 +1064,7 @@ on:
 ### Trigger Strategy
 
 The central `pr-validation.yml` workflow runs a **curated, explicitly PR-marked**
-Integration subset for each discovered entity. The broader Integration suite
+Integration subset for each entity selected by PR change impact. The broader Integration suite
 runs on the workflow's configured post-merge and manual triggers.
 
 * **Pull requests**
@@ -1720,19 +1720,32 @@ This makes it useful during development:
 
 This project deliberately keeps that final step configurable.
 
+### PR change-impact selection
+
+`pr-validation.yml` compares the PR head with its merge base with the event's base commit. This includes changes across the entire PR and excludes changes that landed only on the target branch. A move contributes both paths, so moving a test between domains or into documentation still covers its former domain.
+
+| Changed paths | Required entity Smoke and curated Integration |
+|---|---|
+| Orders API tests or Orders implementation | Orders |
+| Customers, Products or Coupons tests, entity implementation or domain API plugin | The changed entity and Orders |
+| Customers and Products | Customers, Products and Orders |
+| Only recognized Markdown guides, such as `docs/ci/*.md`, the root README or changelog | No entity jobs |
+| Shared tests or framework code, settings, authentication, test-data infrastructure, dependencies, Docker, CI, unknown paths or an empty diff | All registered entities |
+
+The selector reuses the framework matrix, including team and tier. Each entity declares its test dependencies in `ENTITY_METADATA[entity]["pr_dependencies"]`. Follow these relationships from a changed provider to every consuming suite, including indirect consumers. Record new cross-domain uses there when adding scenarios. CODEOWNERS continues to route human review.
+
+The Actions summary shows the paths and reasons, selected entities and whether the full-selection rule fired. It displays up to 60 paths and evaluates the entire diff. If Git cannot establish the comparison or discovery finds invalid metadata, analysis fails and the gate blocks the PR.
+
 ### The PR Quality Gate used by this repository
 
-The central `pr-validation.yml` workflow coordinates the required PR test
-selections. The gate directly depends on entity discovery and every
-mandatory test job:
+The central workflow always requires a valid impact decision and successful Unit, Preflight and Shared Smoke jobs.
 
 ```text
 Pull Request
      │
      ▼
-discover-entities
-     │
-     ├── Unit ───────────────────────┐
+     ├── PR change impact ───────────┐
+     ├── Unit ───────────────────────┤
      ├── Preflight ──────────────────┤
      ├── Entity Smoke matrix ────────┤
      ├── Shared Smoke ───────────────┤
@@ -1745,12 +1758,10 @@ discover-entities
                              Block PR  Eligible to merge
 ```
 
-Unit and Preflight run independently, so a Unit failure does not prevent
-Preflight diagnostics. Entity Smoke and Integration use the discovered
-entity matrix. Shared Smoke runs once with the shared test scope.
+Unit, Preflight and Shared Smoke run independently of impact analysis. Both entity matrices and their reports use the same selection. A valid documentation-only decision skips those matrices before expansion. Other unselected entities have no matrix job.
 
-The gate uses the results of its dependencies; it does not rerun pytest.
-It must fail if entity discovery or any mandatory test job does not succeed.
+The gate checks the matrix results and verifies a successful `Run pytest` step for every required shared and entity job using this run's GitHub Actions job records. On a partial rerun it uses the latest execution of each job in that run. A missing, skipped, cancelled or failed required check blocks merging. Only a validated documentation-only selection permits skipped matrices. The gate summary lists expected and actual results and identifies intentionally unselected entities.
+
 Allure report jobs are intentionally outside the gate dependency list:
 they can generate diagnostic artifacts after a test failure, but a report
 generation problem does not change the test gate's result.
@@ -1821,9 +1832,9 @@ or a repository ruleset selects it as a required status check.
 |---|---|
 | Unit | Mandatory input to PR Quality Gate |
 | Preflight | Mandatory input to PR Quality Gate |
-| Entity Smoke | Mandatory input to PR Quality Gate |
+| Entity Smoke | Mandatory for every selected entity |
 | Shared Smoke | Mandatory input to PR Quality Gate |
-| Curated Integration matrix | Mandatory input to PR Quality Gate |
+| Curated Integration matrix | Mandatory for every selected entity |
 | Contract | Runs separately; informational |
 | UI | Runs separately on eligible/trusted PRs; informational |
 | Allure report generation | Diagnostic/reporting output; not a gate dependency |
