@@ -1,8 +1,6 @@
 name: Pull Request Validation
 
 # This workflow is the single aggregation point for mandatory PR validation.
-# During migration, the existing Smoke, Integration, and Preflight PR triggers
-# remain active until this workflow is verified and branch protection is moved.
 
 on:
   pull_request:
@@ -13,15 +11,17 @@ permissions:
 
 jobs:
   discover-entities:
-    name: Discover framework entities
+    name: Analyze PR change impact
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
       matrix: ${{ steps.discovery.outputs.matrix }}
+      mode: ${{ steps.discovery.outputs.mode }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          fetch-depth: 0
           persist-credentials: false
 
       - name: Set up Python
@@ -36,13 +36,12 @@ jobs:
           pip install -e "./EcommerceAPI[dev]"
 
       - id: discovery
-        name: Build entity matrix
+        name: Select affected entities
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         shell: bash
-        run: |
-          set -euo pipefail
-          MATRIX=$(python .github/scripts/generate_matrix.py)
-          echo "matrix=$MATRIX" >> "$GITHUB_OUTPUT"
-          echo "$MATRIX"
+        run: python .github/scripts/pr_impact.py "$BASE_SHA" "$HEAD_SHA"
 
   # Unit and Preflight are deliberately independent so both diagnostics are
   # available even when either suite fails.
@@ -77,6 +76,7 @@ jobs:
   smoke:
     name: Smoke • ${{ matrix.entity }}
     needs: discover-entities
+    if: needs.discover-entities.outputs.mode == 'affected' || needs.discover-entities.outputs.mode == 'full'
     strategy:
       fail-fast: false
       matrix: ${{ fromJson(needs.discover-entities.outputs.matrix) }}
@@ -107,6 +107,7 @@ jobs:
   integration:
     name: Integration • ${{ matrix.entity }}
     needs: discover-entities
+    if: needs.discover-entities.outputs.mode == 'affected' || needs.discover-entities.outputs.mode == 'full'
     strategy:
       fail-fast: false
       matrix: ${{ fromJson(needs.discover-entities.outputs.matrix) }}
@@ -130,7 +131,7 @@ jobs:
     needs:
       - discover-entities
       - smoke
-    if: always() && needs.discover-entities.result == 'success'
+    if: always() && needs.discover-entities.result == 'success' && (needs.discover-entities.outputs.mode == 'affected' || needs.discover-entities.outputs.mode == 'full')
     strategy:
       fail-fast: false
       matrix: ${{ fromJson(needs.discover-entities.outputs.matrix) }}
@@ -161,7 +162,7 @@ jobs:
     needs:
       - discover-entities
       - integration
-    if: always() && needs.discover-entities.result == 'success'
+    if: always() && needs.discover-entities.result == 'success' && (needs.discover-entities.outputs.mode == 'affected' || needs.discover-entities.outputs.mode == 'full')
     strategy:
       fail-fast: false
       matrix: ${{ fromJson(needs.discover-entities.outputs.matrix) }}
@@ -187,36 +188,18 @@ jobs:
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5
-    permissions: {}
+    permissions:
+      contents: read
+      actions: read
     steps:
-      - name: Require every mandatory PR suite to succeed
+      - name: Checkout gate policy
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Verify required checks and test executions
         env:
-          DISCOVERY_RESULT: ${{ needs.discover-entities.result }}
-          UNIT_RESULT: ${{ needs.unit.result }}
-          PREFLIGHT_RESULT: ${{ needs.preflight.result }}
-          SMOKE_RESULT: ${{ needs.smoke.result }}
-          SHARED_SMOKE_RESULT: ${{ needs.shared-smoke.result }}
-          INTEGRATION_RESULT: ${{ needs.integration.result }}
+          PR_NEEDS: ${{ toJSON(needs) }}
+          GH_TOKEN: ${{ github.token }}
         shell: bash
-        run: |
-          set -euo pipefail
-          failed=0
-
-          for result in \
-            "entity discovery=$DISCOVERY_RESULT" \
-            "unit=$UNIT_RESULT" \
-            "preflight=$PREFLIGHT_RESULT" \
-            "smoke matrix=$SMOKE_RESULT" \
-            "shared smoke=$SHARED_SMOKE_RESULT" \
-            "integration matrix=$INTEGRATION_RESULT"; do
-            name="${result%%=*}"
-            status="${result#*=}"
-            if [[ "$status" != "success" ]]; then
-              echo "❌ $name result was $status (expected success)."
-              failed=1
-            else
-              echo "✅ $name passed."
-            fi
-          done
-
-          exit "$failed"
+        run: python3 .github/scripts/pr_quality_gate.py

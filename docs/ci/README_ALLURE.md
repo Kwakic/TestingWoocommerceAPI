@@ -101,13 +101,16 @@ Set:
 AUTO_ALLURE_REPORT=true
 ```
 
-The framework automatically generates:
+For host-based runs with Allure CLI and Java available, the framework can
+automatically generate:
 
 ```text
 reports/allure-report
 ```
 
-after pytest finishes.
+after pytest finishes. `make test-docker` disables automatic HTML generation
+inside the runner; use the raw results on the host. GitHub Actions uses its
+separate report workflow where configured.
 
 When disabled, pytest still produces:
 
@@ -121,28 +124,24 @@ reports/allure-results
 
 GitHub Actions separates test execution from report generation.
 
-```text
-Test workflow
-     │
-     ▼
-reusable-test-runner.yml
-     │
-     ├── Allure raw results
-     ├── JUnit XML
-     └── structured logs
-     └── failure-only Playwright traces (GitHub Actions artifact)
-     │
-     ▼
-reusable-allure-report.yml
-     │
-     └── generated HTML report
-     │
-     ▼
-dashboard-publisher.yml
-     │
-     ▼
-GitHub Pages QA Portal
+```mermaid
+flowchart TD
+    A["GitHub Actions test workflow"] --> B["reusable-test-runner.yml"]
+    B --> C["Raw Allure results, JUnit XML and structured logs"]
+    B --> T["Failure-only UI traces, when available"]
+    C --> D{"HTML report configured?"}
+    D -->|No| R["Raw artifacts remain in Actions"]
+    D -->|Yes| E["reusable-allure-report.yml"]
+    E --> F["HTML report artifact"]
+    F --> G{"Eligible operational report?"}
+    G -->|Yes| H["dashboard-publisher.yml"]
+    H --> I["GitHub Pages QA Portal and report-specific history"]
+    G -->|No| J["HTML artifact remains in Actions"]
 ```
+
+Manual Entity Tests generate downloadable reports without publishing to the
+QA Portal. Contract, Security and Preflight retain raw artifacts. Report
+availability depends on the configured jobs and the results produced.
 
 ### API entity reports
 
@@ -248,8 +247,21 @@ Not every CI workflow is published to GitHub Pages.
 | Contract | ✅ raw artifacts | ❌ |
 | Security | ✅ raw artifacts | ❌ |
 
-Security, Contract and Preflight remain artifact-only so internal diagnostic
-information is not exposed through the public portal.
+Security, Contract and Preflight remain artifact-only rather than being
+published to the QA Portal. Artifact-only does not mean private: access
+follows GitHub repository and Actions permissions.
+
+### Manual Entity Tests reports
+
+Open the completed **Manual Entity Tests** run in GitHub Actions, select
+**Summary → Artifacts**, and download `report-<entity>-<suite>`, for example
+`report-orders-regression`. Each selected entity has its own report, including
+when `all` is selected. Manual reports do not replace the published QA Portal
+reports or update their history. They remain with the workflow run.
+
+See [how to run an entity suite on demand](README_CI_ARCHITECTURE.md#run-an-entity-suite-on-demand)
+and [open the downloaded Allure HTML report](README_CI_ARCHITECTURE.md#open-the-allure-html-report)
+for the complete steps and local viewing commands.
 
 ---
 
@@ -356,4 +368,4 @@ It is the fastest way to inspect the latest local execution.
 
 ---
 
-**Last updated:** 2026-11-03
+**Last updated:** 2026-11-29
