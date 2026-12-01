@@ -41,8 +41,7 @@ def test_create_single_order(
     create_valid_product,
     create_valid_order,
 ):
-    """
-    Create a minimal Order and compare its API response with the database.
+    """Create a minimal Order and compare its API response with the database.
 
     Test flow:
 
