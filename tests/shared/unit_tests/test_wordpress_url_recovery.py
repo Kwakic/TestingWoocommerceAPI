@@ -19,7 +19,8 @@ def bash_executable():
     if git:
         # Native terminals usually find cmd/git.exe, Git Bash finds mingw64/bin/git.exe.
         for directory in Path(git).resolve().parents:
-            bash = directory / "usr/bin/bash.exe"
+            # The launcher sets up Git's PATH when pytest starts in PowerShell.
+            bash = directory / "bin/bash.exe"
             if bash.is_file():
                 return str(bash)
     raise FileNotFoundError("Git for Windows with Bash is required for these tests.")
@@ -98,12 +99,13 @@ def test_named_stack_refuses_conflicting_bind_before_docker(
     )
     for key in ("COMPOSE_PROJECT_NAME", "WP_PORT", "MYSQL_HOST_PORT", "STACK_ID"):
         monkeypatch.delenv(key, raising=False)
-    monkeypatch.setenv("STACK_BIND_PREFIX", prefix)
     result = subprocess.run(
         [
             bash_executable(),
             "-c",
-            'export STACK_BIND_PREFIX="$1"; bash stack.sh status',
+            # Windows may drop empty inherited variables. Set the test value
+            # in Bash and reuse that executable for the stack guard.
+            'export STACK_BIND_PREFIX="$1"; exec "$BASH" stack.sh status',
             "bash",
             prefix,
         ],

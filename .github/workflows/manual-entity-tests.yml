@@ -58,6 +58,19 @@ jobs:
           matrix=$(python .github/scripts/generate_matrix.py --entity="$ENTITY")
           echo "matrix=$matrix" >> "$GITHUB_OUTPUT"
 
+      - name: Summarize manual selection
+        if: success()
+        continue-on-error: true
+        env:
+          MATRIX: ${{ steps.selection.outputs.matrix }}
+          SUITE: ${{ inputs.suite }}
+        shell: bash
+        run: |
+          {
+            printf '## Manual entity selection\n\nRequested suite: %s\n\n' "$SUITE"
+            jq -r '.include[] | "- \(.entity) (\(.team))"' <<< "$MATRIX"
+          } >> "$GITHUB_STEP_SUMMARY"
+
   test:
     needs: select
     strategy:

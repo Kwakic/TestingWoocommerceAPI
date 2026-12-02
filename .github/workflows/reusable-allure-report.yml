@@ -322,6 +322,7 @@ jobs:
       # 8. Upload generated HTML report
       # --------------------------------------------------
       - name: Publish report artifact
+        id: upload_report
         if: env.HAS_ALLURE_RESULTS == 'true'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -347,3 +348,23 @@ jobs:
             || format('reports/allure-report/{0}/{1}', inputs.entity, inputs.suite_name) }}
           if-no-files-found: warn
           retention-days: 30
+
+      - name: Summarize report upload
+        if: always() && env.HAS_ALLURE_RESULTS == 'true'
+        continue-on-error: true
+        shell: bash
+        env:
+          REPORT_URL: ${{ steps.upload_report.outputs.artifact-url }}
+          REPORT_OUTCOME: ${{ steps.upload_report.outcome }}
+          SUITE_NAME: ${{ inputs.suite_name }}
+          ENTITY_NAME: ${{ inputs.entity }}
+        run: |
+          {
+            printf '## Allure HTML report\n\n'
+            printf -- '- Scope: %s\n- Suite: %s\n' "$ENTITY_NAME" "$SUITE_NAME"
+            if [[ "$REPORT_OUTCOME" == success && -n "$REPORT_URL" ]]; then
+              printf -- '- [Download HTML report](%s)\n' "$REPORT_URL"
+            else
+              printf -- '- HTML artifact unavailable (upload step: %s). See the report job log.\n' "$REPORT_OUTCOME"
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"

@@ -19,7 +19,7 @@ Extended reporting features:
 ✔ Attach run summary to Allure
 ✔ Failed test breakdown by team
 ✔ Auto-generate categories.json
-✔ Attach CI links on last test.
+✔ Attach CI links when a test first reaches its call phase.
 
 Design principles:
 ────────────────────────────────────────────────────────────
@@ -39,7 +39,7 @@ import time
 import json
 from pathlib import Path
 from typing import Optional
-from collections import defaultdict
+from collections import Counter
 
 import pytest
 
@@ -47,6 +47,7 @@ from EcommerceAPI.src.utils.entity_discovery import extract_entity_from_nodeid
 from EcommerceAPI.src.configs.runtime_config import get_config
 from EcommerceAPI.src.configs.runtime_config import SESSION_ID as FRAMEWORK_SESSION_ID
 from EcommerceAPI.src.configs.runtime_metadata import SESSION_METADATA
+from EcommerceAPI.plugins.reporting import execution_type, reporting_labels
 
 from importlib.metadata import version, PackageNotFoundError
 
@@ -103,20 +104,14 @@ _SESSION_ID: str = os.getenv("SESSION_ID") or FRAMEWORK_SESSION_ID
 
 _SESSION_START_TIME = time.time()
 
-_EXECUTED_TEAMS: set[str] = set()
+_REPORTED_SCOPES: set[str] = set()
 
 # ============================================================================
 # Runtime statistics
 # ============================================================================
 
-_TEST_STATS = {
-    "passed": 0,
-    "failed": 0,
-    "skipped": 0,
-}
-
-_FAILED_BY_TEAM: dict[str, int] = defaultdict(int)
-
+_TEST_RESULTS: dict[str, str] = {}
+_RESULT_PRIORITY = {"passed": 0, "skipped": 1, "failed": 2}
 _TOTAL_TESTS = 0
 _COMPLETED_TESTS = 0
 
@@ -140,7 +135,7 @@ def _locate_alluredir(config) -> Optional[Path]:
     except AttributeError:
         option = None
 
-    alluredir = getattr(option, "alluredir", None) if option else None
+    alluredir = getattr(option, "allure_report_dir", None)
     if alluredir:
         return Path(alluredir)
 
@@ -168,7 +163,7 @@ def get_framework_version() -> str:
         return "dev-local"
 
 
-def _write_allure_environment(cfg, results_dir: Path) -> None:
+def _write_allure_environment(cfg, results_dir: Path, exitstatus: int) -> None:
     """
     Write environment.properties for Allure UI.
 
@@ -181,7 +176,7 @@ def _write_allure_environment(cfg, results_dir: Path) -> None:
 
     Example UI:
         API_ENV=test
-        teams=customers,orders
+        teams=commerce team,purchase team
         framework=EcommerceAPI
         framework_version=dev
         session_id=8f3c1c42
@@ -195,7 +190,8 @@ def _write_allure_environment(cfg, results_dir: Path) -> None:
         # ------------------------------------------------------------------
         # Teams executed in this run
         # ------------------------------------------------------------------
-        teams = ",".join(sorted(_EXECUTED_TEAMS)) or "unknown"
+        teams = {reporting_labels(scope)["team"] for scope in _REPORTED_SCOPES}
+        counts = Counter(_TEST_RESULTS.values())
 
         # ------------------------------------------------------------------
         # Create variables for GIt and CI
@@ -209,11 +205,18 @@ def _write_allure_environment(cfg, results_dir: Path) -> None:
         # ------------------------------------------------------------------
         lines = [
             f"ENV={getattr(cfg, 'ENV', 'unknown')}",
-            f"teams={teams}",
+            f"execution_type={execution_type()}",
+            f"scopes={','.join(sorted(_REPORTED_SCOPES)) or 'none'}",
+            f"teams={','.join(sorted(teams)) or 'unknown'}",
+            f"requested_suite={os.getenv('TEST_SUITE') or 'pytest selection'}",
+            f"pytest_exit_code={exitstatus}",
+            *(f"tests_{status}={counts[status]}" for status in _RESULT_PRIORITY),
             "framework=EcommerceAPI",
             f"framework_version={get_framework_version()}",
             f"session_id={_SESSION_ID}",
         ]
+        if os.getenv("TEST_SUITE") == "ui" and (browser := os.getenv("PYTEST_BROWSER")):
+            lines.append(f"browser={browser}")
 
         # -----------------------------
         # Git metadata
@@ -328,7 +331,12 @@ def _attach_run_summary(cfg) -> None:
         duration = int(time.time() - _SESSION_START_TIME)
         minutes, seconds = divmod(duration, 60)
 
-        total = sum(_TEST_STATS.values())
+        counts = Counter(_TEST_RESULTS.values())
+        failed_by_team = Counter(
+            reporting_labels(extract_entity_from_nodeid(nodeid)).get("team", "unknown")
+            for nodeid, status in _TEST_RESULTS.items()
+            if status == "failed"
+        )
 
         lines = [
             f"Session ID: {_SESSION_ID}",
@@ -336,16 +344,16 @@ def _attach_run_summary(cfg) -> None:
             "",
             f"Duration: {minutes}m {seconds}s",
             "",
-            f"Total tests: {total}",
-            f"Passed: {_TEST_STATS['passed']}",
-            f"Failed: {_TEST_STATS['failed']}",
-            f"Skipped: {_TEST_STATS['skipped']}",
+            f"Total tests: {sum(counts.values())}",
+            f"Passed: {counts['passed']}",
+            f"Failed: {counts['failed']}",
+            f"Skipped: {counts['skipped']}",
             "",
             "Failures by team:",
         ]
 
-        if _FAILED_BY_TEAM:
-            for team, count in sorted(_FAILED_BY_TEAM.items()):
+        if failed_by_team:
+            for team, count in sorted(failed_by_team.items()):
                 lines.append(f"- {team}: {count}")
         else:
             lines.append("None 🎉")
@@ -418,7 +426,16 @@ def pytest_collection_finish(session):
     Required to detect the LAST executed test.
     """
     global _TOTAL_TESTS
-    _TOTAL_TESTS = len(session.items)
+    if not hasattr(session.config, "workerinput"):
+        _TOTAL_TESTS = len(session.items)
+
+
+@pytest.hookimpl(tryfirst=True)
+def pytest_configure(config):
+    # xdist workers write to the same results directory as the controller.
+    # Only the controller may clean it, even with --clean-alluredir.
+    if hasattr(config, "workerinput") and hasattr(config.option, "clean_alluredir"):
+        config.option.clean_alluredir = False
 
 
 @pytest.hookimpl(tryfirst=True)
@@ -431,9 +448,15 @@ def pytest_sessionstart(session):
     - Create environment.properties for Allure UI
     """
 
+    global _TOTAL_TESTS, _COMPLETED_TESTS
+    _TOTAL_TESTS = _COMPLETED_TESTS = 0
+    _REPORTED_SCOPES.clear()
+    _TEST_RESULTS.clear()
     config = getattr(session, "config", None)
     if config is None:
         log.debug("No pytest config available; skipping Allure preparation")
+        return
+    if hasattr(config, "workerinput"):
         return
 
     results_dir = _locate_alluredir(config)
@@ -488,13 +511,9 @@ def pytest_runtest_call(item):
     - Remaining tests skip
     """
 
-    # Track executed teams for environment metadata
-    team = extract_entity_from_nodeid(item.nodeid)
-    if team:
-        _EXECUTED_TEAMS.add(team)
-
     if not hasattr(item.session, "_framework_config_attached"):
         item.session._framework_config_attached = True
+        _attach_ci_links()
 
         try:
             import allure
@@ -540,40 +559,23 @@ def pytest_runtest_logreport(report):
     """
     global _COMPLETED_TESTS
 
-    team = extract_entity_from_nodeid(report.nodeid)
-    if team:
-        _EXECUTED_TEAMS.add(team)
+    scope = extract_entity_from_nodeid(report.nodeid)
+    if reporting_labels(scope):
+        _REPORTED_SCOPES.add(scope)
 
-    if report.when != "call":
-        return
+    if report.failed or report.skipped or report.when == "call":
+        previous = _TEST_RESULTS.get(report.nodeid, "passed")
+        status = report.outcome
+        if (
+            status in _RESULT_PRIORITY
+            and _RESULT_PRIORITY[status] >= _RESULT_PRIORITY[previous]
+        ):
+            _TEST_RESULTS[report.nodeid] = status
 
-    # Track test results
-    if report.passed:
-        _TEST_STATS["passed"] += 1
-    elif report.failed:
-        _TEST_STATS["failed"] += 1
-        team = extract_entity_from_nodeid(report.nodeid)
-        _FAILED_BY_TEAM[team or "unknown"] += 1
-    elif report.skipped:
-        _TEST_STATS["skipped"] += 1
-
-    _COMPLETED_TESTS += 1
-
-    # Attach run summary and CI links on LAST test
-    if _COMPLETED_TESTS == _TOTAL_TESTS:
-        try:
-            # Attach run summary
+    if report.when == "teardown":
+        _COMPLETED_TESTS += 1
+        if _COMPLETED_TESTS == _TOTAL_TESTS:
             _attach_run_summary(get_config())
-        except Exception as exc:
-            log.debug("Failed to attach run summary: %s", exc, exc_info=True)
-
-        # Attach CI links once per session
-        if not hasattr(report, "_ci_links_attached"):
-            try:
-                report._ci_links_attached = True
-                _attach_ci_links()
-            except Exception as exc:
-                log.debug("Failed to attach CI links: %s", exc, exc_info=True)
 
 
 # ============================================================================
@@ -597,7 +599,9 @@ def pytest_sessionfinish(session, exitstatus):
     # xdist workers share allure-results with the controller. Only the
     # controller has the complete report stream, so it must write the final
     # environment metadata and generate the consolidated HTML report.
-    if os.getenv("PYTEST_XDIST_WORKER"):
+    # A nested pytest process can inherit the outer worker's environment.
+    # Only an actual worker of this session has workerinput on its config.
+    if hasattr(config, "workerinput"):
         return
 
     results_dir = _locate_alluredir(config)
@@ -610,7 +614,7 @@ def pytest_sessionfinish(session, exitstatus):
 
     # ✅ write environment AFTER tests → teams known
     cfg = get_config()
-    _write_allure_environment(cfg, results_dir)
+    _write_allure_environment(cfg, results_dir, exitstatus)
     _write_allure_categories(results_dir)
 
     if os.getenv("AUTO_ALLURE_REPORT", "").lower() not in ("1", "true", "yes"):

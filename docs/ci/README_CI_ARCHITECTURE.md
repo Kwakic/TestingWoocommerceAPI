@@ -917,6 +917,15 @@ from an approved report workflow on this repository's default branch. This is
 important because the publisher has permission to update `gh-pages`, while a
 pull request's test artifacts are untrusted input.
 
+The publisher lists the source run's `report-*` artifacts before downloading.
+The downloader extracts a single artifact into the download root and multiple
+artifacts into named subdirectories. The site builder validates each expected
+report's HTML entry point, assets and Allure summary before staging updates.
+Missing or invalid reports stop deployment, leaving the published site in
+place. The builder retains unrelated reports and their history and records
+the updated report paths and source run in `build.json`. Each updated report
+also gets its own publication timestamp. [Read the QA Portal](README_ALLURE.md#read-the-qa-portal)
+
 Environments commonly publish reports to dedicated artifact
 repositories or static hosting platforms (Azure Storage, Amazon S3,
 Artifactory, Nexus, internal web servers, etc.), where this limitation
@@ -1741,21 +1750,9 @@ and is exposed in the QA Portal under:
 The UI report is deliberately standalone rather than being attached to
 Customers, Products or another API entity.
 
-The portal displays:
-
-```text
-🎭 UI / Playwright    TIER: CRITICAL
-    └── Allure Report
-```
-
-The UI workflow passes:
-
-```text
-team: ui
-tier: critical
-```
-
-so the UI ownership/tier metadata remains independent from API entity metadata.
+Under **UI Quality**, the portal shows **Playwright** owned by QA platform.
+The row links to the Allure report and its source run, and includes separate
+execution and publication dates when available.
 
 ### Artifacts produced during runtime
 
@@ -1954,7 +1951,20 @@ This project deliberately keeps that final step configurable.
 
 The selector reuses the framework matrix, including team and tier. Each entity declares its test dependencies in `ENTITY_METADATA[entity]["pr_dependencies"]`. Follow these relationships from a changed provider to every consuming suite, including indirect consumers. Record new cross-domain uses there when adding scenarios. CODEOWNERS continues to route human review.
 
-The Actions summary shows the paths and reasons, selected entities and whether the full-selection rule fired. It displays up to 60 paths and evaluates the entire diff. If Git cannot establish the comparison or discovery finds invalid metadata, analysis fails and the gate blocks the PR.
+The Actions summary shows the selection mode (`affected`, `full` or `docs`),
+the selected entities and teams, and the paths and reasons behind the decision.
+It displays up to 60 paths and evaluates the entire diff. If Git cannot
+establish the comparison or discovery finds invalid metadata, analysis fails
+and the gate blocks the PR.
+
+### How Phase 5 reporting uses the selection
+
+The PR and Manual Entity Tests summaries show the entities and teams from the
+existing registry-backed matrix. During pytest, the test path identifies the
+scope and the reporting plugin uses the same registry for Allure ownership
+and criticality. The reusable test workflow combines pytest's exit status
+with its JUnit XML results and links confirmed uploads. The test-data
+fixtures report cleanup separately. [Read the execution summaries](../getting-started/README_TEST_EXECUTION_GUIDE.md#where-are-the-results)
 
 ### The PR Quality Gate used by this repository
 

@@ -118,6 +118,9 @@ def test_summary_escapes_unusual_paths_and_only_caps_display(impact):
     paths = [f"docs/{n}.md" for n in range(65)] + ["unknown/<b>\n.md"]
     plan = impact.select(paths, ENTRIES, ENTITY_METADATA)
     report = impact.summary(plan)
+    assert "Selection mode: full" in report
+    for row in ENTRIES:
+        assert f"{row['entity']} ({row['team']})" in report
     assert "Full selection triggered: yes" in report
     assert "6 more paths evaluated" in report
     assert "<b>" not in report and "&lt;b&gt;" in report
