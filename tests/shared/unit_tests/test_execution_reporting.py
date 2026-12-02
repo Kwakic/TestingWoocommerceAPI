@@ -59,6 +59,9 @@ def test_generated_allure_metadata(tmp_path, workers):
             "PYTHONPATH": str(ROOT),
             "PYTEST_DISABLE_PLUGIN_AUTOLOAD": "1",
             "PYTEST_ADDOPTS": "",
+            # Reproduce the environment inherited from the CI Unit worker
+            # even when this test runs under a serial parent pytest.
+            "PYTEST_XDIST_WORKER": "outer-worker",
             "GITHUB_EVENT_NAME": "pull_request",
             "TEST_SUITE": "smoke",
             "API_ENV": "test",

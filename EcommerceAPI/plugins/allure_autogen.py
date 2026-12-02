@@ -426,7 +426,8 @@ def pytest_collection_finish(session):
     Required to detect the LAST executed test.
     """
     global _TOTAL_TESTS
-    _TOTAL_TESTS = len(session.items)
+    if not hasattr(session.config, "workerinput"):
+        _TOTAL_TESTS = len(session.items)
 
 
 @pytest.hookimpl(tryfirst=True)
@@ -573,7 +574,7 @@ def pytest_runtest_logreport(report):
 
     if report.when == "teardown":
         _COMPLETED_TESTS += 1
-        if _COMPLETED_TESTS == _TOTAL_TESTS and not os.getenv("PYTEST_XDIST_WORKER"):
+        if _COMPLETED_TESTS == _TOTAL_TESTS:
             _attach_run_summary(get_config())
 
 
@@ -598,7 +599,9 @@ def pytest_sessionfinish(session, exitstatus):
     # xdist workers share allure-results with the controller. Only the
     # controller has the complete report stream, so it must write the final
     # environment metadata and generate the consolidated HTML report.
-    if os.getenv("PYTEST_XDIST_WORKER"):
+    # A nested pytest process can inherit the outer worker's environment.
+    # Only an actual worker of this session has workerinput on its config.
+    if hasattr(config, "workerinput"):
         return
 
     results_dir = _locate_alluredir(config)
