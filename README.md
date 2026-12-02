@@ -7,8 +7,17 @@
 [QA Portal](https://kwakic.github.io/TestingWoocommerceAPI/) · [Getting Started](#-where-to-start) · [GitHub Actions](https://github.com/Kwakic/TestingWoocommerceAPI/actions) · [Documentation](#-documentation-hub)
 
 [![Python](https://img.shields.io/badge/python-3.13-blue?logo=python)](https://www.python.org/)
-[![PR Validation](https://github.com/Kwakic/TestingWoocommerceAPI/actions/workflows/pr-validation.yml/badge.svg)](https://github.com/Kwakic/TestingWoocommerceAPI/actions/workflows/pr-validation.yml)
 ![License](https://img.shields.io/badge/license-MIT-lightgrey)
+
+[![PR Validation](https://github.com/Kwakic/TestingWoocommerceAPI/actions/workflows/pr-validation.yml/badge.svg)](https://github.com/Kwakic/TestingWoocommerceAPI/actions/workflows/pr-validation.yml)
+[![Smoke](https://github.com/Kwakic/TestingWoocommerceAPI/actions/workflows/smoke.yml/badge.svg)](https://github.com/Kwakic/TestingWoocommerceAPI/actions/workflows/smoke.yml)
+[![UI](https://github.com/Kwakic/TestingWoocommerceAPI/actions/workflows/ui.yml/badge.svg)](https://github.com/Kwakic/TestingWoocommerceAPI/actions/workflows/ui.yml)
+[![Integration](https://github.com/Kwakic/TestingWoocommerceAPI/actions/workflows/integration.yml/badge.svg)](https://github.com/Kwakic/TestingWoocommerceAPI/actions/workflows/integration.yml)
+[![Regression](https://github.com/Kwakic/TestingWoocommerceAPI/actions/workflows/regression.yml/badge.svg)](https://github.com/Kwakic/TestingWoocommerceAPI/actions/workflows/regression.yml)
+[![Performance](https://github.com/Kwakic/TestingWoocommerceAPI/actions/workflows/performance.yml/badge.svg)](https://github.com/Kwakic/TestingWoocommerceAPI/actions/workflows/performance.yml)
+[![Contract](https://github.com/Kwakic/TestingWoocommerceAPI/actions/workflows/contract.yml/badge.svg)](https://github.com/Kwakic/TestingWoocommerceAPI/actions/workflows/contract.yml)
+[![Security](https://github.com/Kwakic/TestingWoocommerceAPI/actions/workflows/security.yml/badge.svg)](https://github.com/Kwakic/TestingWoocommerceAPI/actions/workflows/security.yml)
+[![Unit + Preflight](https://github.com/Kwakic/TestingWoocommerceAPI/actions/workflows/preflight.yml/badge.svg)](https://github.com/Kwakic/TestingWoocommerceAPI/actions/workflows/preflight.yml)
 
 </div>
 
@@ -88,20 +97,6 @@ Contract and UI workflows remain separate informational PR checks.
 
 📚 See the [CI/CD Architecture Guide](./docs/ci/README_CI_ARCHITECTURE.md)
 for workflow dependencies, test selection, reporting, and branch-protection details.
-
----
-
-### CI/CD workflow status
-
-[![PR Validation](https://github.com/Kwakic/TestingWoocommerceAPI/actions/workflows/pr-validation.yml/badge.svg)](https://github.com/Kwakic/TestingWoocommerceAPI/actions/workflows/pr-validation.yml)
-[![Smoke](https://github.com/Kwakic/TestingWoocommerceAPI/actions/workflows/smoke.yml/badge.svg)](https://github.com/Kwakic/TestingWoocommerceAPI/actions/workflows/smoke.yml)
-[![UI](https://github.com/Kwakic/TestingWoocommerceAPI/actions/workflows/ui.yml/badge.svg)](https://github.com/Kwakic/TestingWoocommerceAPI/actions/workflows/ui.yml)
-[![Integration](https://github.com/Kwakic/TestingWoocommerceAPI/actions/workflows/integration.yml/badge.svg)](https://github.com/Kwakic/TestingWoocommerceAPI/actions/workflows/integration.yml)
-[![Regression](https://github.com/Kwakic/TestingWoocommerceAPI/actions/workflows/regression.yml/badge.svg)](https://github.com/Kwakic/TestingWoocommerceAPI/actions/workflows/regression.yml)
-[![Performance](https://github.com/Kwakic/TestingWoocommerceAPI/actions/workflows/performance.yml/badge.svg)](https://github.com/Kwakic/TestingWoocommerceAPI/actions/workflows/performance.yml)
-[![Contract](https://github.com/Kwakic/TestingWoocommerceAPI/actions/workflows/contract.yml/badge.svg)](https://github.com/Kwakic/TestingWoocommerceAPI/actions/workflows/contract.yml)
-[![Security](https://github.com/Kwakic/TestingWoocommerceAPI/actions/workflows/security.yml/badge.svg)](https://github.com/Kwakic/TestingWoocommerceAPI/actions/workflows/security.yml)
-[![Unit + Preflight](https://github.com/Kwakic/TestingWoocommerceAPI/actions/workflows/preflight.yml/badge.svg)](https://github.com/Kwakic/TestingWoocommerceAPI/actions/workflows/preflight.yml)
 
 ---
 
