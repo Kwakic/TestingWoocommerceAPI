@@ -187,18 +187,36 @@ The QA Portal exposes it at:
 /ui/
 ```
 
-The portal displays the UI report as:
-
-```text
-🎭 UI / Playwright    TIER: CRITICAL
-    └── Allure Report
-```
+Open **UI Quality → Playwright** in the [QA Portal](https://kwakic.github.io/TestingWoocommerceAPI/)
+for the published result, its dates, and links to Allure and GitHub Actions.
+UI and Shared belong to QA platform and have no business tier in the portal.
 
 Only `dashboard-publisher.yml` writes the assembled portal to `gh-pages`.
 It checks that an artifact run belongs to an approved workflow on the
 repository's default branch before downloading it. To republish manually,
 start that workflow from the default branch and enter the report-producing
 workflow run ID.
+
+### Read the QA Portal
+
+The index groups reports under **API Quality**, **UI Quality**, and
+**Shared Framework Quality**. API ownership and criticality come from the entity
+registry. Shared jobs without public HTML, such as Unit, Preflight, Contract and
+Security, link to Actions. The **Published result** column describes the tests in
+that Allure report. Check the source run for the full workflow outcome and
+**Publication runs** for publisher failures.
+
+**Executed** is the start time recorded by Allure. **Published** is the
+timestamp recorded when the publisher staged that report for deployment.
+Older reports may have an execution time and source run but no confirmed
+publication time. The index displays `DD/MM/YYYY` and 24-hour time in
+`Europe/Madrid`, while metadata stays in UTC. Allure retains its own date display.
+
+**Stale** means the next scheduled Regression or Performance run is overdue
+by at least two hours. Smoke, Integration and UI run on events, so the index
+shows their execution dates without an age limit. Use the workflow link to
+check for newer executions. Missing results and unavailable counts are
+shown explicitly.
 
 The UI tier is supplied by the UI workflow (`tier: critical`) rather than by
 the API entity metadata registry.
@@ -266,6 +284,39 @@ for the complete steps and local viewing commands.
 ---
 
 ## 📦 CI artifacts
+
+### Ownership and execution metadata
+
+Previously, an Orders test used `orders` for both its service and team. Phase 5
+keeps `orders` as the service and reads `purchase team` and `tier: critical`
+from `entity_metadata.py`. The service identifies the domain or test scope,
+the team identifies who owns it, and the tier describes business criticality.
+The requested CI suite, such as Smoke, describes the test selection. Allure's
+standard suite groups continue to describe the test layout.
+
+| Test path | Allure `service` | Allure `team` | Allure `tier` |
+|---|---|---|---|
+| `tests/orders/` | `orders` | `purchase team` | `tier: critical` |
+| `tests/products/` | `products` | `catalog team` | `tier: high` |
+| `tests/shared/` | `shared` | `QA platform` | Omitted |
+| `tests/ui/` | `ui` | `QA platform` | Omitted |
+
+Open a raw Allure `*-result.json` file to inspect those labels, including on
+tests skipped during setup. In the HTML report, the **Environment** panel
+shows the reported scopes, logical teams, execution type, requested CI suite,
+pytest exit code and recorded outcome totals. In a parallel run these totals
+come from the pytest controller after it receives worker reports.
+For a merged UI report, the Environment panel identifies one browser job.
+Use the Allure Overview for results across browsers.
+
+### Find the report for a run
+
+Open **Actions → Workflow run → Summary**. The test job links its uploaded raw
+Allure results, logs and JUnit results. The report job links the HTML ZIP when
+generation and upload succeed. PR and Manual Entity Tests reports stay attached
+to their runs. Each selected API entity keeps its own report. The operational
+publisher continues to publish eligible reports and maintain their history on
+the QA Portal.
 
 Raw Allure results, JUnit files and structured logs are retained for 14 days.
 Generated HTML report artifacts are retained for 30 days. Failed UI trace

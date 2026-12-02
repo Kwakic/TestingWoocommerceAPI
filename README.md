@@ -4,24 +4,11 @@
 
 **Enterprise-style API and UI test automation framework for WooCommerce**
 
-Python · pytest · Playwright · Docker · REST · GraphQL · MySQL · GitHub Actions · Allure
+[QA Portal](https://kwakic.github.io/TestingWoocommerceAPI/) · [Getting Started](#-where-to-start) · [GitHub Actions](https://github.com/Kwakic/TestingWoocommerceAPI/actions) · [Documentation](#-documentation-hub)
 
 [![Python](https://img.shields.io/badge/python-3.13-blue?logo=python)](https://www.python.org/)
-[![Pytest](https://img.shields.io/badge/tested%20with-pytest-0A9EDC?logo=pytest)](https://pytest.org/)
-[![Docker](https://img.shields.io/badge/docker-ready-2496ED?logo=docker)](https://www.docker.com/)
-![License](https://img.shields.io/badge/license-MIT-lightgrey)
-
 [![PR Validation](https://github.com/Kwakic/TestingWoocommerceAPI/actions/workflows/pr-validation.yml/badge.svg)](https://github.com/Kwakic/TestingWoocommerceAPI/actions/workflows/pr-validation.yml)
-[![Smoke](https://github.com/Kwakic/TestingWoocommerceAPI/actions/workflows/smoke.yml/badge.svg)](https://github.com/Kwakic/TestingWoocommerceAPI/actions/workflows/smoke.yml)
-[![UI](https://github.com/Kwakic/TestingWoocommerceAPI/actions/workflows/ui.yml/badge.svg)](https://github.com/Kwakic/TestingWoocommerceAPI/actions/workflows/ui.yml)
-[![Integration](https://github.com/Kwakic/TestingWoocommerceAPI/actions/workflows/integration.yml/badge.svg)](https://github.com/Kwakic/TestingWoocommerceAPI/actions/workflows/integration.yml)
-[![Regression](https://github.com/Kwakic/TestingWoocommerceAPI/actions/workflows/regression.yml/badge.svg)](https://github.com/Kwakic/TestingWoocommerceAPI/actions/workflows/regression.yml)
-[![Performance](https://github.com/Kwakic/TestingWoocommerceAPI/actions/workflows/performance.yml/badge.svg)](https://github.com/Kwakic/TestingWoocommerceAPI/actions/workflows/performance.yml)
-[![Contract](https://github.com/Kwakic/TestingWoocommerceAPI/actions/workflows/contract.yml/badge.svg)](https://github.com/Kwakic/TestingWoocommerceAPI/actions/workflows/contract.yml)
-[![Security](https://github.com/Kwakic/TestingWoocommerceAPI/actions/workflows/security.yml/badge.svg)](https://github.com/Kwakic/TestingWoocommerceAPI/actions/workflows/security.yml)
-[![Unit + Preflight](https://github.com/Kwakic/TestingWoocommerceAPI/actions/workflows/preflight.yml/badge.svg)](https://github.com/Kwakic/TestingWoocommerceAPI/actions/workflows/preflight.yml)
-
-[🌐 QA Portal](https://kwakic.github.io/TestingWoocommerceAPI) · [🎭 UI Report](https://kwakic.github.io/TestingWoocommerceAPI/ui/) · [⚙️ GitHub Actions](https://github.com/Kwakic/TestingWoocommerceAPI/actions)
+![License](https://img.shields.io/badge/license-MIT-lightgrey)
 
 </div>
 
@@ -104,6 +91,20 @@ for workflow dependencies, test selection, reporting, and branch-protection deta
 
 ---
 
+### CI/CD workflow status
+
+[![PR Validation](https://github.com/Kwakic/TestingWoocommerceAPI/actions/workflows/pr-validation.yml/badge.svg)](https://github.com/Kwakic/TestingWoocommerceAPI/actions/workflows/pr-validation.yml)
+[![Smoke](https://github.com/Kwakic/TestingWoocommerceAPI/actions/workflows/smoke.yml/badge.svg)](https://github.com/Kwakic/TestingWoocommerceAPI/actions/workflows/smoke.yml)
+[![UI](https://github.com/Kwakic/TestingWoocommerceAPI/actions/workflows/ui.yml/badge.svg)](https://github.com/Kwakic/TestingWoocommerceAPI/actions/workflows/ui.yml)
+[![Integration](https://github.com/Kwakic/TestingWoocommerceAPI/actions/workflows/integration.yml/badge.svg)](https://github.com/Kwakic/TestingWoocommerceAPI/actions/workflows/integration.yml)
+[![Regression](https://github.com/Kwakic/TestingWoocommerceAPI/actions/workflows/regression.yml/badge.svg)](https://github.com/Kwakic/TestingWoocommerceAPI/actions/workflows/regression.yml)
+[![Performance](https://github.com/Kwakic/TestingWoocommerceAPI/actions/workflows/performance.yml/badge.svg)](https://github.com/Kwakic/TestingWoocommerceAPI/actions/workflows/performance.yml)
+[![Contract](https://github.com/Kwakic/TestingWoocommerceAPI/actions/workflows/contract.yml/badge.svg)](https://github.com/Kwakic/TestingWoocommerceAPI/actions/workflows/contract.yml)
+[![Security](https://github.com/Kwakic/TestingWoocommerceAPI/actions/workflows/security.yml/badge.svg)](https://github.com/Kwakic/TestingWoocommerceAPI/actions/workflows/security.yml)
+[![Unit + Preflight](https://github.com/Kwakic/TestingWoocommerceAPI/actions/workflows/preflight.yml/badge.svg)](https://github.com/Kwakic/TestingWoocommerceAPI/actions/workflows/preflight.yml)
+
+---
+
 ## ✨ Core architectural principles
 
 - 🏗️ **Domain-Driven Architecture** — Organizes the framework into independent business entities (Customers, Orders, Products, Coupons), each with its own REST/GraphQL API tests, UI tests where applicable, DAO, validators, models, helpers, and test data.
@@ -179,7 +180,8 @@ API reports are organized by **entity and suite**, for example:
 /products/smoke
 ```
 
-The Playwright Allure report is published separately:
+The [Playwright Allure report](https://kwakic.github.io/TestingWoocommerceAPI/ui/)
+is published separately:
 
 ```text
 /ui/
@@ -195,9 +197,9 @@ UI runs do not publish trace artifacts. In a public repository, artifact
 access follows the repository's visibility and can expose captured page and
 network data, so keep test data safe to share.
 
-The portal is **metadata-driven**: when additional entities publish supported operational suites such as Smoke, Integration, Regression, or Performance, the corresponding reports can appear without requiring manual HTML or README changes.
-
-> Contract, Security, and Preflight intentionally remain artifact-oriented CI outputs and are not displayed in the public QA Portal.
+The portal groups API, UI and shared evidence. It shows ownership, published
+results and execution dates in Europe/Madrid. Unit, Preflight, Contract and
+Security link to their workflow runs for artifact evidence. [Read the QA Portal](docs/ci/README_ALLURE.md#read-the-qa-portal)
 
 ---
 

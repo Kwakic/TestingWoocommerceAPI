@@ -569,8 +569,21 @@ Dedicated operational workflows run on configured push, schedule or manual trigg
 | Execution | Evidence |
 |---|---|
 | Local host and Docker | `reports/allure-results/`, `reports/logs/`, UI artifacts in `test-results/` or an explicitly configured output directory |
+| Pull Request Validation | Actions **Summary** for impact and the gate, plus job links to uploaded results and reports |
 | Manual Entity Tests | Actions run artifacts, e.g. `report-orders-regression`, raw Allure results, JUnit and structured logs |
 | Operational CI suites | Configured artifacts and supported published reports on the QA Portal |
+
+In Actions, open a test job's **Test execution** summary for the environment,
+trigger, requested suite, pytest result and counts. Use the PR Quality Gate
+summary to see which suites were required and how they concluded.
+
+| What you see | How to read it |
+|---|---|
+| Intentionally unselected entity | PR impact analysis left this entity out of the matrix. |
+| Skipped test | Pytest collected the test and recorded a skip. Module-level collection skips appear separately. |
+| No eligible tests | Pytest started and found no matching tests. Required jobs treat this as a failure. |
+| Failed | Pytest reported a failure. The reported counts cover the records written before pytest stopped. |
+| Incomplete, cancelled, or not started | Setup, collection, or execution stopped early. Check the job log for the cause and use any available results as partial evidence. |
 
 With the Allure CLI installed on the host:
 
@@ -596,6 +609,10 @@ Open `http://127.0.0.1:8000/` in your browser. Stop the server with Ctrl+C. If p
 ### Test-data cleanup vs infrastructure teardown
 
 Test fixtures track explicitly registered mutable resources and attempt cleanup even after ordinary failures. Look for API/UI cleanup banners and the aggregated **SESSION CLEANUP SUMMARY**. Review registered, deleted, missing, failed and skipped counts separately. A passing suite is not proof of complete data cleanup; unregistered records are outside the totals, and missing worker reports may produce partial totals.
+
+GitHub Actions also shows these counts under **Test-data cleanup** for jobs
+that report fixture activity. Missing worker reports make the totals partial.
+An absent cleanup section means no cleanup data was reported for that job.
 
 Infrastructure teardown is separate. Managed mode removes its owned stack after URL restoration; an unresolved recovery record keeps it available. Reuse mode preserves it until explicit teardown. Save evidence before removing a database that you need to inspect. See [test cleanup coverage](../../tests/README.md#when-test-records-are-deleted) and [Test Data Architecture](../development/README_TEST_DATA_ARCHITECTURE.md).
 

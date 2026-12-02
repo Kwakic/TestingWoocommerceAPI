@@ -1,351 +1,107 @@
-/*
-==============================================================================
-TestEcommerceAPI - QA Portal
-==============================================================================
-
-Shared stylesheet for the generated GitHub Pages QA Portal.
-
-Design goals
-------------
-- GitHub-inspired appearance.
-- Responsive layout.
-- Entity-oriented navigation.
-- No framework-specific styling logic.
-*/
-
-body {
-
-    margin: 0;
-
-    background: #f6f8fa;
-
-    color: #24292f;
-
-    font-family:
-        -apple-system,
-        BlinkMacSystemFont,
-        "Segoe UI",
-        sans-serif;
-
+:root {
+  color-scheme: light;
+  font-family: Inter, "Segoe UI", system-ui, sans-serif;
+  color: #152537;
+  background: #f3f6fa;
+  --muted: #43566c;
+  --border: #d7e0eb;
+  --link: #164b93;
 }
 
-.container {
-
-    max-width: 1000px;
-
-    margin: auto;
-
-    padding: 40px;
-
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; font-size: 15px; line-height: 1.5; }
+a { color: var(--link); text-underline-offset: .2em; }
+a:focus-visible, .table-wrap:focus-visible { outline: 2px solid #145dbf; outline-offset: 3px; }
+.wrap { width: min(1120px, calc(100% - 3rem)); margin-inline: auto; }
+.topbar { background: #132d47; }
+.topbar-inner, .page-header, .card-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
 }
-
-
-/* ==========================================================================
-   Header
-   ========================================================================== */
-
-header {
-
-    text-align: center;
-
-    margin-bottom: 50px;
-
+.topbar-inner { min-height: 3.75rem; }
+.topbar nav, .sections, .workflow-links { display: flex; flex-wrap: wrap; gap: .6rem 1.25rem; }
+.topbar a { color: #f1f6fc; }
+.brand { font-weight: 700; text-decoration: none; }
+main { padding-block: 2rem 3rem; }
+h1, h2, h3, p { margin: 0; }
+h1 { font-size: clamp(1.9rem, 4vw, 2.7rem); line-height: 1.12; letter-spacing: -.035em; }
+h2 { font-size: 1.32rem; margin-bottom: .65rem; }
+h3 { font-size: 1.05rem; }
+.page-header p { color: var(--muted); margin-top: .55rem; }
+.publisher {
+  display: grid;
+  justify-items: start;
+  gap: .2rem;
+  flex-shrink: 0;
+  font-size: .83rem;
 }
-
-h1 {
-
-    margin-bottom: 10px;
-
-    font-size: 42px;
-
+.publisher img { display: block; min-height: 20px; font-size: .75rem; }
+.sections {
+  margin-block: 1.25rem 1.5rem;
+  padding-block: .8rem;
+  font-weight: 600;
+  border-block: 1px solid var(--border);
 }
-
-.subtitle {
-
-    color: #57606a;
-
-    font-size: 18px;
-
+section + section { margin-top: 1.7rem; }
+.card {
+  background: #fff;
+  border: 1px solid var(--border);
+  border-radius: .6rem;
+  margin-bottom: .8rem;
 }
-
-.intro {
-
-    margin-bottom: 40px;
-
+.card-header { background: #f9fbfe; padding: .55rem .9rem; border-radius: .6rem .6rem 0 0; }
+.card-header p { color: var(--muted); font-size: .82rem; }
+.table-wrap { overflow-x: auto; }
+table { width: 100%; min-width: 650px; border-collapse: collapse; table-layout: fixed; }
+th, td { padding: .4rem .9rem; border-top: 1px solid var(--border); text-align: left; }
+thead th { color: var(--muted); font-size: .77rem; background: #f9fbfe; }
+thead th:first-child { width: 17%; }
+thead th:nth-child(2) { width: 27%; }
+thead th:last-child { width: 20%; }
+tbody th { font-weight: 600; }
+time { white-space: nowrap; font-size: .87rem; font-variant-numeric: tabular-nums; }
+small { display: block; font-size: .77rem; color: var(--muted); }
+.links { white-space: nowrap; font-size: .86rem; }
+.links a + a { margin-left: .75rem; }
+.badge, .tier {
+  display: inline-block;
+  border-radius: .35rem;
+  padding: .09rem .38rem;
+  font-size: .72rem;
+  font-weight: 700;
+  white-space: nowrap;
 }
-
-
-/* ==========================================================================
-   Published entities
-   ========================================================================== */
-
-/*
- * Every framework entity is displayed as an independent section.
- */
-
-.entity {
-
-    background: white;
-
-    border: 1px solid #d0d7de;
-
-    border-radius: 12px;
-
-    padding: 24px;
-
-    margin-bottom: 24px;
-
-    box-shadow: 0 2px 6px rgba(0, 0, 0, .04);
-
-}
-
-
-/*
- * Entity title and architectural tier.
- */
-
-.entity-header {
-
-    display: flex;
-
-    justify-content: space-between;
-
-    align-items: center;
-
-    gap: 16px;
-
-    margin-bottom: 20px;
-
-}
-
-.entity-header h2 {
-
-    margin: 0;
-
-    font-size: 26px;
-
-}
-
-
-/*
- * Published reports.
- */
-
-.report-links {
-
-    display: flex;
-
-    flex-wrap: wrap;
-
-    gap: 12px;
-
-}
-
-
-/*
- * Individual report link.
- */
-
-.report-link {
-
-    display: inline-block;
-
-    padding: 10px 18px;
-
-    background: #f6f8fa;
-
-    border: 1px solid #d0d7de;
-
-    border-radius: 999px;
-
-    color: #24292f;
-
-    font-weight: 600;
-
-    text-decoration: none;
-
-    transition:
-        background .2s ease,
-        border-color .2s ease,
-        transform .2s ease,
-        box-shadow .2s ease;
-
-}
-
-.report-link:hover {
-
-    background: white;
-
-    border-color: #0969da;
-
-    box-shadow: 0 4px 12px rgba(9, 105, 218, .15);
-
-    transform: translateY(-2px);
-
-}
-
-
-/*
- * Architectural importance badge.
- */
-
-.tier {
-
-    padding: 5px 12px;
-
-    border-radius: 999px;
-
-    font-size: 12px;
-
-    font-weight: 700;
-
-    letter-spacing: .08em;
-
-    text-transform: uppercase;
-
-}
-
-.tier.critical {
-
-    background: #cf222e;
-
-    color: white;
-
-}
-
-.tier.high {
-
-    background: #fb8500;
-
-    color: white;
-
-}
-
-.tier.medium {
-
-    background: #0969da;
-
-    color: white;
-
-}
-
-
-/* ==========================================================================
-   Project links
-   ========================================================================== */
-
-.links {
-
-    margin-top: 60px;
-
-}
-
-.links ul {
-
-    padding-left: 18px;
-
-}
-
-.links li {
-
-    margin-bottom: 10px;
-
-}
-
-.links a {
-
-    color: #0969da;
-
-    text-decoration: none;
-
-}
-
-.links a:hover {
-
-    text-decoration: underline;
-
-}
-
-
-/* ==========================================================================
-   Footer
-   ========================================================================== */
-
-footer {
-
-    margin-top: 70px;
-
-    text-align: center;
-
-    color: #57606a;
-
-    font-size: 14px;
-
-}
-
-
-/* ==========================================================================
-   Responsive layout
-   ========================================================================== */
-
-@media (max-width: 640px) {
-
-    .container {
-
-        padding: 24px;
-
-    }
-
-    .entity-header {
-
-        flex-direction: column;
-
-        align-items: flex-start;
-
-    }
-
-    .report-links {
-
-        flex-direction: column;
-
-    }
-
-    .report-link {
-
-        text-align: center;
-
-    }
-
-}
-
-/* --------------------------------------------------
-   Tier badges
-   -------------------------------------------------- */
-
-/* Standalone UI / Playwright tier badge */
-.tier-badge {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    padding: 6px 12px;
-    border-radius: 999px;
-    font-size: 11px;
-    font-weight: 700;
-    letter-spacing: 0.4px;
-    white-space: nowrap;
-}
-
-.tier-badge.tier-critical {
-    background: #dc2626;
-    color: #ffffff;
-}
-
-.tier-badge.tier-high {
-    background: #f59e0b;
-    color: #ffffff;
-}
-
-.tier-badge.tier-medium {
-    background: #6b7280;
-    color: #ffffff;
+.tier { border: 1px solid; }
+.tier-critical { color: #4b2878; background: #f6f0ff; border-color: #c4a8e7; }
+.tier-high { color: #213c7d; background: #eef4ff; border-color: #a6bbea; }
+.tier-medium { color: #344c65; background: #eff5fa; border-color: #acbfce; }
+.tier-low { color: #465166; background: #f5f6f8; border-color: #bdc5d1; }
+.status-passed { color: #115632; background: #e4f6e9; }
+.status-failed { color: #8d2530; background: #fde9ec; }
+.status-incomplete, .overdue { color: #704700; background: #fff1d2; }
+.status-skipped, .status-unavailable { color: #435269; background: #eaf0f6; }
+.overdue { margin-left: .35rem; }
+.muted, .note { color: var(--muted); font-size: .82rem; }
+.workflow-links { border-top: 1px solid var(--border); padding: .65rem .9rem; font-size: .88rem; }
+
+@media (max-width: 680px) {
+  .wrap { width: calc(100% - 1.5rem); }
+  .topbar-inner, .page-header { flex-direction: column; align-items: flex-start; gap: .55rem; }
+  .topbar-inner { padding-block: .7rem; }
+  main { padding-top: 1.35rem; }
+  table, tbody { display: block; min-width: 0; }
+  thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  tbody tr {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: .25rem .6rem;
+    padding: .6rem .9rem;
+    border-top: 1px solid var(--border);
+  }
+  tbody th, td { padding: 0; border-top: 0; }
+  td[data-label]::before { content: attr(data-label); display: block; color: var(--muted); font-size: .75rem; }
+  td.links { grid-column: 1 / -1; }
 }

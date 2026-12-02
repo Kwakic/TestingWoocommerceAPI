@@ -14,6 +14,8 @@ pytestmark = [pytest.mark.shared, pytest.mark.unit, pytest.mark.pr]
 
 @pytest.mark.parametrize("workers,exit_code", [(1, 0), (1, 1), (2, 1)])
 def test_session_summary_across_modules(tmp_path, pytestconfig, workers, exit_code):
+    actions_summary = tmp_path / "actions-summary.md"
+    (tmp_path / "pytest.ini").write_text("[pytest]\n", encoding="utf-8")
     (tmp_path / "conftest.py").write_text(
         """\
 from types import SimpleNamespace
@@ -64,6 +66,7 @@ def test_ui(all_resources, ui_resources):
         sys.executable,
         "-m",
         "pytest",
+        "--confcutdir=.",
         "-q",
         "--log-cli-level=INFO",
         "--show-capture=no",
@@ -81,6 +84,7 @@ def test_ui(all_resources, ui_resources):
             "PYTHONIOENCODING": "utf-8",
             "API_ENV": "docker",
             "DOCKER_INFRA": "reuse",
+            "GITHUB_STEP_SUMMARY": str(actions_summary),
         },
         capture_output=True,
         encoding="utf-8",
@@ -96,6 +100,11 @@ def test_ui(all_resources, ui_resources):
     assert ["customers", "1", "0", "0", "1", "0"] in rows
     assert ["unknown", "1", "0", "0", "0", "1"] in rows
     assert ["Total", "6", "2", "1", "1", "3"] in rows
+    actions = actions_summary.read_text(encoding="utf-8")
+    assert actions.count("## Test-data cleanup") == 1
+    assert ["Total", "6", "2", "1", "1", "3"] in [
+        line.split() for line in actions.splitlines()
+    ]
     if workers == 1:
         assert result.stdout.count("🧹 ==================== API CLEANUP SUMMARY") == 2
         assert result.stdout.count("🧹 ==================== UI CLEANUP SUMMARY") == 1

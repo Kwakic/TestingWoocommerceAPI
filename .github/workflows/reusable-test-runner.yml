@@ -652,6 +652,8 @@ jobs:
           else
             PYTEST_EXIT_CODE=$?
           fi
+          echo "exit_code=$PYTEST_EXIT_CODE" >> "$GITHUB_OUTPUT" ||
+            echo "::warning::Could not record the pytest exit code for the summary."
 
           # ----------------------------------------------
           # Exit Code 5 = No tests collected
@@ -667,42 +669,7 @@ jobs:
 
             echo "No eligible tests collected."
             echo "Entity: $TEST_ENTITY"
-            echo "Result: SKIPPED"
-
-            # ----------------------------------------------
-            # Publish execution summary to GitHub Actions
-            #
-            # This provides visibility that the entity was
-            # intentionally skipped rather than silently
-            # succeeding.
-            # ----------------------------------------------
-            echo "## Execution Summary" >> "$GITHUB_STEP_SUMMARY"
-            echo "" >> "$GITHUB_STEP_SUMMARY"
-
-            if [[ "$TEST_SCOPE" == "shared" ]]; then
-              echo "- Scope: Shared Framework" >> "$GITHUB_STEP_SUMMARY"
-            else
-              echo "- Entity: $TEST_ENTITY" >> "$GITHUB_STEP_SUMMARY"
-            fi
-
-            echo "- Status: SKIPPED" >> "$GITHUB_STEP_SUMMARY"
-            echo "- Reason: No eligible tests collected" >> "$GITHUB_STEP_SUMMARY"
-
             exit 0
-
-          fi
-
-          if [ "$PYTEST_EXIT_CODE" -eq 0 ]; then
-
-            echo "## Execution Summary" >> "$GITHUB_STEP_SUMMARY"
-            echo "" >> "$GITHUB_STEP_SUMMARY"
-            if [[ "$TEST_SCOPE" == "shared" ]]; then
-              echo "- Scope: Shared Framework" >> "$GITHUB_STEP_SUMMARY"
-            else
-              echo "- Entity: $TEST_ENTITY" >> "$GITHUB_STEP_SUMMARY"
-            fi
-            echo "- Status: EXECUTED" >> "$GITHUB_STEP_SUMMARY"
-            echo "- Result: SUCCESS" >> "$GITHUB_STEP_SUMMARY"
 
           fi
 
@@ -728,6 +695,7 @@ jobs:
       # GitHub Actions matrix jobs.
       # --------------------------------------------------
       - name: Upload Allure results
+        id: upload_allure
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -744,6 +712,7 @@ jobs:
       # 10. Publish structured logs artifact
       # --------------------------------------------------
       - name: Publish structured logs artifact
+        id: upload_logs
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -760,6 +729,7 @@ jobs:
       # 11. Publish JUnit artifact
       # --------------------------------------------------
       - name: Publish JUnit artifact
+        id: upload_junit
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -880,3 +850,36 @@ jobs:
       - name: Cleanup Docker environment
         if: always() && inputs.setup_woocommerce
         uses: ./.github/actions/docker-cleanup
+
+      - name: Summarize test execution
+        if: always()
+        continue-on-error: true
+        shell: bash
+        env:
+          TEST_SCOPE: ${{ inputs.scope }}
+          TEST_ENTITY: ${{ inputs.entity }}
+          TEST_SUITE: ${{ inputs.suite_name }}
+          TEST_BROWSER: ${{ inputs.browser }}
+          PYTEST_MARKERS: ${{ inputs.pytest_markers }}
+          FAIL_ON_EMPTY: ${{ inputs.fail_on_empty }}
+          PYTEST_EXIT_CODE: ${{ steps.run_pytest.outputs.exit_code }}
+          PYTEST_OUTCOME: ${{ steps.run_pytest.outcome }}
+          JOB_STATUS: ${{ job.status }}
+          ALLURE_URL: ${{ steps.upload_allure.outputs.artifact-url }}
+          LOGS_URL: ${{ steps.upload_logs.outputs.artifact-url }}
+          JUNIT_URL: ${{ steps.upload_junit.outputs.artifact-url }}
+          TRACES_URL: ${{ steps.upload_playwright_traces.outputs.artifact-url }}
+          ALLURE_UPLOAD: ${{ steps.upload_allure.outcome }}
+          LOGS_UPLOAD: ${{ steps.upload_logs.outcome }}
+          JUNIT_UPLOAD: ${{ steps.upload_junit.outcome }}
+          TRACES_UPLOAD: ${{ steps.upload_playwright_traces.outcome }}
+        run: |
+          if [[ -f .github/scripts/summarize_execution.py ]] &&
+             python3 .github/scripts/summarize_execution.py; then
+            exit 0
+          fi
+          {
+            printf '## Test execution\n\nDetailed reporting unavailable. See the job log.\n'
+            printf -- '- Requested suite: %s\n- Pytest step: %s\n- Job status: %s\n' \
+              "$TEST_SUITE" "$PYTEST_OUTCOME" "$JOB_STATUS"
+          } >> "$GITHUB_STEP_SUMMARY"

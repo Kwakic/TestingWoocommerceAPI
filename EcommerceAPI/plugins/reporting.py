@@ -2,7 +2,7 @@
 pytest reporting plugin.
 
 Responsibilities:
-- Add Allure labels: team / env / service
+- Add Allure labels for logical team, service, tier and environment
 - Attach structured JSONL logs to Allure on FAILED tests only
 - Attach local Playwright traces or safe CI trace references to failed UI tests
 - Keep reporting lightweight and failure-focused
@@ -23,8 +23,44 @@ from pathlib import Path
 import pytest
 
 from EcommerceAPI.src.configs.runtime_config import get_config
+from EcommerceAPI.src.configs.runtime_metadata import SESSION_METADATA
+from EcommerceAPI.src.metadata.entity_metadata import (
+    DEFAULT_ENTITY_METADATA,
+    ENTITY_METADATA,
+    PLATFORM_TEAM,
+)
+from EcommerceAPI.src.utils.entity_discovery import extract_entity_from_nodeid
 
 log = logging.getLogger(__name__)
+
+
+def reporting_labels(scope: str | None) -> dict[str, str]:
+    """Keep the test's service separate from its logical owner and tier."""
+    if scope in ENTITY_METADATA:
+        metadata = ENTITY_METADATA[scope]
+        return {
+            "service": scope,
+            "team": metadata["team"],
+            "tier": metadata.get("tier", DEFAULT_ENTITY_METADATA["tier"]),
+        }
+    if scope in {"shared", "ui"}:
+        return {"service": scope, "team": PLATFORM_TEAM}
+    return {}
+
+
+def execution_type() -> str:
+    event = os.getenv("GITHUB_EVENT_NAME")
+    if event in {"pull_request", "pull_request_target"}:
+        return "Pull request"
+    if event == "workflow_dispatch":
+        return "Manual dispatch"
+    if event == "schedule":
+        return "Scheduled"
+    if event == "push":
+        return "Push"
+    if event or SESSION_METADATA.get("ci", {}).get("is_ci"):
+        return "CI"
+    return "Local Docker" if get_config().ENV == "docker" else "Local host"
 
 
 def pytest_configure(config) -> None:
@@ -146,7 +182,7 @@ def _attach_playwright_trace_evidence(item, allure) -> None:
 def pytest_runtest_makereport(item, call):
     """
     Enrich tests with:
-      - Allure labels (team / env / service) [always, best-effort]
+      - Allure labels [once, including setup skips and errors]
       - Structured JSONL attachment [FAILED tests only]
       - Playwright trace evidence [FAILED UI tests only, during teardown]
 
@@ -156,6 +192,18 @@ def pytest_runtest_makereport(item, call):
     """
     outcome = yield
     rep = outcome.get_result()
+
+    if rep.when == "setup":
+        try:
+            import allure
+
+            labels = reporting_labels(extract_entity_from_nodeid(item.nodeid))
+            for name, value in labels.items():
+                allure.dynamic.label(name, value)
+            allure.dynamic.label("env", get_config().ENV)
+        except (ImportError, AttributeError, ValueError) as exc:
+            log.debug("Skipping Allure labels: %s", exc)
+        return
 
     # The Playwright plugin writes retained trace files while its fixtures
     # tear down. Attach trace evidence at teardown, after those files exist.
@@ -182,34 +230,7 @@ def pytest_runtest_makereport(item, call):
             )
         return
 
-    # Labels and structured logs are handled during the test call phase.
-    if rep.when != "call":
-        return
-
-    # ------------------------------------------------------------------
-    # Allure labels (best-effort, never fatal)
-    # ------------------------------------------------------------------
-    try:
-        import allure
-        from EcommerceAPI.src.utils.entity_discovery import extract_entity_from_nodeid
-        from EcommerceAPI.src.configs.runtime_config import get_config
-
-        ENV = get_config().ENV
-
-        team = extract_entity_from_nodeid(item.nodeid)
-        if team:
-            allure.dynamic.label("team", team)
-            allure.dynamic.label("service", team)
-
-        allure.dynamic.label("env", ENV)
-
-    except (ImportError, AttributeError, ValueError) as exc:
-        log.debug("Skipping Allure labels: %s", exc)
-
-    # ------------------------------------------------------------------
-    # FAILED tests only beyond this point
-    # ------------------------------------------------------------------
-    if not rep.failed:
+    if rep.when != "call" or not rep.failed:
         return
 
     # ------------------------------------------------------------------

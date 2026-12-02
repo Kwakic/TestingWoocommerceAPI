@@ -140,10 +140,17 @@ def select(paths: list[str], entries: list[dict], metadata: dict) -> Impact:
 
 
 def summary(impact: Impact) -> str:
-    selected = ", ".join(row["entity"] for row in impact.matrix["include"]) or "none"
+    selected = (
+        ", ".join(
+            f"{row['entity']} ({html.escape(row['team'])})"
+            for row in impact.matrix["include"]
+        )
+        or "none"
+    )
     lines = [
         "## PR change impact",
         "",
+        f"- Selection mode: {impact.mode}",
         f"- Selected entities: {selected}",
         f"- Full selection triggered: {'yes' if impact.mode == 'full' else 'no'}",
         *(f"- {html.escape(reason)}" for reason in impact.reasons),

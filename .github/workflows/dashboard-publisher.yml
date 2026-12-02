@@ -226,40 +226,38 @@ jobs:
         with:
           persist-credentials: false
 
-      # --------------------------------------------------
-      # Checkout the currently published GitHub Pages site.
-      #
-      # The existing website becomes the base for the new
-      # deployment so that previously published reports are
-      # preserved.
-      #
-      # The existing GitHub Pages site becomes the base for the new deployment.
-      #
-      # Only reports produced by the triggering workflow
-      # are overwritten. All previously published reports remain available.
-      # --------------------------------------------------
+      - name: Check for an existing Pages branch
+        id: existing_pages
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          refs=$(gh api "repos/$GITHUB_REPOSITORY/git/matching-refs/heads/gh-pages")
+          exists=$(jq -er 'any(.[]; .ref == "refs/heads/gh-pages") | tostring' <<< "$refs")
+          echo "exists=$exists" >> "$GITHUB_OUTPUT"
+
       - name: Checkout GitHub Pages
+        if: steps.existing_pages.outputs.exists == 'true'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
           ref: gh-pages
           path: gh-pages
-        continue-on-error: true
 
-      # --------------------------------------------------
-      # Download every generated HTML report.
-      #
-      # Artifact names follow the convention:
-      #
-      #   report-customers-smoke
-      #   report-orders-smoke
-      #   report-products-regression
-      #   report-ui
-      #
-      # The `report-*` glob matches every entity report
-      # and the standalone UI report.
-      # --------------------------------------------------
-
+      - name: List expected report artifacts
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SOURCE_RUN_ID: ${{ needs.validate-source-run.outputs.run_id }}
+        run: |
+          set -euo pipefail
+          gh api --paginate "repos/$GITHUB_REPOSITORY/actions/runs/$SOURCE_RUN_ID/artifacts?per_page=100" \
+            --jq '.artifacts[] | select(.name | startswith("report-")) | .name' > expected-reports.txt
+          if [[ ! -s expected-reports.txt ]]; then
+            echo "::error::Source run $SOURCE_RUN_ID contains no HTML report artifacts."
+            exit 1
+          fi
 
       - name: Download report artifacts
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
@@ -268,244 +266,24 @@ jobs:
           repository: ${{ github.repository }}
           run-id: ${{ needs.validate-source-run.outputs.run_id }}
           pattern: report-*
-          path: ${{ github.workspace }}/downloaded-reports
+          path: ${{ env.REPORTS_DIR }}
 
-
-
-
-      # --------------------------------------------------
-      # Verify downloaded artifacts
-      # --------------------------------------------------
-      #
-      # Fail early if no reports were found.
-      # This usually indicates that the triggering workflow
-      # did not publish any report artifacts.
-      # --------------------------------------------------
-
-      - name: Verify downloaded artifacts
-        shell: bash
-        run: |
-
-          echo "Downloaded artifacts"
-
-          find "$REPORTS_DIR" || true
-
-          if [ ! -d "$REPORTS_DIR" ]; then
-            echo "No report artifacts found."
-            exit 1
-          fi
-
-      # --------------------------------------------------
-      # Build GitHub Pages website
-      #
-      # This is the heart of the deployment workflow.
-      #
-      # Responsibilities:
-      #
-      # 1. Copy the QA Portal.
-      # 2. Discover every downloaded report artifact.
-      # 3. Extract entity and suite names from the artifact.
-      # 4. Rebuild the GitHub Pages directory structure.
-      #
-      # # Reports are discovered dynamically from the downloaded artifacts.
-      #
-      # Example:
-      #
-      # report-customers-smoke
-      #           │
-      #           ▼
-      # site/customers/smoke
-      #
-      # report-orders-regression
-      #           │
-      #           ▼
-      # site/orders/regression
-      #
-      # --------------------------------------------------
-
-      - name: Build website
-        shell: bash
-        run: |
-
-          # --------------------------------------------------
-          # Start from the previously published website.
-          #
-          # This preserves every existing report while allowing
-          # the current workflow to overwrite only the reports
-          # it has just generated.
-          #
-          # First deployment:
-          #   gh-pages may not exist yet.
-          # --------------------------------------------------
-
-          if [ -d gh-pages ]; then
-              echo "Restoring existing GitHub Pages website..."
-              mkdir -p site
-              # Copy the previously published website while excluding
-              # the Git metadata from the checked-out gh-pages branch.
-              tar \
-                --exclude='.git' \
-                -cf - \
-                -C gh-pages . \
-              | tar -xf - -C site
-          else
-              echo "First deployment. Creating new website..."
-              mkdir -p site
-          fi
-
-          echo
-          echo "===== Downloaded artifacts ====="
-          find "$REPORTS_DIR"
-
-          echo
-          echo "===== Building website ====="
-
-          for artifact in "$REPORTS_DIR"/report-*; do
-
-            [ -d "$artifact" ] || continue
-
-            artifact_name=$(basename "$artifact")
-
-            # --------------------------------------------------
-            # Standalone UI report
-            #
-            # UI is not an API entity, so it does not use the
-            # existing <entity>-<suite>-report convention.
-            #
-            # report-ui
-            #     ↓
-            # site/ui/
-            # --------------------------------------------------
-            if [ "$artifact_name" = "report-ui" ]; then
-
-              echo "Publishing UI / Playwright"
-
-              mkdir -p "site/ui"
-
-              cp -R "$artifact"/. "site/ui"
-
-              continue
-
-            fi
-
-            # --------------------------------------------------
-            # Existing entity report handling
-            #
-            # Keep the existing dynamic entity/suite discovery.
-            #
-            # customers-smoke-report
-            #        ↓
-            # customers-smoke
-            #        ↓
-            # site/customers/smoke
-            # --------------------------------------------------
-
-            name="${artifact_name#report-}"
-
-            # Extract the entity name.
-            entity="${name%-*}"
-
-            # Extract the test suite.
-            suite="${name##*-}"
-
-            echo "Publishing $entity / $suite"
-
-            mkdir -p "site/$entity/$suite"
-
-            cp -R "$artifact"/. "site/$entity/$suite"
-
-          done
-
-          # --------------------------------------------------
-          # Generate the QA Portal.
-          #
-          # The landing page is rebuilt from the reports that
-          # are currently published inside the site directory.
-          #
-          # No HTML template is stored in the repository.
-          # --------------------------------------------------
-
-          echo
-          echo "===== Generating QA Portal ====="
-
-          python .github/portal/generate_portal.py
-
-          echo
-          echo "===== Final site ====="
-
-          find site
-
-          echo
-          echo "===== Portal ====="
-          ls -R site
-
-          echo
-          echo
-          echo "===== Published entities ====="
-          find site -maxdepth 2 -type d | sort
-
-          echo
-          echo "===== HTML ====="
-          find site -name index.html
-
-      # --------------------------------------------------
-      # Optional diagnostic output.
-      #
-      # Helps troubleshoot GitHub Pages publication when
-      # investigating CI failures.
-      # --------------------------------------------------
-
-      - name: Debug generated website
-        shell: bash
-        run: |
-          echo "=========================================="
-          echo " GitHub Pages Website"
-          echo "=========================================="
-
-          pwd
-
-          echo
-          echo "Generated site:"
-          find site | sort
-
-          echo
-          echo "Downloaded report artifacts:"
-          find "$REPORTS_DIR" | sort
-
-      # --------------------------------------------------
-      # Publish website
-      # --------------------------------------------------
-
-      # --------------------------------------------------
-      # Publish the rebuilt QA Portal to GitHub Pages.
-      #
-      # The complete website (portal + all preserved
-      # Allure reports) is deployed from the generated
-      # `site/` directory.
-      #
-      # Existing reports remain available because the
-      # workflow first restores the previous GitHub Pages
-      # site and then updates only the reports generated
-      # by the current workflow run.
-      # --------------------------------------------------
-      - name: Create deployment metadata
+      - name: Validate reports and build website
         shell: bash
         env:
           SOURCE_SHA: ${{ needs.validate-source-run.outputs.head_sha }}
           SOURCE_RUN_ID: ${{ needs.validate-source-run.outputs.run_id }}
         run: |
-          cat > site/build.json <<EOF
+          set -euo pipefail
+          python3 .github/portal/publish_reports.py \
+            --downloads "$REPORTS_DIR" --previous gh-pages --site site \
+            --inventory expected-reports.txt --run-id "$SOURCE_RUN_ID" --commit "$SOURCE_SHA"
+          python3 .github/portal/generate_portal.py
           {
-            "framework": "TestEcommerceAPI",
-            "commit": "$SOURCE_SHA",
-            "workflow": "Deploy GitHub Pages 🚀",
-            "source_run_id": "$SOURCE_RUN_ID",
-            "published_at": "$(date -u +"%Y-%m-%dT%H:%M:%SZ")"
-          }
-          EOF
-
-          echo "Deployment metadata:"
-          cat site/build.json
+            echo "## Reports staged for GitHub Pages"
+            printf '\nSource run %s\n\n' "$SOURCE_RUN_ID"
+            jq -r '.reports[] | "- " + .' site/build.json
+          } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Deploy to GitHub Pages
         uses: peaceiris/actions-gh-pages@84c30a85c19949d7eee79c4ff27748b70285e453 # v4.1.0
