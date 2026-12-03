@@ -1,7 +1,13 @@
 {
   "framework": "TestEcommerceAPI",
-  "commit": "4b4de92b6facec8ceab39a5ceeb5bcb9a5f2ac07",
-  "workflow": "Deploy GitHub Pages 🚀",
-  "source_run_id": "46730422219",
-  "published_at": "2026-12-01T19:58:46Z"
+  "workflow": "Deploy GitHub Pages \ud83d\ude80",
+  "commit": "d2ac627c044dd8bdb5abb7b5e63482227d5559ce",
+  "source_run_id": "47001248776",
+  "published_at": "2026-12-03T00:16:47+00:00",
+  "reports": [
+    "products/regression",
+    "coupons/regression",
+    "customers/regression",
+    "orders/regression"
+  ]
 }

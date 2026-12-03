@@ -1,287 +1,273 @@
-<!DOCTYPE html>
-    <html lang="en">
-
-    <head>
-        <meta charset="utf-8">
-        <meta name="viewport" content="width=device-width, initial-scale=1">
-
-        <title>TestEcommerceAPI · QA Portal</title>
-
-        <link rel="stylesheet" href="./style.css">
-    </head>
-
-    <body>
-
-    <div class="container">
-
-    <header>
-
-    <h1>🧪 TestEcommerceAPI</h1>
-
-    <p class="subtitle">
-    API & UI Test Automation Framework
-    </p>
-
+<!doctype html>
+<html lang="en-GB">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>QA Report Index · TestEcommerceAPI</title>
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="wrap topbar-inner">
+      <a class="brand" href="./">TestEcommerceAPI</a>
+      <nav aria-label="Project links">
+        <a href="https://github.com/Kwakic/TestingWoocommerceAPI/actions">GitHub Actions</a>
+        <a href="https://github.com/Kwakic/TestingWoocommerceAPI/blob/main/README.md">Documentation</a>
+      </nav>
+    </div>
+  </header>
+  <main class="wrap">
+    <header class="page-header">
+      <div>
+        <h1>QA Report Index</h1>
+        <p>Published WooCommerce test evidence. Dates are DD/MM/YYYY, times are 24-hour Europe/Madrid.</p>
+      </div>
+      <a class="publisher" href="https://github.com/Kwakic/TestingWoocommerceAPI/actions/workflows/dashboard-publisher.yml">
+        <span>Publication runs</span>
+        <img src="https://github.com/Kwakic/TestingWoocommerceAPI/actions/workflows/dashboard-publisher.yml/badge.svg?branch=main" alt="Publisher workflow status"
+          hidden onload="this.hidden = false">
+      </a>
     </header>
-
-    <section class="intro">
-
-    <p>
-    This portal is generated automatically during GitHub Pages deployment.
-    Only reports currently published are displayed.
-    </p>
-
+    <nav class="sections" aria-label="Report groups">
+      <a href="#api">API Quality</a><a href="#ui">UI Quality</a><a href="#shared">Shared Framework Quality</a>
+    </nav>
+    <section id="api" aria-labelledby="api-heading">
+      <h2 id="api-heading">API Quality</h2>
+      <article class="card">
+              <header class="card-header">
+                <div><h3>Coupons</h3><p>promo team</p></div>
+                <span class="tier tier-low">Tier: Low</span>
+              </header>
+              
+    <div class="table-wrap" role="region" aria-label="Coupons reports" tabindex="0">
+      <table>
+        <thead><tr><th scope="col">Suite</th><th scope="col">Published result</th>
+          <th scope="col">Executed</th><th scope="col">Published</th><th scope="col">Evidence</th></tr></thead>
+        <tbody>
+        <tr>
+          <th scope="row">Smoke</th>
+          <td><span class="badge status-passed">Passed</span>
+            <small>2 passed</small></td>
+          <td data-label="Executed"><time datetime="2026-12-01T19:50:56+00:00">01/12/2026 · 20:50</time></td>
+          <td data-label="Published"><span class="muted">Unavailable</span></td>
+          <td class="links" aria-label="Coupons Smoke report links"><a href="./coupons/smoke/">Allure</a><a href="https://github.com/Kwakic/TestingWoocommerceAPI/actions/runs/46730422116">Source run</a></td>
+        </tr>
+        <tr>
+          <th scope="row">Integration</th>
+          <td><span class="badge status-passed">Passed</span>
+            <small>20 passed</small></td>
+          <td data-label="Executed"><time datetime="2026-12-01T19:51:05+00:00">01/12/2026 · 20:51</time></td>
+          <td data-label="Published"><span class="muted">Unavailable</span></td>
+          <td class="links" aria-label="Coupons Integration report links"><a href="./coupons/integration/">Allure</a><a href="https://github.com/Kwakic/TestingWoocommerceAPI/actions/runs/46730422173">Source run</a></td>
+        </tr>
+        <tr>
+          <th scope="row">Regression</th>
+          <td><span class="badge status-passed">Passed</span><span class="badge overdue" data-overdue="2026-12-03T04:00:00+00:00" hidden>Stale</span>
+            <small>16 passed</small></td>
+          <td data-label="Executed"><time datetime="2026-12-03T00:15:12+00:00">03/12/2026 · 01:15</time></td>
+          <td data-label="Published"><time datetime="2026-12-03T00:16:47+00:00">03/12/2026 · 01:16</time></td>
+          <td class="links" aria-label="Coupons Regression report links"><a href="./coupons/regression/">Allure</a><a href="https://github.com/Kwakic/TestingWoocommerceAPI/actions/runs/47001248776">Source run</a></td>
+        </tr>
+        <tr>
+          <th scope="row">Performance</th>
+          <td><span class="badge status-passed">Passed</span><span class="badge overdue" data-overdue="2026-12-06T06:00:00+00:00" hidden>Stale</span>
+            <small>1 passed</small></td>
+          <td data-label="Executed"><time datetime="2026-11-29T13:00:54+00:00">29/11/2026 · 14:00</time></td>
+          <td data-label="Published"><span class="muted">Unavailable</span></td>
+          <td class="links" aria-label="Coupons Performance report links"><a href="./coupons/performance/">Allure</a><a href="https://github.com/Kwakic/TestingWoocommerceAPI/actions/runs/46264974251">Source run</a></td>
+        </tr></tbody>
+      </table>
+    </div>
+            </article><article class="card">
+              <header class="card-header">
+                <div><h3>Customers</h3><p>commerce team</p></div>
+                <span class="tier tier-critical">Tier: Critical</span>
+              </header>
+              
+    <div class="table-wrap" role="region" aria-label="Customers reports" tabindex="0">
+      <table>
+        <thead><tr><th scope="col">Suite</th><th scope="col">Published result</th>
+          <th scope="col">Executed</th><th scope="col">Published</th><th scope="col">Evidence</th></tr></thead>
+        <tbody>
+        <tr>
+          <th scope="row">Smoke</th>
+          <td><span class="badge status-passed">Passed</span>
+            <small>5 passed</small></td>
+          <td data-label="Executed"><time datetime="2026-12-01T19:50:46+00:00">01/12/2026 · 20:50</time></td>
+          <td data-label="Published"><span class="muted">Unavailable</span></td>
+          <td class="links" aria-label="Customers Smoke report links"><a href="./customers/smoke/">Allure</a><a href="https://github.com/Kwakic/TestingWoocommerceAPI/actions/runs/46730422116">Source run</a></td>
+        </tr>
+        <tr>
+          <th scope="row">Integration</th>
+          <td><span class="badge status-passed">Passed</span>
+            <small>35 passed · 2 skipped</small></td>
+          <td data-label="Executed"><time datetime="2026-12-01T19:50:54+00:00">01/12/2026 · 20:50</time></td>
+          <td data-label="Published"><span class="muted">Unavailable</span></td>
+          <td class="links" aria-label="Customers Integration report links"><a href="./customers/integration/">Allure</a><a href="https://github.com/Kwakic/TestingWoocommerceAPI/actions/runs/46730422173">Source run</a></td>
+        </tr>
+        <tr>
+          <th scope="row">Regression</th>
+          <td><span class="badge status-passed">Passed</span><span class="badge overdue" data-overdue="2026-12-03T04:00:00+00:00" hidden>Stale</span>
+            <small>30 passed · 2 skipped</small></td>
+          <td data-label="Executed"><time datetime="2026-12-03T00:15:27+00:00">03/12/2026 · 01:15</time></td>
+          <td data-label="Published"><time datetime="2026-12-03T00:16:47+00:00">03/12/2026 · 01:16</time></td>
+          <td class="links" aria-label="Customers Regression report links"><a href="./customers/regression/">Allure</a><a href="https://github.com/Kwakic/TestingWoocommerceAPI/actions/runs/47001248776">Source run</a></td>
+        </tr>
+        <tr>
+          <th scope="row">Performance</th>
+          <td><span class="badge status-passed">Passed</span><span class="badge overdue" data-overdue="2026-12-06T06:00:00+00:00" hidden>Stale</span>
+            <small>1 passed</small></td>
+          <td data-label="Executed"><time datetime="2026-11-29T13:01:18+00:00">29/11/2026 · 14:01</time></td>
+          <td data-label="Published"><span class="muted">Unavailable</span></td>
+          <td class="links" aria-label="Customers Performance report links"><a href="./customers/performance/">Allure</a><a href="https://github.com/Kwakic/TestingWoocommerceAPI/actions/runs/46264974251">Source run</a></td>
+        </tr></tbody>
+      </table>
+    </div>
+            </article><article class="card">
+              <header class="card-header">
+                <div><h3>Orders</h3><p>purchase team</p></div>
+                <span class="tier tier-critical">Tier: Critical</span>
+              </header>
+              
+    <div class="table-wrap" role="region" aria-label="Orders reports" tabindex="0">
+      <table>
+        <thead><tr><th scope="col">Suite</th><th scope="col">Published result</th>
+          <th scope="col">Executed</th><th scope="col">Published</th><th scope="col">Evidence</th></tr></thead>
+        <tbody>
+        <tr>
+          <th scope="row">Smoke</th>
+          <td><span class="badge status-passed">Passed</span>
+            <small>6 passed</small></td>
+          <td data-label="Executed"><time datetime="2026-12-01T19:51:16+00:00">01/12/2026 · 20:51</time></td>
+          <td data-label="Published"><span class="muted">Unavailable</span></td>
+          <td class="links" aria-label="Orders Smoke report links"><a href="./orders/smoke/">Allure</a><a href="https://github.com/Kwakic/TestingWoocommerceAPI/actions/runs/46730422116">Source run</a></td>
+        </tr>
+        <tr>
+          <th scope="row">Integration</th>
+          <td><span class="badge status-passed">Passed</span>
+            <small>26 passed</small></td>
+          <td data-label="Executed"><time datetime="2026-12-01T19:51:01+00:00">01/12/2026 · 20:51</time></td>
+          <td data-label="Published"><span class="muted">Unavailable</span></td>
+          <td class="links" aria-label="Orders Integration report links"><a href="./orders/integration/">Allure</a><a href="https://github.com/Kwakic/TestingWoocommerceAPI/actions/runs/46730422173">Source run</a></td>
+        </tr>
+        <tr>
+          <th scope="row">Regression</th>
+          <td><span class="badge status-passed">Passed</span><span class="badge overdue" data-overdue="2026-12-03T04:00:00+00:00" hidden>Stale</span>
+            <small>19 passed</small></td>
+          <td data-label="Executed"><time datetime="2026-12-03T00:15:35+00:00">03/12/2026 · 01:15</time></td>
+          <td data-label="Published"><time datetime="2026-12-03T00:16:47+00:00">03/12/2026 · 01:16</time></td>
+          <td class="links" aria-label="Orders Regression report links"><a href="./orders/regression/">Allure</a><a href="https://github.com/Kwakic/TestingWoocommerceAPI/actions/runs/47001248776">Source run</a></td>
+        </tr>
+        <tr>
+          <th scope="row">Performance</th>
+          <td><span class="badge status-passed">Passed</span><span class="badge overdue" data-overdue="2026-12-06T06:00:00+00:00" hidden>Stale</span>
+            <small>1 passed</small></td>
+          <td data-label="Executed"><time datetime="2026-11-29T13:00:50+00:00">29/11/2026 · 14:00</time></td>
+          <td data-label="Published"><span class="muted">Unavailable</span></td>
+          <td class="links" aria-label="Orders Performance report links"><a href="./orders/performance/">Allure</a><a href="https://github.com/Kwakic/TestingWoocommerceAPI/actions/runs/46264974251">Source run</a></td>
+        </tr></tbody>
+      </table>
+    </div>
+            </article><article class="card">
+              <header class="card-header">
+                <div><h3>Products</h3><p>catalog team</p></div>
+                <span class="tier tier-high">Tier: High</span>
+              </header>
+              
+    <div class="table-wrap" role="region" aria-label="Products reports" tabindex="0">
+      <table>
+        <thead><tr><th scope="col">Suite</th><th scope="col">Published result</th>
+          <th scope="col">Executed</th><th scope="col">Published</th><th scope="col">Evidence</th></tr></thead>
+        <tbody>
+        <tr>
+          <th scope="row">Smoke</th>
+          <td><span class="badge status-passed">Passed</span>
+            <small>2 passed</small></td>
+          <td data-label="Executed"><time datetime="2026-12-01T19:51:03+00:00">01/12/2026 · 20:51</time></td>
+          <td data-label="Published"><span class="muted">Unavailable</span></td>
+          <td class="links" aria-label="Products Smoke report links"><a href="./products/smoke/">Allure</a><a href="https://github.com/Kwakic/TestingWoocommerceAPI/actions/runs/46730422116">Source run</a></td>
+        </tr>
+        <tr>
+          <th scope="row">Integration</th>
+          <td><span class="badge status-passed">Passed</span>
+            <small>26 passed</small></td>
+          <td data-label="Executed"><time datetime="2026-12-01T19:51:09+00:00">01/12/2026 · 20:51</time></td>
+          <td data-label="Published"><span class="muted">Unavailable</span></td>
+          <td class="links" aria-label="Products Integration report links"><a href="./products/integration/">Allure</a><a href="https://github.com/Kwakic/TestingWoocommerceAPI/actions/runs/46730422173">Source run</a></td>
+        </tr>
+        <tr>
+          <th scope="row">Regression</th>
+          <td><span class="badge status-passed">Passed</span><span class="badge overdue" data-overdue="2026-12-03T04:00:00+00:00" hidden>Stale</span>
+            <small>13 passed</small></td>
+          <td data-label="Executed"><time datetime="2026-12-03T00:15:23+00:00">03/12/2026 · 01:15</time></td>
+          <td data-label="Published"><time datetime="2026-12-03T00:16:47+00:00">03/12/2026 · 01:16</time></td>
+          <td class="links" aria-label="Products Regression report links"><a href="./products/regression/">Allure</a><a href="https://github.com/Kwakic/TestingWoocommerceAPI/actions/runs/47001248776">Source run</a></td>
+        </tr>
+        <tr>
+          <th scope="row">Performance</th>
+          <td><span class="badge status-passed">Passed</span><span class="badge overdue" data-overdue="2026-12-06T06:00:00+00:00" hidden>Stale</span>
+            <small>1 passed</small></td>
+          <td data-label="Executed"><time datetime="2026-11-29T13:00:56+00:00">29/11/2026 · 14:00</time></td>
+          <td data-label="Published"><span class="muted">Unavailable</span></td>
+          <td class="links" aria-label="Products Performance report links"><a href="./products/performance/">Allure</a><a href="https://github.com/Kwakic/TestingWoocommerceAPI/actions/runs/46264974251">Source run</a></td>
+        </tr></tbody>
+      </table>
+    </div>
+            </article>
+      <p class="note">Stale indicates a missed scheduled report after a two-hour allowance.
+        Smoke, Integration and UI run on events. See their workflow runs for newer executions.</p>
     </section>
-
-    
-<section class="entity">
-
-    <div class="entity-header">
-
-        <h2>📦 Coupons</h2>
-
-        <span class="tier tier: low">
-            Tier: Low
-        </span>
-
+    <section id="ui" aria-labelledby="ui-heading">
+      <h2 id="ui-heading">UI Quality</h2>
+      <article class="card">
+        <header class="card-header"><div><h3>Playwright</h3><p>QA platform</p></div>
+          <a href="https://github.com/Kwakic/TestingWoocommerceAPI/actions/workflows/ui.yml">UI workflow runs</a></header>
+        
+    <div class="table-wrap" role="region" aria-label="Playwright reports" tabindex="0">
+      <table>
+        <thead><tr><th scope="col">Suite</th><th scope="col">Published result</th>
+          <th scope="col">Executed</th><th scope="col">Published</th><th scope="col">Evidence</th></tr></thead>
+        <tbody>
+        <tr>
+          <th scope="row">Browser validation</th>
+          <td><span class="badge status-passed">Passed</span>
+            <small>117 passed</small></td>
+          <td data-label="Executed"><time datetime="2026-11-09T13:47:42+00:00">09/11/2026 · 14:47</time></td>
+          <td data-label="Published"><span class="muted">Unavailable</span></td>
+          <td class="links" aria-label="Playwright Browser validation report links"><a href="./ui/">Allure</a><a href="https://github.com/Kwakic/TestingWoocommerceAPI/actions/runs/42628145395">Source run</a></td>
+        </tr></tbody>
+      </table>
     </div>
-
-    <div class="report-links">
-        
-        <a class="report-link"
-           href="./coupons/smoke/">
-            🔥 Smoke
-        </a>
-        
-
-        <a class="report-link"
-           href="./coupons/integration/">
-            🔗 Integration
-        </a>
-        
-
-        <a class="report-link"
-           href="./coupons/regression/">
-            🔬 Regression
-        </a>
-        
-
-        <a class="report-link"
-           href="./coupons/performance/">
-            ⏱️ Performance
-        </a>
-        
-    </div>
-
-</section>
-
-
-<section class="entity">
-
-    <div class="entity-header">
-
-        <h2>📦 Customers</h2>
-
-        <span class="tier tier: critical">
-            Tier: Critical
-        </span>
-
-    </div>
-
-    <div class="report-links">
-        
-        <a class="report-link"
-           href="./customers/smoke/">
-            🔥 Smoke
-        </a>
-        
-
-        <a class="report-link"
-           href="./customers/integration/">
-            🔗 Integration
-        </a>
-        
-
-        <a class="report-link"
-           href="./customers/regression/">
-            🔬 Regression
-        </a>
-        
-
-        <a class="report-link"
-           href="./customers/performance/">
-            ⏱️ Performance
-        </a>
-        
-    </div>
-
-</section>
-
-
-<section class="entity">
-
-    <div class="entity-header">
-
-        <h2>📦 Orders</h2>
-
-        <span class="tier tier: critical">
-            Tier: Critical
-        </span>
-
-    </div>
-
-    <div class="report-links">
-        
-        <a class="report-link"
-           href="./orders/smoke/">
-            🔥 Smoke
-        </a>
-        
-
-        <a class="report-link"
-           href="./orders/integration/">
-            🔗 Integration
-        </a>
-        
-
-        <a class="report-link"
-           href="./orders/regression/">
-            🔬 Regression
-        </a>
-        
-
-        <a class="report-link"
-           href="./orders/performance/">
-            ⏱️ Performance
-        </a>
-        
-    </div>
-
-</section>
-
-
-<section class="entity">
-
-    <div class="entity-header">
-
-        <h2>📦 Products</h2>
-
-        <span class="tier tier: high">
-            Tier: High
-        </span>
-
-    </div>
-
-    <div class="report-links">
-        
-        <a class="report-link"
-           href="./products/smoke/">
-            🔥 Smoke
-        </a>
-        
-
-        <a class="report-link"
-           href="./products/integration/">
-            🔗 Integration
-        </a>
-        
-
-        <a class="report-link"
-           href="./products/regression/">
-            🔬 Regression
-        </a>
-        
-
-        <a class="report-link"
-           href="./products/performance/">
-            ⏱️ Performance
-        </a>
-        
-    </div>
-
-</section>
-
-
-<section class="entity">
-
-    <div class="entity-header">
-
-        <h2>📦 Shared</h2>
-
-        <span class="tier medium">
-            Medium
-        </span>
-
-    </div>
-
-    <div class="report-links">
-        
-        <a class="report-link"
-           href="./shared/smoke/">
-            🔥 Smoke
-        </a>
-        
-    </div>
-
-</section>
-
-
-    
-<section class="entity">
-
-    <div class="entity-header">
-
-        <h2>🎭 UI / Playwright</h2>
-
-        <span class="tier-badge tier-critical">
-            TIER: CRITICAL
-        </span>
-
-    </div>
-
-    <div class="report-links">
-
-        <a class="report-link"
-           href="./ui/">
-            🎭 Allure Report
-        </a>
-
-    </div>
-
-</section>
-
-
-    <section class="links">
-
-    <h2>Project Links</h2>
-
-    <ul>
-
-    <li>
-    <a href="https://github.com/Kwakic/TestingWoocommerceAPI/actions">
-    GitHub Actions
-    </a>
-    </li>
-
-    <li>
-    <a href="https://github.com/Kwakic/TestingWoocommerceAPI/blob/main/README.md">
-    Project Documentation
-    </a>
-    </li>
-
-    </ul>
-
+      </article>
     </section>
-
-    <footer>
-
-    Generated automatically during GitHub Pages deployment.
-
-    </footer>
-
+    <section id="shared" aria-labelledby="shared-heading">
+      <h2 id="shared-heading">Shared Framework Quality</h2>
+      <article class="card">
+        <header class="card-header"><div><h3>Shared checks</h3><p>QA platform</p></div></header>
+        
+    <div class="table-wrap" role="region" aria-label="Shared framework reports" tabindex="0">
+      <table>
+        <thead><tr><th scope="col">Suite</th><th scope="col">Published result</th>
+          <th scope="col">Executed</th><th scope="col">Published</th><th scope="col">Evidence</th></tr></thead>
+        <tbody>
+        <tr>
+          <th scope="row">Smoke</th>
+          <td><span class="badge status-passed">Passed</span>
+            <small>4 passed</small></td>
+          <td data-label="Executed"><time datetime="2026-12-01T19:50:31+00:00">01/12/2026 · 20:50</time></td>
+          <td data-label="Published"><span class="muted">Unavailable</span></td>
+          <td class="links" aria-label="Shared framework Smoke report links"><a href="./shared/smoke/">Allure</a><a href="https://github.com/Kwakic/TestingWoocommerceAPI/actions/runs/46730422116">Source run</a></td>
+        </tr></tbody>
+      </table>
     </div>
-
-    </body>
-
-    </html>
-    
+        <nav class="workflow-links" aria-label="Shared workflow evidence"><a href="https://github.com/Kwakic/TestingWoocommerceAPI/actions/workflows/pr-validation.yml">PR validation</a><a href="https://github.com/Kwakic/TestingWoocommerceAPI/actions/workflows/preflight.yml">Unit &amp; Preflight</a><a href="https://github.com/Kwakic/TestingWoocommerceAPI/actions/workflows/contract.yml">Contract</a><a href="https://github.com/Kwakic/TestingWoocommerceAPI/actions/workflows/security.yml">Security</a></nav>
+      </article>
+    </section>
+  </main>
+  <script>
+    for (const badge of document.querySelectorAll("[data-overdue]")) {
+      badge.hidden = Date.now() < Date.parse(badge.dataset.overdue);
+    }
+  </script>
+</body>
+</html>
