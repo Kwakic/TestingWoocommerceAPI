@@ -75,6 +75,8 @@ These are the most useful commands to learn first. Run them from the repository 
 | `git add .`                                                      | Stage changes, including deletions and nonignored new files, under the current directory. Review before using.                                                 |
 | `git diff --staged`                                              | Review exactly what the next ordinary commit will include.                                                                                                     |
 | `git commit -m "test: add checkout coverage"`                    | Save staged changes locally.                                                                                                                                   |
+| `git show --stat`                                                | See just the list of files that were included in recent commit.                                                                                                |
+| `git show --name-only`                                           | See just the file names of the recent commit (without line counts or code):.                                                                                   |
 | `git fetch origin`                                               | Download remote updates without integrating them into your current branch.                                                                                     |
 | `git merge origin/main`                                          | Integrates changes from the remote main branch (as saved in your local cache) into your currently checked-out branch.                                          |
 | `git merge --no-edit`                                            | Merges the cached remote main branch into your current branch and automatically accepts Git's default merge commit message without opening your text editor.   |
@@ -157,6 +159,10 @@ pre-commit run
 # or:
 pre-commit run --all-files
 git commit -m "test(customers): add negative validation cases"
+# See just the list of files that were included in that commit
+git show --stat
+# See just the file names (without line counts or code)
+git show --name-only
 ```
 💡 If pre-commit modifies files → run `git add . `again
 
