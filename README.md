@@ -4,7 +4,11 @@
 
 **Enterprise-style API and UI test automation framework for WooCommerce**
 
-[QA Portal](https://kwakic.github.io/TestingWoocommerceAPI/) · [Getting Started](#-where-to-start) · [GitHub Actions](https://github.com/Kwakic/TestingWoocommerceAPI/actions) · [Documentation](#-documentation-hub)
+## 📊 [Open the QA Report Index →](https://kwakic.github.io/TestingWoocommerceAPI/)
+
+Browse published API, Playwright, and shared test results. Open an Allure report or follow it back to the GitHub Actions run that produced it.
+
+[Getting Started](#-where-to-start) · [GitHub Actions](https://github.com/Kwakic/TestingWoocommerceAPI/actions) · [Documentation](#-documentation-hub)
 
 [![Python](https://img.shields.io/badge/python-3.13-blue?logo=python)](https://www.python.org/)
 ![License](https://img.shields.io/badge/license-MIT-lightgrey)
@@ -122,7 +126,7 @@ for workflow dependencies, test selection, reporting, and branch-protection deta
 
 - 🤖 **Automated Action Updates** — Dependabot checks pinned GitHub Actions weekly and opens update PRs for review. Secret-backed UI tests are skipped on Dependabot PRs and run on trusted pushes to `main`. See the [CI guide](./docs/ci/README_CI_ARCHITECTURE.md#github-actions-dependency-updates).
 
-- 📊 **Automated QA Reporting** — Generates interactive Allure reports and publishes a dynamic GitHub Pages QA Portal that automatically grows as new entity reports become available.
+- 📊 **Automated QA Reporting** — Publishes interactive Allure reports to GitHub Pages and adds new entity reports to the QA Report Index.
 
 - 🎭 **Multi-Layer Test Automation** — Combines REST API, GraphQL API, database validation, and Playwright browser testing in a single pytest-based automation framework.
 
@@ -161,11 +165,11 @@ This structure makes the test strategy visible at a glance: **functional correct
 
 
 
-## 🌐 Live QA Portal
+<a id="-live-qa-portal"></a>
 
-The project publishes interactive Allure evidence to GitHub Pages.
+## 🌐 QA Report Index
 
-**[Open the QA Portal →](https://kwakic.github.io/TestingWoocommerceAPI)**
+The [QA Report Index](https://kwakic.github.io/TestingWoocommerceAPI/) links to the Allure reports published on GitHub Pages.
 
 API reports are organized by **entity and suite**, for example:
 
@@ -185,16 +189,16 @@ is published separately:
 The UI report combines browser-specific results from the Chromium, Firefox, and WebKit CI matrix when the full browser policy applies.
 
 When Playwright tracing is enabled, local Allure results attach a failed test's
-trace ZIP to that test. CI keeps trace contents out of the published QA Portal
+trace ZIP to that test. CI keeps trace contents out of the published reports
 and uploads traces for failed UI test runs as browser-specific, seven-day
 GitHub Actions artifacts. The shared CI action enables these uploads; passing
 UI runs do not publish trace artifacts. In a public repository, artifact
 access follows the repository's visibility and can expose captured page and
 network data, so keep test data safe to share.
 
-The portal groups API, UI and shared evidence. It shows ownership, published
+The index groups API, UI and shared evidence. It shows ownership, published
 results and execution dates in Europe/Madrid. Unit, Preflight, Contract and
-Security link to their workflow runs for artifact evidence. [Read the QA Portal](docs/ci/README_ALLURE.md#read-the-qa-portal)
+Security link to their workflow runs for artifact evidence. [How to read the QA Report Index](docs/ci/README_ALLURE.md#read-the-qa-portal)
 
 ---
 
@@ -597,7 +601,7 @@ When invoking Docker Compose manually from Git Bash, apply the same environment 
 
 | Resource | Link |
 |---|---|
-| 🌐 QA Portal | [Live portal](https://kwakic.github.io/TestingWoocommerceAPI) |
+| 🌐 QA Report Index | [Browse published test results](https://kwakic.github.io/TestingWoocommerceAPI/) |
 | 🎭 UI Allure Report | [Playwright report](https://kwakic.github.io/TestingWoocommerceAPI/ui/) |
 | ⚙️ CI Workflows | [GitHub Actions](https://github.com/Kwakic/TestingWoocommerceAPI/actions) |
 | ▶️ Run Tests | [Test Execution Guide](./docs/getting-started/README_TEST_EXECUTION_GUIDE.md) |
