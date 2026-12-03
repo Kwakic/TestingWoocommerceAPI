@@ -174,8 +174,9 @@ ui-firefox-allure-results
 ui-webkit-allure-results
 ```
 
-The reusable Allure workflow merges the available browser result sets and
-generates one report:
+The reusable Allure workflow extracts each browser archive separately. Allure
+reads the available result directories together so the report includes each
+browser's tests and environment metadata in one HTML artifact.
 
 ```text
 report-ui

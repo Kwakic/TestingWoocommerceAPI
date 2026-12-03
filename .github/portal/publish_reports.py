@@ -8,7 +8,7 @@ import shutil
 from datetime import UTC, datetime
 from pathlib import Path
 
-from generate_portal import PUBLIC_SUITES, legacy_run_id, read_summary
+from generate_portal import PUBLIC_SUITES, read_summary, reported_run_ids
 from EcommerceAPI.src.metadata.entity_metadata import ENTITY_METADATA
 
 
@@ -57,9 +57,10 @@ def publish_reports(
             or read_summary(source) is None
         ):
             raise ValueError(f"Missing or invalid Allure report for {name}: {source}")
-        if (recorded_run := legacy_run_id(source)) and recorded_run != run_id:
+        recorded = reported_run_ids(source)
+        if recorded and recorded != {run_id}:
             raise ValueError(
-                f"{name} contains results from run {recorded_run}, expected {run_id}."
+                f"{name} contains run IDs {sorted(recorded)}, expected {run_id}."
             )
         reports.append((source, target))
 
