@@ -1,0 +1,46 @@
+DEBUG    EcommerceAPI.src.entities.products.helpers.products_helper:products_helper.py:360 ⚙️ Creating product with payload keys: ['name', 'type', 'status', 'regular_price', 'sku', 'description', 'short_description']
+DEBUG    EcommerceAPI.src.entities.products.api.products_api:products_api.py:74 📡 POST /products payload_keys=['name', 'type', 'status', 'regular_price', 'sku', 'description', 'short_description']
+INFO     EcommerceAPI.src.clients.api_client:api_client.py:682 ✅ POST /wp-json/wc/v3/products → Status code: 201 (completed in 0.174s)
+INFO     EcommerceAPI.src.entities.products.validators.product_validators:product_validators.py:99 ✅ Product structure valid: id=72, name=Product-9Ye52S569151, sku=TEST-SKU-867DB2ED8A13
+DEBUG    EcommerceAPI.plugins.api.products:products.py:323 ℹ️ Registered product with ID: 72 for cleanup.
+DEBUG    EcommerceAPI.src.entities.orders.helpers.orders_helper:orders_helper.py:144 Creating Order with payload keys: ['line_items']
+DEBUG    EcommerceAPI.src.entities.orders.api.orders_api:orders_api.py:44 POST /orders payload_keys=['line_items']
+INFO     EcommerceAPI.src.clients.api_client:api_client.py:682 ✅ POST /wp-json/wc/v3/orders → Status code: 201 (completed in 0.139s)
+INFO     EcommerceAPI.src.entities.orders.validators.order_validators:order_validators.py:100 Order structure valid: id=74 status=pending customer_id=0
+DEBUG    EcommerceAPI.plugins.api.orders:orders.py:168 Registered Order ID 74 for cleanup.
+DEBUG    EcommerceAPI.src.entities.orders.helpers.orders_helper:orders_helper.py:349 Updating Order 74 with payload keys: ['status']
+DEBUG    EcommerceAPI.src.entities.orders.api.orders_api:orders_api.py:91 PUT /orders/74 payload_keys=['status']
+INFO     EcommerceAPI.src.clients.api_client:api_client.py:682 ✅ PUT /wp-json/wc/v3/orders/74 → Status code: 200 (completed in 0.157s)
+INFO     EcommerceAPI.src.entities.orders.validators.order_validators:order_validators.py:100 Order structure valid: id=74 status=on-hold customer_id=0
+INFO     EcommerceAPI.src.entities.orders.validators.order_validators:order_validators.py:310 Order identity verified: id=74
+INFO     EcommerceAPI.src.entities.orders.validators.order_validators:order_validators.py:366 Order status verified: id=74 status=on-hold
+DEBUG    EcommerceAPI.src.entities.orders.helpers.orders_helper:orders_helper.py:202 Retrieving Order 74
+DEBUG    EcommerceAPI.src.entities.orders.api.orders_api:orders_api.py:61 GET /orders/74
+INFO     EcommerceAPI.src.clients.api_client:api_client.py:682 ✅ GET /wp-json/wc/v3/orders/74 → Status code: 200 (completed in 0.098s)
+INFO     EcommerceAPI.src.entities.orders.validators.order_validators:order_validators.py:100 Order structure valid: id=74 status=on-hold customer_id=0
+INFO     EcommerceAPI.src.entities.orders.validators.order_validators:order_validators.py:310 Order identity verified: id=74
+INFO     EcommerceAPI.src.entities.orders.validators.order_validators:order_validators.py:366 Order status verified: id=74 status=on-hold
+INFO     tests.orders.api.test_update_order:test_update_order.py:105 Order ID=74 status updated from pending to on-hold.
+INFO     EcommerceAPI.plugins.entities:entities.py:721 🔧 Starting teardown of created test resources...
+INFO     root:cleanup_helpers.py:103 🧹 Cleaning up product(s)... (2 queued)
+DEBUG    root:cleanup_helpers.py:125 🔄 Deleting product ID: 67
+INFO     EcommerceAPI.src.clients.api_client:api_client.py:682 ✅ DELETE /wp-json/wc/v3/products/67?force=True → Status code: 200 (completed in 0.145s)
+INFO     root:cleanup_helpers.py:139 Deleted product ID: 67
+DEBUG    root:cleanup_helpers.py:125 🔄 Deleting product ID: 72
+INFO     EcommerceAPI.src.clients.api_client:api_client.py:682 ✅ DELETE /wp-json/wc/v3/products/72?force=True → Status code: 200 (completed in 0.126s)
+INFO     root:cleanup_helpers.py:139 Deleted product ID: 72
+INFO     root:cleanup_helpers.py:103 🧹 Cleaning up order(s)... (2 queued)
+DEBUG    root:cleanup_helpers.py:125 🔄 Deleting order ID: 69
+INFO     EcommerceAPI.src.clients.api_client:api_client.py:682 ✅ DELETE /wp-json/wc/v3/orders/69?force=True → Status code: 200 (completed in 0.164s)
+INFO     root:cleanup_helpers.py:139 Deleted order ID: 69
+DEBUG    root:cleanup_helpers.py:125 🔄 Deleting order ID: 74
+INFO     EcommerceAPI.src.clients.api_client:api_client.py:682 ✅ DELETE /wp-json/wc/v3/orders/74?force=True → Status code: 200 (completed in 0.113s)
+INFO     root:cleanup_helpers.py:139 Deleted order ID: 74
+INFO     EcommerceAPI.plugins.entities:entities.py:767 
+🧹 ==================== API CLEANUP SUMMARY ====================
+INFO     EcommerceAPI.plugins.entities:entities.py:768 Module: tests/orders/api/test_update_order.py
+INFO     EcommerceAPI.plugins.entities:entities.py:769 📊 Registered in this module on this worker: {'products': 2, 'orders': 2}
+INFO     EcommerceAPI.plugins.entities:entities.py:773 🧾 Cleanup results:
+INFO     EcommerceAPI.plugins.entities:entities.py:775    • product: 2 deleted (2 registered)
+INFO     EcommerceAPI.plugins.entities:entities.py:775    • order: 2 deleted (2 registered)
+INFO     EcommerceAPI.plugins.entities:entities.py:776 ==================== END API CLEANUP SUMMARY ====================
