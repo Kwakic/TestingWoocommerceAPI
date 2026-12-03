@@ -119,16 +119,13 @@ jobs:
       #   ui-firefox-allure-results
       #   ui-webkit-allure-results
       #
-      # UI uses a pattern and merge-multiple=true so all
-      # browser result sets are combined into one Allure
-      # results directory before report generation.
+      # Each browser writes an environment.properties file.
+      # Keep the archives separate and pass each directory to Allure.
       #
       # Missing artifacts are tolerated because an entity
       # or browser may legitimately have no eligible tests.
       # --------------------------------------------------
 
-      # UI is a browser matrix, so download and merge all
-      # browser-specific result artifacts into one directory.
       - name: Download UI Allure results
         id: download_ui_allure
         if: inputs.suite_name == 'ui'
@@ -137,7 +134,7 @@ jobs:
         with:
           pattern: ui-*-allure-results
           path: reports/allure-results
-          merge-multiple: true
+          merge-multiple: false
 
       # API/shared suites keep the original exact artifact
       # naming convention. Only the UI suite uses a pattern.
@@ -314,7 +311,15 @@ jobs:
             REPORT_PATH="reports/allure-report/$ENTITY_NAME/$SUITE_NAME"
           fi
 
-          allure generate reports/allure-results \
+          # The root holds restored history and can also contain a single
+          # extracted artifact. Multiple UI artifacts have named directories.
+          result_dirs=(reports/allure-results)
+          if [[ "$SUITE_NAME" == "ui" ]]; then
+            shopt -s nullglob
+            result_dirs+=(reports/allure-results/ui-*-allure-results)
+          fi
+
+          allure generate "${result_dirs[@]}" \
             -o "$REPORT_PATH" \
             --clean
 

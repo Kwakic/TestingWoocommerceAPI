@@ -73,21 +73,23 @@ def read_summary(folder: Path) -> ReportSummary | None:
         return None
 
 
-def legacy_run_id(folder: Path) -> str:
+def reported_run_ids(folder: Path) -> set[str]:
+    run_ids = set()
     items = read_json(folder / "widgets/environment.json")
     if isinstance(items, list):
         for item in items:
             if isinstance(item, dict) and item.get("name") == "ci_job_id":
                 values = item.get("values")
-                if isinstance(values, list) and len(values) == 1:
-                    return str(values[0])
-    return ""
+                if isinstance(values, list):
+                    run_ids.update(str(value) for value in values)
+    return run_ids
 
 
 def publication(folder: Path) -> tuple[str, datetime | None]:
     data = read_json(folder / "publication.json")
     if not isinstance(data, dict):
-        return legacy_run_id(folder), None
+        run_ids = reported_run_ids(folder)
+        return (run_ids.pop() if len(run_ids) == 1 else ""), None
     raw = data.get("published_at")
     try:
         published = datetime.fromisoformat(raw)

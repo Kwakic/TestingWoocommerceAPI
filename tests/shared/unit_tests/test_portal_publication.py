@@ -86,7 +86,16 @@ def test_publisher_processes_expected_layouts_and_preserves_history(
 
 
 @pytest.mark.parametrize(
-    "problem", ["empty", "missing", "no assets", "bad stats", "wrong run", "bad name"]
+    "problem",
+    [
+        "empty",
+        "missing",
+        "no assets",
+        "bad stats",
+        "wrong run",
+        "mixed runs",
+        "bad name",
+    ],
 )
 def test_publisher_refuses_to_stage_incomplete_or_invalid_reports(
     publisher, tmp_path, problem
@@ -107,6 +116,11 @@ def test_publisher_refuses_to_stage_incomplete_or_invalid_reports(
         )
         if problem == "no assets":
             (ui / "app.js").unlink()
+        if problem == "mixed runs":
+            (ui / "widgets/environment.json").write_text(
+                json.dumps([{"name": "ci_job_id", "values": ["42", "11"]}]),
+                encoding="utf-8",
+            )
 
     site = tmp_path / "site"
     with pytest.raises(ValueError):
