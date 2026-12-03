@@ -1,20 +1,5 @@
 "Status","Start Time","Stop Time","Duration in ms","Parent Suite","Suite","Sub Suite","Test Class","Test Method","Name","Description"
-"passed","Tue Dec 01 19:51:11 UTC 2026","Tue Dec 01 19:51:11 UTC 2026","584","tests.orders.api","test_update_order","","","","test_update_order_status_to_invalid_value","Reject an unsupported status and verify the Order remains unchanged.
-
-The Order is created through the standard fixture and remains registered
-for cleanup. The invalid partial state is sent through the same update
-provisioner used by successful state changes.
-"
-"passed","Tue Dec 01 19:51:10 UTC 2026","Tue Dec 01 19:51:11 UTC 2026","617","tests.orders.api","test_update_order","","","","test_update_order_status[on-hold]","Update an Order to a supported status and verify it persists.
-
-Test flow:
-
-    1. Create a Product and a valid Order through their fixtures.
-    2. Build a partial state containing the requested status.
-    3. Apply the state through OrderStateProvisioner.
-    4. Validate the update response and retrieve the Order again.
-"
-"passed","Tue Dec 01 19:51:01 UTC 2026","Tue Dec 01 19:51:01 UTC 2026","615","tests.orders.api","test_apply_valid_coupon_to_order","","","","test_valid_coupon_applies_50_percent_discount","Apply a 50% coupon when the Order meets its minimum spend.
+"passed","Thu Dec 03 12:18:18 UTC 2026","Thu Dec 03 12:18:19 UTC 2026","706","tests.orders.api","test_apply_valid_coupon_to_order","","","","test_valid_coupon_applies_50_percent_discount","Apply a 50% coupon when the Order meets its minimum spend.
 
 Test flow:
 
@@ -23,13 +8,15 @@ Test flow:
     3. Create an Order containing the Product and Coupon.
     4. Retrieve the Order and verify the Coupon and discount totals.
 "
-"passed","Tue Dec 01 19:51:01 UTC 2026","Tue Dec 01 19:51:02 UTC 2026","583","tests.orders.api","test_apply_valid_coupon_to_order","","","","test_coupon_is_rejected_below_minimum_amount","Reject a Coupon application when the Order is below its minimum spend.
+"passed","Thu Dec 03 12:18:22 UTC 2026","Thu Dec 03 12:18:22 UTC 2026","320","tests.orders.api","test_create_order_negative","","","","test_create_order_with_invalid_status","Reject an Order creation request with an unsupported status.
 
-A valid Order is created first and registered for teardown cleanup. The
-invalid update then exercises the Coupon restriction without relying on
-an unsuccessful create request that could leave an unowned Order record.
+Test flow:
+
+    1. Create a valid Product to satisfy the Order line-item requirement.
+    2. Send an Order payload with an unsupported status.
+    3. Verify HTTP 400 and the WooCommerce error response contract.
 "
-"passed","Tue Dec 01 19:51:04 UTC 2026","Tue Dec 01 19:51:05 UTC 2026","470","tests.orders.api","test_get_order","","","","test_get_order_by_id_matches_db","Verify that a retrieved Order matches its WooCommerce database records.
+"passed","Thu Dec 03 12:18:23 UTC 2026","Thu Dec 03 12:18:24 UTC 2026","574","tests.orders.api","test_get_order","","","","test_get_order_by_id_matches_db","Verify that a retrieved Order matches its WooCommerce database records.
 
 Test flow:
     1. Create a Product and an Order through their fixtures.
@@ -38,43 +25,57 @@ Test flow:
     4. Retrieve the Order, metadata, and line-item records through OrdersDAO.
     5. Compare the API response with the database records.
 "
-"passed","Tue Dec 01 19:51:05 UTC 2026","Tue Dec 01 19:51:06 UTC 2026","597","tests.orders.api","test_orders_param_inside_module","","","","test_coupon_application_rejected_below_minimum[fixed-cart-below-minimum]","Reject applying a Coupon when the Order is below its minimum spend.
+"passed","Thu Dec 03 12:18:19 UTC 2026","Thu Dec 03 12:18:20 UTC 2026","778","tests.orders.api","test_create_order","","","","test_create_order_with_multiple_line_items","Create an Order with two Products and verify both line items."
+"passed","Thu Dec 03 12:18:23 UTC 2026","Thu Dec 03 12:18:24 UTC 2026","755","tests.orders.api","test_orders_param_inside_module","","","","test_apply_eligible_coupon_to_order[free-shipping-only]","Apply an eligible Coupon and verify its Order discount and shipping.
 
-The Order is created without a Coupon and registered by create_valid_order.
-The negative operation updates that existing Order, so the resource
-remains owned by the fixture even when WooCommerce rejects the Coupon.
+The Product price is derived from the Coupon minimum plus the scenario
+offset. The fixture pipeline owns creation and cleanup for the Coupon,
+Product, and Order.
 "
-"passed","Tue Dec 01 19:51:03 UTC 2026","Tue Dec 01 19:51:04 UTC 2026","263","tests.orders.api","test_create_order_negative","","","","test_create_order_with_invalid_status","Reject an Order creation request with an unsupported status.
-
-Test flow:
-
-    1. Create a valid Product to satisfy the Order line-item requirement.
-    2. Send an Order payload with an unsupported status.
-    3. Verify HTTP 400 and the WooCommerce error response contract.
-"
-"passed","Tue Dec 01 19:51:08 UTC 2026","Tue Dec 01 19:51:09 UTC 2026","571","tests.orders.api","test_orders_params_using_json_file","","","","test_reject_coupon_scenario_below_minimum_from_json[fixed cart coupon below minimum]","Reject each JSON-defined Coupon application below its minimum spend.
-
-A valid Order is created before applying the Coupon. The expected failure
-therefore leaves an Order registered with the shared cleanup lifecycle.
-"
-"passed","Tue Dec 01 19:51:01 UTC 2026","Tue Dec 01 19:51:01 UTC 2026","480","tests.orders.api","test_create_order","","","","test_create_order_with_multiple_units","Create an Order line item with a quantity greater than the default."
-"passed","Tue Dec 01 19:51:09 UTC 2026","Tue Dec 01 19:51:10 UTC 2026","656","tests.orders.api","test_update_order","","","","test_update_order_status[completed]","Update an Order to a supported status and verify it persists.
-
-Test flow:
-
-    1. Create a Product and a valid Order through their fixtures.
-    2. Build a partial state containing the requested status.
-    3. Apply the state through OrderStateProvisioner.
-    4. Validate the update response and retrieve the Order again.
-"
-"passed","Tue Dec 01 19:51:02 UTC 2026","Tue Dec 01 19:51:02 UTC 2026","668","tests.orders.api","test_create_order","","","","test_create_order_for_registered_customer","Create an Order for an existing Customer and verify its association."
-"passed","Tue Dec 01 19:51:06 UTC 2026","Tue Dec 01 19:51:07 UTC 2026","604","tests.orders.api","test_orders_params_using_json_file","","","","test_apply_coupon_scenario_from_json[fixed cart coupon meets minimum]","Apply each eligible JSON-defined Coupon and verify the Order totals.
+"passed","Thu Dec 03 12:18:26 UTC 2026","Thu Dec 03 12:18:26 UTC 2026","740","tests.orders.api","test_orders_params_using_json_file","","","","test_apply_coupon_scenario_from_json[fixed cart coupon meets minimum]","Apply each eligible JSON-defined Coupon and verify the Order totals.
 
 The test checks that the scenario's derived product price meets its
 minimum spend and that the JSON expected discount matches the configured
 discount rule before comparing those expectations with the API response.
 "
-"passed","Tue Dec 01 19:51:09 UTC 2026","Tue Dec 01 19:51:10 UTC 2026","589","tests.orders.api","test_update_order","","","","test_update_order_status[cancelled]","Update an Order to a supported status and verify it persists.
+"passed","Thu Dec 03 12:18:24 UTC 2026","Thu Dec 03 12:18:25 UTC 2026","673","tests.orders.api","test_orders_param_inside_module","","","","test_coupon_application_rejected_below_minimum[fixed-cart-below-minimum]","Reject applying a Coupon when the Order is below its minimum spend.
+
+The Order is created without a Coupon and registered by create_valid_order.
+The negative operation updates that existing Order, so the resource
+remains owned by the fixture even when WooCommerce rejects the Coupon.
+"
+"passed","Thu Dec 03 12:18:18 UTC 2026","Thu Dec 03 12:18:19 UTC 2026","542","tests.orders.api","test_create_order","","","","test_create_order_with_multiple_units","Create an Order line item with a quantity greater than the default."
+"passed","Thu Dec 03 12:18:19 UTC 2026","Thu Dec 03 12:18:20 UTC 2026","712","tests.orders.api","test_apply_valid_coupon_to_order","","","","test_coupon_is_rejected_below_minimum_amount","Reject a Coupon application when the Order is below its minimum spend.
+
+A valid Order is created first and registered for teardown cleanup. The
+invalid update then exercises the Coupon restriction without relying on
+an unsuccessful create request that could leave an unowned Order record.
+"
+"passed","Thu Dec 03 12:18:22 UTC 2026","Thu Dec 03 12:18:22 UTC 2026","123","tests.orders.api","test_create_order_negative","","","","test_create_order_with_malformed_line_items","Reject an Order payload whose line_items field is not a list.
+
+WooCommerce expects line_items to be an array of line-item objects. This
+test sends a string to exercise request-schema validation before a valid
+Order can be created.
+"
+"passed","Thu Dec 03 12:18:27 UTC 2026","Thu Dec 03 12:18:28 UTC 2026","678","tests.orders.api","test_orders_params_using_json_file","","","","test_reject_coupon_scenario_below_minimum_from_json[percentage coupon below minimum]","Reject each JSON-defined Coupon application below its minimum spend.
+
+A valid Order is created before applying the Coupon. The expected failure
+therefore leaves an Order registered with the shared cleanup lifecycle.
+"
+"passed","Thu Dec 03 12:18:30 UTC 2026","Thu Dec 03 12:18:31 UTC 2026","672","tests.orders.api","test_update_order","","","","test_update_order_customer_note","Update an Order customer note and verify it persists through the API."
+"passed","Thu Dec 03 12:18:26 UTC 2026","Thu Dec 03 12:18:27 UTC 2026","718","tests.orders.api","test_orders_params_using_json_file","","","","test_apply_coupon_scenario_from_json[free shipping only coupon]","Apply each eligible JSON-defined Coupon and verify the Order totals.
+
+The test checks that the scenario's derived product price meets its
+minimum spend and that the JSON expected discount matches the configured
+discount rule before comparing those expectations with the API response.
+"
+"passed","Thu Dec 03 12:18:31 UTC 2026","Thu Dec 03 12:18:31 UTC 2026","631","tests.orders.api","test_update_order","","","","test_update_order_status_to_invalid_value","Reject an unsupported status and verify the Order remains unchanged.
+
+The Order is created through the standard fixture and remains registered
+for cleanup. The invalid partial state is sent through the same update
+provisioner used by successful state changes.
+"
+"passed","Thu Dec 03 12:18:29 UTC 2026","Thu Dec 03 12:18:30 UTC 2026","672","tests.orders.api","test_update_order","","","","test_update_order_status[cancelled]","Update an Order to a supported status and verify it persists.
 
 Test flow:
 
@@ -83,8 +84,40 @@ Test flow:
     3. Apply the state through OrderStateProvisioner.
     4. Validate the update response and retrieve the Order again.
 "
-"passed","Tue Dec 01 19:51:01 UTC 2026","Tue Dec 01 19:51:02 UTC 2026","644","tests.orders.api","test_create_order","","","","test_create_order_with_multiple_line_items","Create an Order with two Products and verify both line items."
-"passed","Tue Dec 01 19:51:02 UTC 2026","Tue Dec 01 19:51:03 UTC 2026","449","tests.orders.api","test_create_order","","","","test_create_single_order","Create a minimal Order and compare its API response with the database.
+"passed","Thu Dec 03 12:18:27 UTC 2026","Thu Dec 03 12:18:28 UTC 2026","717","tests.orders.api","test_orders_params_using_json_file","","","","test_apply_coupon_scenario_from_json[percentage coupon meets minimum]","Apply each eligible JSON-defined Coupon and verify the Order totals.
+
+The test checks that the scenario's derived product price meets its
+minimum spend and that the JSON expected discount matches the configured
+discount rule before comparing those expectations with the API response.
+"
+"passed","Thu Dec 03 12:18:23 UTC 2026","Thu Dec 03 12:18:23 UTC 2026","743","tests.orders.api","test_orders_param_inside_module","","","","test_apply_eligible_coupon_to_order[fixed-cart-discount]","Apply an eligible Coupon and verify its Order discount and shipping.
+
+The Product price is derived from the Coupon minimum plus the scenario
+offset. The fixture pipeline owns creation and cleanup for the Coupon,
+Product, and Order.
+"
+"passed","Thu Dec 03 12:18:22 UTC 2026","Thu Dec 03 12:18:23 UTC 2026","743","tests.orders.api","test_orders_param_inside_module","","","","test_apply_eligible_coupon_to_order[percentage-discount]","Apply an eligible Coupon and verify its Order discount and shipping.
+
+The Product price is derived from the Coupon minimum plus the scenario
+offset. The fixture pipeline owns creation and cleanup for the Coupon,
+Product, and Order.
+"
+"passed","Thu Dec 03 12:18:28 UTC 2026","Thu Dec 03 12:18:28 UTC 2026","677","tests.orders.api","test_orders_params_using_json_file","","","","test_reject_coupon_scenario_below_minimum_from_json[fixed cart coupon below minimum]","Reject each JSON-defined Coupon application below its minimum spend.
+
+A valid Order is created before applying the Coupon. The expected failure
+therefore leaves an Order registered with the shared cleanup lifecycle.
+"
+"passed","Thu Dec 03 12:18:22 UTC 2026","Thu Dec 03 12:18:22 UTC 2026","123","tests.orders.api","test_get_order","","","","test_get_nonexistent_order","Validate the not-found response when retrieving an unknown Order ID.
+
+No setup resource is required because the unknown ID is the scenario under
+test.
+
+Test flow:
+    1. Request an Order ID that does not exist.
+    2. Assert that the GET operation returns HTTP 404.
+    3. Validate the WooCommerce not-found error contract.
+"
+"passed","Thu Dec 03 12:18:21 UTC 2026","Thu Dec 03 12:18:21 UTC 2026","579","tests.orders.api","test_create_order","","","","test_create_single_order","Create a minimal Order and compare its API response with the database.
 
 Test flow:
 
@@ -93,20 +126,32 @@ Test flow:
     3. Retrieve the Order through the API.
     4. Compare API data with the Order and line-item database records.
 "
-"passed","Tue Dec 01 19:51:07 UTC 2026","Tue Dec 01 19:51:08 UTC 2026","623","tests.orders.api","test_orders_params_using_json_file","","","","test_apply_coupon_scenario_from_json[percentage coupon meets minimum]","Apply each eligible JSON-defined Coupon and verify the Order totals.
+"passed","Thu Dec 03 12:18:20 UTC 2026","Thu Dec 03 12:18:21 UTC 2026","804","tests.orders.api","test_create_order","","","","test_create_order_for_registered_customer","Create an Order for an existing Customer and verify its association."
+"passed","Thu Dec 03 12:18:24 UTC 2026","Thu Dec 03 12:18:25 UTC 2026","713","tests.orders.api","test_orders_param_inside_module","","","","test_coupon_application_rejected_below_minimum[percentage-below-minimum]","Reject applying a Coupon when the Order is below its minimum spend.
 
-The test checks that the scenario's derived product price meets its
-minimum spend and that the JSON expected discount matches the configured
-discount rule before comparing those expectations with the API response.
+The Order is created without a Coupon and registered by create_valid_order.
+The negative operation updates that existing Order, so the resource
+remains owned by the fixture even when WooCommerce rejects the Coupon.
 "
-"passed","Tue Dec 01 19:51:10 UTC 2026","Tue Dec 01 19:51:11 UTC 2026","587","tests.orders.api","test_update_order","","","","test_update_order_customer_note","Update an Order customer note and verify it persists through the API."
-"passed","Tue Dec 01 19:51:03 UTC 2026","Tue Dec 01 19:51:04 UTC 2026","621","tests.orders.api","test_orders_param_inside_module","","","","test_apply_eligible_coupon_to_order[percentage-discount]","Apply an eligible Coupon and verify its Order discount and shipping.
+"passed","Thu Dec 03 12:18:30 UTC 2026","Thu Dec 03 12:18:31 UTC 2026","745","tests.orders.api","test_update_order","","","","test_update_order_status[on-hold]","Update an Order to a supported status and verify it persists.
 
-The Product price is derived from the Coupon minimum plus the scenario
-offset. The fixture pipeline owns creation and cleanup for the Coupon,
-Product, and Order.
+Test flow:
+
+    1. Create a Product and a valid Order through their fixtures.
+    2. Build a partial state containing the requested status.
+    3. Apply the state through OrderStateProvisioner.
+    4. Validate the update response and retrieve the Order again.
 "
-"passed","Tue Dec 01 19:51:04 UTC 2026","Tue Dec 01 19:51:04 UTC 2026","476","tests.orders.api","test_get_order","","","","test_get_order_by_id","Retrieve a valid Order by ID and verify its identity and line items.
+"passed","Thu Dec 03 12:18:29 UTC 2026","Thu Dec 03 12:18:30 UTC 2026","736","tests.orders.api","test_update_order","","","","test_update_order_status[completed]","Update an Order to a supported status and verify it persists.
+
+Test flow:
+
+    1. Create a Product and a valid Order through their fixtures.
+    2. Build a partial state containing the requested status.
+    3. Apply the state through OrderStateProvisioner.
+    4. Validate the update response and retrieve the Order again.
+"
+"passed","Thu Dec 03 12:18:23 UTC 2026","Thu Dec 03 12:18:23 UTC 2026","558","tests.orders.api","test_get_order","","","","test_get_order_by_id","Retrieve a valid Order by ID and verify its identity and line items.
 
 Fixture responsibilities:
     - Create a Product for the Order line item.
@@ -119,49 +164,4 @@ Test flow:
     3. Assert the GET transport status.
     4. Validate the Order response structure.
     5. Verify the Order ID and Product line item.
-"
-"passed","Tue Dec 01 19:51:04 UTC 2026","Tue Dec 01 19:51:05 UTC 2026","642","tests.orders.api","test_orders_param_inside_module","","","","test_apply_eligible_coupon_to_order[fixed-cart-discount]","Apply an eligible Coupon and verify its Order discount and shipping.
-
-The Product price is derived from the Coupon minimum plus the scenario
-offset. The fixture pipeline owns creation and cleanup for the Coupon,
-Product, and Order.
-"
-"passed","Tue Dec 01 19:51:08 UTC 2026","Tue Dec 01 19:51:08 UTC 2026","583","tests.orders.api","test_orders_params_using_json_file","","","","test_reject_coupon_scenario_below_minimum_from_json[percentage coupon below minimum]","Reject each JSON-defined Coupon application below its minimum spend.
-
-A valid Order is created before applying the Coupon. The expected failure
-therefore leaves an Order registered with the shared cleanup lifecycle.
-"
-"passed","Tue Dec 01 19:51:04 UTC 2026","Tue Dec 01 19:51:04 UTC 2026","104","tests.orders.api","test_create_order_negative","","","","test_create_order_with_malformed_line_items","Reject an Order payload whose line_items field is not a list.
-
-WooCommerce expects line_items to be an array of line-item objects. This
-test sends a string to exercise request-schema validation before a valid
-Order can be created.
-"
-"passed","Tue Dec 01 19:51:07 UTC 2026","Tue Dec 01 19:51:08 UTC 2026","603","tests.orders.api","test_orders_params_using_json_file","","","","test_apply_coupon_scenario_from_json[free shipping only coupon]","Apply each eligible JSON-defined Coupon and verify the Order totals.
-
-The test checks that the scenario's derived product price meets its
-minimum spend and that the JSON expected discount matches the configured
-discount rule before comparing those expectations with the API response.
-"
-"passed","Tue Dec 01 19:51:05 UTC 2026","Tue Dec 01 19:51:06 UTC 2026","565","tests.orders.api","test_orders_param_inside_module","","","","test_coupon_application_rejected_below_minimum[percentage-below-minimum]","Reject applying a Coupon when the Order is below its minimum spend.
-
-The Order is created without a Coupon and registered by create_valid_order.
-The negative operation updates that existing Order, so the resource
-remains owned by the fixture even when WooCommerce rejects the Coupon.
-"
-"passed","Tue Dec 01 19:51:05 UTC 2026","Tue Dec 01 19:51:05 UTC 2026","596","tests.orders.api","test_orders_param_inside_module","","","","test_apply_eligible_coupon_to_order[free-shipping-only]","Apply an eligible Coupon and verify its Order discount and shipping.
-
-The Product price is derived from the Coupon minimum plus the scenario
-offset. The fixture pipeline owns creation and cleanup for the Coupon,
-Product, and Order.
-"
-"passed","Tue Dec 01 19:51:03 UTC 2026","Tue Dec 01 19:51:03 UTC 2026","94","tests.orders.api","test_get_order","","","","test_get_nonexistent_order","Validate the not-found response when retrieving an unknown Order ID.
-
-No setup resource is required because the unknown ID is the scenario under
-test.
-
-Test flow:
-    1. Request an Order ID that does not exist.
-    2. Assert that the GET operation returns HTTP 404.
-    3. Validate the WooCommerce not-found error contract.
 "
