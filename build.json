@@ -1,13 +1,16 @@
 {
   "framework": "TestEcommerceAPI",
   "workflow": "Deploy GitHub Pages \ud83d\ude80",
-  "commit": "c003bd3b6f2d41e60902234a2463398ca375ba1f",
-  "source_run_id": "47255861013",
-  "published_at": "2026-12-04T03:05:24+00:00",
+  "commit": "7da1acef518db402210e4f2acc70b37f70fd33b5",
+  "source_run_id": "47326660468",
+  "run_number": 322,
+  "source_attempt": 1,
+  "published_at": "2026-12-04T11:40:47+00:00",
   "reports": [
-    "coupons/regression",
-    "products/regression",
-    "orders/regression",
-    "customers/regression"
+    "coupons/smoke",
+    "customers/smoke",
+    "orders/smoke",
+    "products/smoke",
+    "shared/smoke"
   ]
 }
