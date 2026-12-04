@@ -133,10 +133,10 @@ flowchart TD
     D -->|No| R["Raw artifacts remain in Actions"]
     D -->|Yes| E["reusable-allure-report.yml"]
     E --> F["HTML report artifact"]
-    F --> G{"Eligible operational report?"}
-    G -->|Yes| H["dashboard-publisher.yml"]
-    H --> I["GitHub Pages QA Portal and report-specific history"]
-    G -->|No| J["HTML artifact remains in Actions"]
+    C --> G{"Eligible operational run?"}
+    G -->|Yes| H["Queued publisher restores history and renders raw results"]
+    H --> I["One gh-pages commit for reports, history and QA Portal"]
+    I --> K["GitHub-managed Pages deployment"]
 ```
 
 Manual Entity Tests generate downloadable reports without publishing to the
@@ -190,7 +190,7 @@ The QA Portal exposes it at:
 
 Open **UI Quality → Playwright** in the [QA Portal](https://kwakic.github.io/TestingWoocommerceAPI/)
 for the published result, its dates, and links to Allure and GitHub Actions.
-UI and Shared belong to QA platform and have no business tier in the portal.
+The portal groups UI and Shared under QA platform. It displays business-tier badges for registered API entities.
 
 Only `dashboard-publisher.yml` writes the assembled portal to `gh-pages`.
 It checks that an artifact run belongs to an approved workflow on the
@@ -219,8 +219,7 @@ shows their execution dates without an age limit. Use the workflow link to
 check for newer executions. Missing results and unavailable counts are
 shown explicitly.
 
-The UI tier is supplied by the UI workflow (`tier: critical`) rather than by
-the API entity metadata registry.
+The UI workflow passes `tier: critical` as a workflow input. The portal renders the Playwright row without a tier badge, and raw UI results omit the API entity tier label.
 
 UI tests use repository secrets to seed their isolated test accounts. For
 security, the UI test job is skipped for pull requests from forks and
@@ -358,33 +357,116 @@ The browser-specific UI Allure results are merged before HTML generation.
 
 ## 📈 Persistent Allure History
 
-Public reports preserve Allure history between executions.
+The source workflow uploads raw results for each entity or browser. Its downloadable
+HTML is a standalone report. The operational publisher uses the validated source
+run's raw artifact IDs and the latest committed history for each destination.
+A failed preview-HTML job can therefore be recovered while raw results exist.
+If an HTML artifact advertises a destination whose raw results are missing,
+publication stops. An entity that uploaded neither artifact supplies no evidence.
 
-Conceptually:
+### Publication order and retention
 
-```text
-Previous report
-     │
-     ▼
-history/
-     │
-     ▼
-New Allure results
-     │
-     ▼
-Allure generate
-     │
-     ▼
-Updated report
-```
+Only the publisher holds the repository-wide `github-pages-publisher` lock.
+One job runs and up to 100 wait with `queue: max`. GitHub can cancel additional
+jobs when the queue is full. Jobs enter the queue when ready, so a later test
+execution can publish first. Test matrices and pytest workers continue to run
+independently. [GitHub Actions concurrency](https://docs.github.com/en/actions/how-tos/write-workflows/choose-when-workflows-run/control-workflow-concurrency)
 
-This enables:
+Each report path has its own history. Within that path, the source workflow's
+run number orders executions and its run ID identifies a publication, including
+repeated requests for the same run. For example, if Smoke #42 publishes before
+#41, the publisher restores the history from before #42, generates #41, then
+rebuilds #42 with that history. The dashboard still links to #42, with its
+original counts, commit and publication timestamp. The trend and per-test
+history now include both executions. A duplicate request produces no commit.
 
-- 📈 Pass/fail trends
-- ⏱ Duration evolution
-- 🔁 Retry history
-- ⚠️ Flaky test visibility
-- 📊 Historical execution analytics
+### Source reruns and publisher retries
+
+GitHub keeps the source run ID and run number when someone reruns tests and
+increments the attempt. A publisher retry with identical evidence leaves the
+report and history untouched. A newer test attempt replaces the same logical
+run's history point. For example, when Smoke #42 changes from failed on
+attempt 1 to passed on attempt 2, the dashboard shows passed and the trend
+contains #42 once. If #43 already exists, the publisher also rebuilds #43
+against the corrected history and keeps #43 on the dashboard.
+
+For each entity, shared job or browser, the publisher selects its last test
+job through the requested attempt. It matches the raw artifact name and its
+GitHub creation time to that job's successful upload step. New producers also
+write the source run and attempt into the archive for verification. The
+per-path run record keeps the job ID, producing attempt and immutable artifact
+ID. In a failed-jobs-only UI rerun, a browser that ran again supplies fresh
+evidence. Each other browser contributes its preceding evidence. A report's
+`source_attempt` is the newest producing attempt it contains. The site's
+`build.json` records the source attempt requested for publication.
+
+Superseded automatic requests and already published attempts cannot replace
+newer results. A missing upload, expired raw archive, ambiguous match or
+conflicting archive provenance stops staging before the branch write. Legacy
+uploads can be attributed using GitHub's job and upload records. A report
+imported as a legacy baseline has no pre-run checkpoint, so replacing that
+baseline with a newer attempt is unavailable.
+
+### Replay limits
+
+The publisher keeps up to 20 run records per destination in
+`publication-state/`. Each record identifies immutable raw artifact IDs and
+has a compressed copy of the native Allure history immediately before that run.
+Only an out-of-order insertion needs to download and regenerate newer retained
+runs. The site stores generated reports and history checkpoints. Raw archives
+stay in Actions and temporary runner storage. Allure manages its own trend
+and per-test retention. [Allure 2 history and retries](https://allurereport.org/docs/history-and-retries/)
+
+Existing published history becomes the starting checkpoint. Older legacy trend
+entries lack source identities. Requests at or before that legacy run, and
+requests older than a full replay window, are skipped to avoid double counting.
+Migration requires an identifiable source run for the existing report.
+
+### Recover a failed or canceled publication
+
+1. Open the **source test workflow → Summary → Artifacts**. Copy its run ID
+   from the URL. Raw `*-allure-results` uploads are retained for 14 days.
+   For a late insertion, the raw artifacts for subsequent runs being replayed
+   must also remain available. HTML previews remain downloadable for 30 days.
+2. Open **Actions → Deploy GitHub Pages 🚀 → Run workflow** on the default
+   branch. Enter the source test run ID. This requests publication only.
+3. Check **Validate report source**, then **Generate reports and stage the
+   dashboard** and **Publish staged site to gh-pages**. The first failing step
+   identifies validation, artifact, rendering or branch-write failures. A retry
+   starts with a fresh branch checkout. A completed duplicate skips the push.
+4. Inspect the new `gh-pages` commit. Its `build.json` identifies the triggering
+   run and affected paths. Each report's `publication.json` identifies the run
+   currently shown. The index, reports, history and run records move together in
+   one fast-forward push. A failed stage or rejected push leaves the prior commit
+   available in full. Retry if another writer moved the branch.
+5. Check the separate **Pages build and deployment** run and the live report's
+   **Source run** link. GitHub controls deployment of the branch to the live
+   site and may supersede intermediate deployments. If the branch already
+   contains the correct report, investigate or retry the Pages deployment.
+   Republishing a duplicate produces no new branch event.
+   [GitHub Pages publishing sources](https://docs.github.com/en/pages/getting-started-with-github-pages/configuring-a-publishing-source-for-your-github-pages-site)
+
+If a required raw archive has expired or was deleted, its HTML preview can
+still be inspected during HTML retention. Reconstructing the original
+historical report requires its raw inputs.
+
+### Validate a publisher change on GitHub
+
+1. After merge, observe the next eligible default-branch operational run with
+   raw artifacts. Automatic publication uses the default-branch workflow.
+2. Check the publisher and its `gh-pages` commit. Verify the source run ID,
+   attempt, SHA, report counts, a single trend entry for the run, and the QA
+   Portal source link.
+3. Confirm the separate GitHub-managed Pages deployment and open the live
+   report to verify the same evidence.
+4. Dispatch **Deploy GitHub Pages 🚀** on the default branch with the same
+   source run ID and unchanged attempt. Confirm a skipped push, one history
+   point and no additional commit for that source. Other suites may advance
+   the branch during this check.
+
+Pre-merge hosted validation requires an isolated repository with its own
+eligible default-branch source runs and Pages configuration. Local checks and
+the PR Quality Gate cover different parts of the release.
 
 ---
 
@@ -420,4 +502,4 @@ It is the fastest way to inspect the latest local execution.
 
 ---
 
-**Last updated:** 2026-11-29
+**Last updated:** 2026-12-04

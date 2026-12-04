@@ -314,13 +314,14 @@ ui-firefox-allure-results
 ui-webkit-allure-results
 ```
 
-The reusable Allure workflow merges the available browser result sets before
-generating the single UI HTML report:
+The browser jobs produce raw results for two independent reports.
 
 ```text
 Chromium ──┐
-Firefox  ──┼──► merged Allure results ──► report-ui ──► /ui/
-WebKit   ──┘
+Firefox  ──┼──► Raw browser results
+WebKit   ──┘           ├──► Reusable Allure workflow → report-ui download
+                       └──► Queued publisher restores history and generates HTML
+                               └──► gh-pages commit → Pages deployment → /ui/
 ```
 
 Additional runtime artifacts remain browser-specific:
@@ -330,8 +331,7 @@ ui-<browser>-structured-logs
 ui-<browser>-junit-results
 ```
 
-The UI report is published to the public QA Portal and displayed as
-**🎭 UI / Playwright — TIER: CRITICAL**.
+Open **UI Quality → Playwright** in the public QA Portal to see the published browser report.
 
 The public portal contains only operational reports. Preflight, Contract and
 Security remain artifact-only.
@@ -631,67 +631,13 @@ persistent history/trend support.
 API reports are separated by entity and suite. UI has its own standalone
 history under `/ui/`.
 
-The CI reporting flow performs the following:
+Test workflows upload raw results and downloadable HTML independently. The queued
+publisher restores committed history for each destination, renders operational
+reports from raw inputs, and publishes the index and reports in a single branch
+update. GitHub manages the subsequent Pages deployment.
 
-1. Restore the previous report-specific `history/`
-2. Generate fresh Allure results
-3. Generate the corresponding HTML report
-4. Publish the generated report artifact
-5. Assemble the public QA Portal
-6. Preserve trend data for the next execution
-
-
-### GitHub Pages history preservation
-
-The publisher restores the existing `gh-pages` site into `site/`, adds the new
-reports and their history, then deploys the assembled directory. The final
-deploy uses `keep_files: false` because all retained content is already in
-`site/`.
-
-The publisher also serializes deployments with `cancel-in-progress: false` so
-simultaneous report runs queue instead of racing to update `gh-pages`.
-
-The deploy action is configured with:
-
-```yaml
-keep_files: false
-```
-
-The previous reports and Allure history remain because they were copied into
-the staged site before deployment.
-
-### Restore previous Allure history
-
-Before generating an eligible operational report, CI restores that
-report's own history. For example, Orders regression uses the history
-belonging to `/orders/regression/`, not a single global history shared by
-all reports. Manual execution reports do not update published history.
-
-Restoring the corresponding `history/` directory into the new Allure
-results enables trend graphs and historical charts across executions.
-
-### Recommended reporting flow
-
-```text
-pytest
-  ↓
-generate allure-results
-  ↓
-restore previous history
-  ↓
-generate new report
-  ↓
-upload report artifact
-  ↓
-dashboard-publisher restores gh-pages and deploys the assembled portal
-  ↓
-preserve trends for next execution
-```
-
-Generate available reports even on failed test runs. Publish only eligible
-operational reports to preserve trend consistency; manual reports remain
-with their Actions runs.
-
+For queue limits, late or duplicate runs, artifact retention and recovery by
+source run ID, see the [Allure reporting runbook](README_ALLURE.md#publication-order-and-retention).
 
 ---
 
@@ -701,6 +647,12 @@ with their Actions runs.
   - Confirm pytest ran with `--alluredir` and the results directory is non-empty.
   - For local host HTML auto-generation, check `AUTO_ALLURE_REPORT` and the Allure CLI. Docker runs produce raw results; CI generates HTML in its report workflow where configured.
   - If running in container, ensure `LOG_DIR` and `reports/` are writable.
+
+- **Tests completed but the QA Portal is missing the result.** Confirm the source
+  is eligible and has raw artifacts. Check the publisher and the report's
+  `publication.json` on `gh-pages`, then the separate Pages deployment. If a
+  deployment was superseded, check its successor. Recover a failed publisher
+  with the source run ID. [Allure recovery procedure](README_ALLURE.md#recover-a-failed-or-canceled-publication)
 
 - "Structured logs missing":
   - Ensure `ENABLE_STRUCTURED_LOGS=true`

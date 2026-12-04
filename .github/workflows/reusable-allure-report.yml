@@ -22,12 +22,6 @@ on:
         type: number
         default: 10
 
-      restore_history:
-        description: Include published trend history in the HTML report
-        required: false
-        type: boolean
-        default: true
-
       entity:
         required: false
         type: string
@@ -84,17 +78,7 @@ jobs:
     timeout-minutes: ${{ inputs.report_timeout_minutes }}
 
     # --------------------------------------------------
-    # Required to read source code and restore Allure history
-    # --------------------------------------------------
-    # Permissions
-    #
-    # contents: read
-    #   Required only to checkout the gh-pages branch
-    #   and restore Allure history.
-    #
-    # This workflow never publishes to GitHub Pages.
-    # Deployment is delegated to dashboard-publisher.yml.
-    # --------------------------------------------------
+    # Generate the standalone HTML artifact on the test workflow runner.
     permissions:
       contents: read
 
@@ -210,91 +194,9 @@ jobs:
           fi
 
       # --------------------------------------------------
-      # 3. Checkout gh-pages branch
-      #
-      # Used for Allure history/trend preservation
-      # --------------------------------------------------
-      - name: Checkout gh-pages branch
-        if: inputs.restore_history && env.HAS_ALLURE_RESULTS == 'true'
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-          ref: gh-pages
-          path: gh-pages
-          fetch-depth: 0
-
-      # --------------------------------------------------
-      # 4. Restore Allure history
-      #
-      # Enables historical trend charts
-      # across CI runs.
-      # --------------------------------------------------
-      - name: Restore Allure history
-        if: inputs.restore_history && env.HAS_ALLURE_RESULTS == 'true'
-        env:
-          SUITE_NAME: ${{ inputs.suite_name }}
-          ENTITY_NAME: ${{ inputs.entity }}
-        run: |
-          mkdir -p reports/allure-results/history
-
-          if [ "$SUITE_NAME" = "ui" ]; then
-            HISTORY_PATH="gh-pages/ui/history"
-          else
-            HISTORY_PATH="gh-pages/$ENTITY_NAME/$SUITE_NAME/history"
-          fi
-
-          if [ -d "$HISTORY_PATH" ]; then
-            cp -r "$HISTORY_PATH"/* \
-                  reports/allure-results/history/
-            echo "✅ Allure history restored from $HISTORY_PATH"
-          else
-            echo "ℹ️ No previous Allure history found"
-          fi
-
-      # --------------------------------------------------
-      # 5. Setup Java
-      #
-      # Required for Allure CLI
-      # --------------------------------------------------
-      - name: Setup Java
+      - name: Set up Allure
         if: env.HAS_ALLURE_RESULTS == 'true'
-        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
-        with:
-          distribution: temurin
-          java-version: "17"
-
-      # --------------------------------------------------
-      # 6. Install Allure CLI
-      # --------------------------------------------------
-      - name: Install Allure
-        if: env.HAS_ALLURE_RESULTS == 'true'
-        run: |
-          ALLURE_URL="https://github.com/allure-framework/allure2/releases/download/2.29.0/allure-2.29.0.zip"
-          ARCHIVE_VALID=false
-
-          # GitHub occasionally returns an incomplete or non-ZIP response.
-          # Validate each download and retry before extraction.
-          for attempt in 1 2 3; do
-            rm -f allure.zip
-            if curl --fail --location --connect-timeout 30 --max-time 300 \
-              --retry 2 --retry-all-errors --retry-delay 2 \
-              --output allure.zip "$ALLURE_URL" \
-              && unzip -tq allure.zip; then
-              ARCHIVE_VALID=true
-              break
-            fi
-
-            echo "Allure archive download/validation failed (attempt $attempt/3)."
-          done
-
-          if [[ "$ARCHIVE_VALID" != "true" ]]; then
-            echo "Could not download a valid Allure 2.29.0 archive."
-            exit 1
-          fi
-
-          unzip -q allure.zip
-
-          echo "$PWD/allure-2.29.0/bin" >> $GITHUB_PATH
+        uses: ./.github/actions/setup-allure
 
       # --------------------------------------------------
       # 7. Generate Allure HTML report
@@ -311,7 +213,7 @@ jobs:
             REPORT_PATH="reports/allure-report/$ENTITY_NAME/$SUITE_NAME"
           fi
 
-          # The root holds restored history and can also contain a single
+          # The root can contain a single
           # extracted artifact. Multiple UI artifacts have named directories.
           result_dirs=(reports/allure-results)
           if [[ "$SUITE_NAME" == "ui" ]]; then
