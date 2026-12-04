@@ -852,13 +852,10 @@ standalone UI testing domain independent from the API entity matrix.
                            │
                 ┌──────────┴──────────┐
                 ▼                     ▼
-       Entity Allure reports    Shared artifacts
-                │
+       Raw Allure results       Other run artifacts
+                ├── reusable-allure-report.yml (downloadable HTML)
                 ▼
-       reusable-allure-report.yml
-                │
-                ▼
-       dashboard-publisher.yml
+       dashboard-publisher.yml (operational history and HTML)
                 │
                 ▼
             GitHub Pages
@@ -901,53 +898,18 @@ with:
 
 ---
 
-## 🤖 GitHub Pages limitation
+## 🤖 GitHub Pages publication
 
-GitHub Pages accepts only one deployment at a time.
+Test workflows produce raw inputs and downloadable HTML. The central publisher
+validates the completed source run and serializes report generation, history
+updates and the branch write. Only approved operational workflows on this
+repository's default branch can supply publication inputs. Test jobs keep their
+existing permissions and parallelism.
 
-Test workflows upload their reports as run artifacts. The single
-`dashboard-publisher.yml` workflow downloads those artifacts and serializes
-publishing through a concurrency group, so test workflows never write to the
-`gh-pages` branch directly.
-
-This is a GitHub Pages platform limitation rather than a framework limitation.
-
-Before downloading artifacts, the publisher verifies that the source run came
-from an approved report workflow on this repository's default branch. This is
-important because the publisher has permission to update `gh-pages`, while a
-pull request's test artifacts are untrusted input.
-
-The publisher lists the source run's `report-*` artifacts before downloading.
-The downloader extracts a single artifact into the download root and multiple
-artifacts into named subdirectories. The site builder validates each expected
-report's HTML entry point, assets and Allure summary before staging updates.
-Missing or invalid reports stop deployment, leaving the published site in
-place. The builder retains unrelated reports and their history and records
-the updated report paths and source run in `build.json`. Each updated report
-also gets its own publication timestamp. [Read the QA Portal](README_ALLURE.md#read-the-qa-portal)
-
-Environments commonly publish reports to dedicated artifact
-repositories or static hosting platforms (Azure Storage, Amazon S3,
-Artifactory, Nexus, internal web servers, etc.), where this limitation
-does not exist.
-
-1. [x] Framework owns discovery.
-2. [x] Framework owns metadata.
-3. [x] GitHub Actions consumes metadata.
-4. [x] Deployment is independent.
-5. [x] Reports are organized as:
-
-```
-customers/
-    smoke/
-    integration/
-    regression/
-    performance/
-```
-
-GitHub Pages deployments are serialized by the workflow's publisher
-concurrency group. If a report artifact needs to be republished manually, run
-`Deploy GitHub Pages 🚀` from the default branch and provide the source run ID.
+The publisher stages the full site against the checked-out `gh-pages` revision.
+A single fast-forward push makes all report paths, metadata and the dashboard
+visible together on the branch. GitHub manages deployment of that revision to
+the live site. See the [Allure publication and recovery runbook](README_ALLURE.md#publication-order-and-retention).
 
 ---
 ## 🎨 Design principles
@@ -1728,20 +1690,10 @@ ui-firefox-allure-results
 ui-webkit-allure-results
 ```
 
-The reusable Allure workflow downloads the available browser result sets and
-merges them into one Allure results directory before generating the report.
-
-The generated UI report is published as:
-
-```text
-report-ui
-```
-
-and is exposed in the QA Portal under:
-
-```text
-/ui/
-```
+The reusable Allure workflow reads each browser's raw results to generate
+`report-ui`, the downloadable standalone HTML artifact. The serialized
+publisher independently generates the public report at `/ui/` from raw
+browser results and committed UI history.
 
 ### GitHub Pages
 
@@ -1788,13 +1740,8 @@ ui.yml
    └── WebKit   ──► ui-webkit-allure-results
                          │
                          ▼
-              reusable-allure-report.yml
-                         │
-                 merge browser results
-                         │
-                         ▼
-                    report-ui
-                         │
+              raw browser artifacts
+                         ├── reusable-allure-report → report-ui (downloadable)
                          ▼
                  dashboard-publisher
                          │
@@ -2152,7 +2099,7 @@ Allure captures comprehensive test execution data:
 | Git metadata | branch, commit SHA | Change correlation |
 | CI metadata | job URL, run ID | CI linkage & artifacts |
 | Categories | timeout, server error, schema | Failure classification |
-| History | 100+ previous runs | Trend analysis & flakiness |
+| History | Up to 20 recent reports | Trend analysis & flakiness |
 | Request/response | Full HTTP data | Audit trail |
 
 ---
@@ -2245,7 +2192,7 @@ Look for:
 Artifacts → [artifact name] → Download
 ```
 Examine:
-- `allure-results/history/` — Trend data
+- Each published report's `history/` directory on `gh-pages` — Trend data
 - `structured-logs/` — Request/response details
 - `allure-report/index.html` — Full dashboard
 
@@ -2279,26 +2226,13 @@ In Allure report Environment tab:
 
 ### How History Works
 
-1. **First run** — Allure creates initial history
-2. **Subsequent runs** — New results appended to `history/`
-3. **Report generation** — Allure merges history into report
-4. **Trend charts** — Shows last N runs
-
-### Your Setup (Correct Pattern)
-
-```yaml
-# Restore history from gh-pages
-cp -r gh-pages/history/. reports/allure-results/history/
-
-# Generate report (includes history)
-allure generate reports/allure-results -o reports/allure-report
-
-# Publish back to gh-pages
-deploy to: gh-pages (keep_files: true)
-```
-
-**This creates a virtuous cycle:**
-- Run → Generate → Publish → **Next run inherits history** → Trend analysis works
+Test workflows upload raw results and can generate standalone downloadable HTML
+in parallel. Once the publisher holds its queue slot, it restores the committed
+history for each destination and generates the public report from the selected
+job evidence. Within the replay window it inserts late runs or replaces a run
+with a newer attempt, then regenerates the affected newer reports. One branch
+update publishes the index, reports, history and metadata together. GitHub Pages
+then deploys that revision. [Ordering, attempts and retention](README_ALLURE.md#publication-order-and-retention)
 
 ---
 
@@ -2487,6 +2421,9 @@ When tests fail, the proper sequence is:
 This repository uses a dedicated publisher. Test workflows only upload report
 artifacts; they do not receive write permission for the Pages branch.
 
+This simplified excerpt shows the permission boundary and the publisher queue.
+Test jobs remain parallel while the publisher serializes updates to shared report state.
+
 ```yaml
 on:
   workflow_run:
@@ -2501,6 +2438,10 @@ jobs:
       actions: read
   deploy-dashboard:
     needs: validate-source-run
+    concurrency:
+      group: github-pages-publisher
+      cancel-in-progress: false
+      queue: max
     permissions:
       actions: read
       contents: write
@@ -2532,9 +2473,8 @@ gh-pages/     Generated reports (indexed by destination_dir)
 
 ### Note:
 
-> The publisher uses a concurrency group with `cancel-in-progress: false`,
-> so simultaneous report updates are serialized. If deployment fails, the
-> source run's artifacts remain available and can be republished by run ID.
+> Check the publisher for branch updates and the GitHub-managed Pages run
+> for live deployment. [Recovery by source run ID](README_ALLURE.md#recover-a-failed-or-canceled-publication)
 
 ---
 
@@ -2619,12 +2559,8 @@ The README links directly to the public dashboards, while GitHub Actions badges 
 - **Recommendation for your project:** smoke on push to main only (faster PR flow)
 
 ### Q: Why is my trend chart empty?
-**A:** History wasn't restored before report generation.
-```yaml
-- name: Restore history
-  run: |
-    cp -r gh-pages/history/. reports/allure-results/history/
-```
+**A:** Check the publisher log and the report-specific `history/` directory on
+`gh-pages`. The first execution has no preceding results.
 
 ### Q: Can I run regression manually?
 **A:** Yes! Use `workflow_dispatch:` trigger.
@@ -2635,7 +2571,7 @@ on:
 ```
 
 ### Q: How long should I keep history?
-**A:** GitHub Pages has no storage limit for gh-pages branch. Keep indefinitely for trend analysis.
+**A:** Allure history controls what the report displays. The publisher keeps 20 replayable run records per path, while reconstruction requires the relevant 14-day raw artifacts. [Replay limits](README_ALLURE.md#replay-limits)
 
 ### Q: What if contract tests fail?
 **A:** Check artifacts in GitHub Actions. Contract failures are diagnostic, not deployment-blocking (by design).
@@ -2706,15 +2642,18 @@ metadata-driven execution, structured reporting and GitHub Pages publication for
 - ❌ Verify Allure CLI download succeeded
 
 ### GitHub Pages not updating?
-- ❌ Enable Pages in repo settings (Settings → Pages)
-- ❌ Verify `gh-pages` branch exists
-- ❌ Check `keep_files: true` in deployment step
-- ❌ Allow 1–2 min for Pages build
+
+Check source-run eligibility and raw artifacts, then inspect the publisher's
+validation, generation and branch-write steps. Compare the report's
+`publication.json` on `gh-pages` with the expected run and attempt. Check the
+separate Pages deployment, including any newer deployment that superseded a
+canceled one. Recover a failed publication using the source test run ID.
+[Allure recovery procedure](README_ALLURE.md#recover-a-failed-or-canceled-publication)
 
 ### History not showing in trends?
 - ❌ Verify history restoration step runs (check logs)
 - ❌ Confirm previous run successfully published to `gh-pages`
-- ❌ Check that `gh-pages` branch has `history/` directory
+- ❌ Check the report-specific `history/` directory on `gh-pages`
 
 ### Tests running but not being detected?
 - ❌ Verify test file names start with `test_`
@@ -2741,5 +2680,5 @@ Because:
 
 ---
 
-**Last updated:** 2026-09-13
-**Guide version:** 1.6 (CI/CD & Allure best practices)
+**Last updated:** 2026-12-04
+**Guide version:** 1.7 (CI/CD & Allure best practices)

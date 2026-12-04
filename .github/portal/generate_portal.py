@@ -284,15 +284,17 @@ def build_html(site: Path, now: datetime) -> str:
 """
 
 
+def write_portal(site: Path, now: datetime) -> None:
+    site.mkdir(parents=True, exist_ok=True)
+    shutil.copy2(Path(__file__).with_name("style.css"), site / "style.css")
+    (site / "index.html").write_text(build_html(site, now), encoding="utf-8")
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--site", type=Path, default=Path("site"))
     args = parser.parse_args()
-    args.site.mkdir(parents=True, exist_ok=True)
-    shutil.copy2(Path(__file__).with_name("style.css"), args.site / "style.css")
-    (args.site / "index.html").write_text(
-        build_html(args.site, datetime.now(UTC)), encoding="utf-8"
-    )
+    write_portal(args.site, datetime.now(UTC))
 
 
 if __name__ == "__main__":

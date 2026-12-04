@@ -694,6 +694,15 @@ jobs:
       # chromium, firefox and webkit execute as separate
       # GitHub Actions matrix jobs.
       # --------------------------------------------------
+      - name: Record Allure source attempt
+        if: always() && steps.run_pytest.outputs.exit_code != ''
+        shell: bash
+        run: |
+          if [[ -d reports/allure-results ]]; then
+            jq -n --arg id "$GITHUB_RUN_ID" --argjson attempt "$GITHUB_RUN_ATTEMPT" \
+              '{source_run_id: $id, source_attempt: $attempt}' > reports/allure-results/publication-source.json
+          fi
+
       - name: Upload Allure results
         id: upload_allure
         if: always()
