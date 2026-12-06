@@ -1,0 +1,112 @@
+INFO     EcommerceAPI.src.clients.api_client:api_client.py:682 ✅ GET /wp-json/wc/v3/system_status → Status code: 200 (completed in 0.670s)
+INFO     EcommerceAPI.plugins.api.shared_api:shared_api.py:181 ✅ Environment validation passed (API reachable, auth OK). Base URL: http://localhost:8080/wp-json/wc/v3/
+INFO     EcommerceAPI.plugins.allure_autogen:allure_autogen.py:539 📎 Framework configuration attached to Allure
+INFO     tests.orders.performance.test_order_performance:test_order_performance.py:59 Warming up Orders endpoint (3 requests; excluded)
+INFO     EcommerceAPI.src.clients.api_client:api_client.py:682 ✅ GET /wp-json/wc/v3/orders?status=processing&per_page=100 → Status code: 200 (completed in 0.080s)
+INFO     EcommerceAPI.src.utils.performance_utils:performance_utils.py:105 📡 GET orders?status=processing&per_page=100 → 0.080s
+DEBUG    tests.orders.performance.test_order_performance:test_order_performance.py:71 Warm-up 01 -> 0.080s (excluded)
+INFO     EcommerceAPI.src.clients.api_client:api_client.py:682 ✅ GET /wp-json/wc/v3/orders?status=processing&per_page=100 → Status code: 200 (completed in 0.068s)
+INFO     EcommerceAPI.src.utils.performance_utils:performance_utils.py:105 📡 GET orders?status=processing&per_page=100 → 0.068s
+DEBUG    tests.orders.performance.test_order_performance:test_order_performance.py:71 Warm-up 02 -> 0.068s (excluded)
+INFO     EcommerceAPI.src.clients.api_client:api_client.py:682 ✅ GET /wp-json/wc/v3/orders?status=processing&per_page=100 → Status code: 200 (completed in 0.063s)
+INFO     EcommerceAPI.src.utils.performance_utils:performance_utils.py:105 📡 GET orders?status=processing&per_page=100 → 0.063s
+DEBUG    tests.orders.performance.test_order_performance:test_order_performance.py:71 Warm-up 03 -> 0.063s (excluded)
+INFO     tests.orders.performance.test_order_performance:test_order_performance.py:75 Orders benchmark (30 measured requests)
+INFO     EcommerceAPI.src.clients.api_client:api_client.py:682 ✅ GET /wp-json/wc/v3/orders?status=processing&per_page=100 → Status code: 200 (completed in 0.065s)
+INFO     EcommerceAPI.src.utils.performance_utils:performance_utils.py:105 📡 GET orders?status=processing&per_page=100 → 0.065s
+DEBUG    tests.orders.performance.test_order_performance:test_order_performance.py:88 Run 01 -> 0.065s
+INFO     EcommerceAPI.src.clients.api_client:api_client.py:682 ✅ GET /wp-json/wc/v3/orders?status=processing&per_page=100 → Status code: 200 (completed in 0.062s)
+INFO     EcommerceAPI.src.utils.performance_utils:performance_utils.py:105 📡 GET orders?status=processing&per_page=100 → 0.062s
+DEBUG    tests.orders.performance.test_order_performance:test_order_performance.py:88 Run 02 -> 0.062s
+INFO     EcommerceAPI.src.clients.api_client:api_client.py:682 ✅ GET /wp-json/wc/v3/orders?status=processing&per_page=100 → Status code: 200 (completed in 0.063s)
+INFO     EcommerceAPI.src.utils.performance_utils:performance_utils.py:105 📡 GET orders?status=processing&per_page=100 → 0.063s
+DEBUG    tests.orders.performance.test_order_performance:test_order_performance.py:88 Run 03 -> 0.063s
+INFO     EcommerceAPI.src.clients.api_client:api_client.py:682 ✅ GET /wp-json/wc/v3/orders?status=processing&per_page=100 → Status code: 200 (completed in 0.064s)
+INFO     EcommerceAPI.src.utils.performance_utils:performance_utils.py:105 📡 GET orders?status=processing&per_page=100 → 0.064s
+DEBUG    tests.orders.performance.test_order_performance:test_order_performance.py:88 Run 04 -> 0.064s
+INFO     EcommerceAPI.src.clients.api_client:api_client.py:682 ✅ GET /wp-json/wc/v3/orders?status=processing&per_page=100 → Status code: 200 (completed in 0.062s)
+INFO     EcommerceAPI.src.utils.performance_utils:performance_utils.py:105 📡 GET orders?status=processing&per_page=100 → 0.063s
+DEBUG    tests.orders.performance.test_order_performance:test_order_performance.py:88 Run 05 -> 0.063s
+INFO     EcommerceAPI.src.clients.api_client:api_client.py:682 ✅ GET /wp-json/wc/v3/orders?status=processing&per_page=100 → Status code: 200 (completed in 0.062s)
+INFO     EcommerceAPI.src.utils.performance_utils:performance_utils.py:105 📡 GET orders?status=processing&per_page=100 → 0.062s
+DEBUG    tests.orders.performance.test_order_performance:test_order_performance.py:88 Run 06 -> 0.062s
+INFO     EcommerceAPI.src.clients.api_client:api_client.py:682 ✅ GET /wp-json/wc/v3/orders?status=processing&per_page=100 → Status code: 200 (completed in 0.063s)
+INFO     EcommerceAPI.src.utils.performance_utils:performance_utils.py:105 📡 GET orders?status=processing&per_page=100 → 0.063s
+DEBUG    tests.orders.performance.test_order_performance:test_order_performance.py:88 Run 07 -> 0.063s
+INFO     EcommerceAPI.src.clients.api_client:api_client.py:682 ✅ GET /wp-json/wc/v3/orders?status=processing&per_page=100 → Status code: 200 (completed in 0.065s)
+INFO     EcommerceAPI.src.utils.performance_utils:performance_utils.py:105 📡 GET orders?status=processing&per_page=100 → 0.065s
+DEBUG    tests.orders.performance.test_order_performance:test_order_performance.py:88 Run 08 -> 0.065s
+INFO     EcommerceAPI.src.clients.api_client:api_client.py:682 ✅ GET /wp-json/wc/v3/orders?status=processing&per_page=100 → Status code: 200 (completed in 0.061s)
+INFO     EcommerceAPI.src.utils.performance_utils:performance_utils.py:105 📡 GET orders?status=processing&per_page=100 → 0.061s
+DEBUG    tests.orders.performance.test_order_performance:test_order_performance.py:88 Run 09 -> 0.061s
+INFO     EcommerceAPI.src.clients.api_client:api_client.py:682 ✅ GET /wp-json/wc/v3/orders?status=processing&per_page=100 → Status code: 200 (completed in 0.062s)
+INFO     EcommerceAPI.src.utils.performance_utils:performance_utils.py:105 📡 GET orders?status=processing&per_page=100 → 0.062s
+DEBUG    tests.orders.performance.test_order_performance:test_order_performance.py:88 Run 10 -> 0.062s
+INFO     EcommerceAPI.src.clients.api_client:api_client.py:682 ✅ GET /wp-json/wc/v3/orders?status=processing&per_page=100 → Status code: 200 (completed in 0.060s)
+INFO     EcommerceAPI.src.utils.performance_utils:performance_utils.py:105 📡 GET orders?status=processing&per_page=100 → 0.061s
+DEBUG    tests.orders.performance.test_order_performance:test_order_performance.py:88 Run 11 -> 0.061s
+INFO     EcommerceAPI.src.clients.api_client:api_client.py:682 ✅ GET /wp-json/wc/v3/orders?status=processing&per_page=100 → Status code: 200 (completed in 0.062s)
+INFO     EcommerceAPI.src.utils.performance_utils:performance_utils.py:105 📡 GET orders?status=processing&per_page=100 → 0.063s
+DEBUG    tests.orders.performance.test_order_performance:test_order_performance.py:88 Run 12 -> 0.063s
+INFO     EcommerceAPI.src.clients.api_client:api_client.py:682 ✅ GET /wp-json/wc/v3/orders?status=processing&per_page=100 → Status code: 200 (completed in 0.060s)
+INFO     EcommerceAPI.src.utils.performance_utils:performance_utils.py:105 📡 GET orders?status=processing&per_page=100 → 0.060s
+DEBUG    tests.orders.performance.test_order_performance:test_order_performance.py:88 Run 13 -> 0.060s
+INFO     EcommerceAPI.src.clients.api_client:api_client.py:682 ✅ GET /wp-json/wc/v3/orders?status=processing&per_page=100 → Status code: 200 (completed in 0.062s)
+INFO     EcommerceAPI.src.utils.performance_utils:performance_utils.py:105 📡 GET orders?status=processing&per_page=100 → 0.062s
+DEBUG    tests.orders.performance.test_order_performance:test_order_performance.py:88 Run 14 -> 0.062s
+INFO     EcommerceAPI.src.clients.api_client:api_client.py:682 ✅ GET /wp-json/wc/v3/orders?status=processing&per_page=100 → Status code: 200 (completed in 0.062s)
+INFO     EcommerceAPI.src.utils.performance_utils:performance_utils.py:105 📡 GET orders?status=processing&per_page=100 → 0.062s
+DEBUG    tests.orders.performance.test_order_performance:test_order_performance.py:88 Run 15 -> 0.062s
+INFO     EcommerceAPI.src.clients.api_client:api_client.py:682 ✅ GET /wp-json/wc/v3/orders?status=processing&per_page=100 → Status code: 200 (completed in 0.060s)
+INFO     EcommerceAPI.src.utils.performance_utils:performance_utils.py:105 📡 GET orders?status=processing&per_page=100 → 0.061s
+DEBUG    tests.orders.performance.test_order_performance:test_order_performance.py:88 Run 16 -> 0.061s
+INFO     EcommerceAPI.src.clients.api_client:api_client.py:682 ✅ GET /wp-json/wc/v3/orders?status=processing&per_page=100 → Status code: 200 (completed in 0.065s)
+INFO     EcommerceAPI.src.utils.performance_utils:performance_utils.py:105 📡 GET orders?status=processing&per_page=100 → 0.065s
+DEBUG    tests.orders.performance.test_order_performance:test_order_performance.py:88 Run 17 -> 0.065s
+INFO     EcommerceAPI.src.clients.api_client:api_client.py:682 ✅ GET /wp-json/wc/v3/orders?status=processing&per_page=100 → Status code: 200 (completed in 0.060s)
+INFO     EcommerceAPI.src.utils.performance_utils:performance_utils.py:105 📡 GET orders?status=processing&per_page=100 → 0.061s
+DEBUG    tests.orders.performance.test_order_performance:test_order_performance.py:88 Run 18 -> 0.061s
+INFO     EcommerceAPI.src.clients.api_client:api_client.py:682 ✅ GET /wp-json/wc/v3/orders?status=processing&per_page=100 → Status code: 200 (completed in 0.060s)
+INFO     EcommerceAPI.src.utils.performance_utils:performance_utils.py:105 📡 GET orders?status=processing&per_page=100 → 0.061s
+DEBUG    tests.orders.performance.test_order_performance:test_order_performance.py:88 Run 19 -> 0.061s
+INFO     EcommerceAPI.src.clients.api_client:api_client.py:682 ✅ GET /wp-json/wc/v3/orders?status=processing&per_page=100 → Status code: 200 (completed in 0.065s)
+INFO     EcommerceAPI.src.utils.performance_utils:performance_utils.py:105 📡 GET orders?status=processing&per_page=100 → 0.065s
+DEBUG    tests.orders.performance.test_order_performance:test_order_performance.py:88 Run 20 -> 0.065s
+INFO     EcommerceAPI.src.clients.api_client:api_client.py:682 ✅ GET /wp-json/wc/v3/orders?status=processing&per_page=100 → Status code: 200 (completed in 0.068s)
+INFO     EcommerceAPI.src.utils.performance_utils:performance_utils.py:105 📡 GET orders?status=processing&per_page=100 → 0.068s
+DEBUG    tests.orders.performance.test_order_performance:test_order_performance.py:88 Run 21 -> 0.068s
+INFO     EcommerceAPI.src.clients.api_client:api_client.py:682 ✅ GET /wp-json/wc/v3/orders?status=processing&per_page=100 → Status code: 200 (completed in 0.064s)
+INFO     EcommerceAPI.src.utils.performance_utils:performance_utils.py:105 📡 GET orders?status=processing&per_page=100 → 0.065s
+DEBUG    tests.orders.performance.test_order_performance:test_order_performance.py:88 Run 22 -> 0.065s
+INFO     EcommerceAPI.src.clients.api_client:api_client.py:682 ✅ GET /wp-json/wc/v3/orders?status=processing&per_page=100 → Status code: 200 (completed in 0.060s)
+INFO     EcommerceAPI.src.utils.performance_utils:performance_utils.py:105 📡 GET orders?status=processing&per_page=100 → 0.061s
+DEBUG    tests.orders.performance.test_order_performance:test_order_performance.py:88 Run 23 -> 0.061s
+INFO     EcommerceAPI.src.clients.api_client:api_client.py:682 ✅ GET /wp-json/wc/v3/orders?status=processing&per_page=100 → Status code: 200 (completed in 0.063s)
+INFO     EcommerceAPI.src.utils.performance_utils:performance_utils.py:105 📡 GET orders?status=processing&per_page=100 → 0.064s
+DEBUG    tests.orders.performance.test_order_performance:test_order_performance.py:88 Run 24 -> 0.064s
+INFO     EcommerceAPI.src.clients.api_client:api_client.py:682 ✅ GET /wp-json/wc/v3/orders?status=processing&per_page=100 → Status code: 200 (completed in 0.069s)
+INFO     EcommerceAPI.src.utils.performance_utils:performance_utils.py:105 📡 GET orders?status=processing&per_page=100 → 0.069s
+DEBUG    tests.orders.performance.test_order_performance:test_order_performance.py:88 Run 25 -> 0.069s
+INFO     EcommerceAPI.src.clients.api_client:api_client.py:682 ✅ GET /wp-json/wc/v3/orders?status=processing&per_page=100 → Status code: 200 (completed in 0.063s)
+INFO     EcommerceAPI.src.utils.performance_utils:performance_utils.py:105 📡 GET orders?status=processing&per_page=100 → 0.063s
+DEBUG    tests.orders.performance.test_order_performance:test_order_performance.py:88 Run 26 -> 0.063s
+INFO     EcommerceAPI.src.clients.api_client:api_client.py:682 ✅ GET /wp-json/wc/v3/orders?status=processing&per_page=100 → Status code: 200 (completed in 0.062s)
+INFO     EcommerceAPI.src.utils.performance_utils:performance_utils.py:105 📡 GET orders?status=processing&per_page=100 → 0.062s
+DEBUG    tests.orders.performance.test_order_performance:test_order_performance.py:88 Run 27 -> 0.062s
+INFO     EcommerceAPI.src.clients.api_client:api_client.py:682 ✅ GET /wp-json/wc/v3/orders?status=processing&per_page=100 → Status code: 200 (completed in 0.063s)
+INFO     EcommerceAPI.src.utils.performance_utils:performance_utils.py:105 📡 GET orders?status=processing&per_page=100 → 0.063s
+DEBUG    tests.orders.performance.test_order_performance:test_order_performance.py:88 Run 28 -> 0.063s
+INFO     EcommerceAPI.src.clients.api_client:api_client.py:682 ✅ GET /wp-json/wc/v3/orders?status=processing&per_page=100 → Status code: 200 (completed in 0.064s)
+INFO     EcommerceAPI.src.utils.performance_utils:performance_utils.py:105 📡 GET orders?status=processing&per_page=100 → 0.064s
+DEBUG    tests.orders.performance.test_order_performance:test_order_performance.py:88 Run 29 -> 0.064s
+INFO     EcommerceAPI.src.clients.api_client:api_client.py:682 ✅ GET /wp-json/wc/v3/orders?status=processing&per_page=100 → Status code: 200 (completed in 0.064s)
+INFO     EcommerceAPI.src.utils.performance_utils:performance_utils.py:105 📡 GET orders?status=processing&per_page=100 → 0.064s
+DEBUG    tests.orders.performance.test_order_performance:test_order_performance.py:88 Run 30 -> 0.064s
+INFO     tests.orders.performance.test_order_performance:test_order_performance.py:117 ========================================================================
+INFO     tests.orders.performance.test_order_performance:test_order_performance.py:118 ORDERS PERFORMANCE SUMMARY | environment=CI
+INFO     tests.orders.performance.test_order_performance:test_order_performance.py:120 CI: github_actions (47651910490)
+INFO     tests.orders.performance.test_order_performance:test_order_performance.py:122 Git: 7da1ace (main)
+INFO     tests.orders.performance.test_order_performance:test_order_performance.py:123 Average: 0.063s | P95: 0.067s
+INFO     tests.orders.performance.test_order_performance:test_order_performance.py:124 Samples: 30 measured; 3 warm-ups excluded
+INFO     tests.orders.performance.test_order_performance:test_order_performance.py:127 Minimum: 0.060s | Maximum: 0.069s
+INFO     tests.orders.performance.test_order_performance:test_order_performance.py:128 ========================================================================

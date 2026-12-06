@@ -1,0 +1,24 @@
+{
+  "floor": 35,
+  "runs": [
+    {
+      "commit": "7da1acef518db402210e4f2acc70b37f70fd33b5",
+      "source_run_id": "47651910490",
+      "run_number": 36,
+      "source_attempt": 1,
+      "published_at": "2026-12-06T12:59:08+00:00",
+      "artifacts": [
+        {
+          "id": 15988432844,
+          "name": "orders-performance-allure-results",
+          "digest": "sha256:ac8fc930652cdb74a9a7e04f99bdff67fc4f6d89f922f78f7e5eb21b991793b8",
+          "created_at": "2026-12-06T12:58:05Z",
+          "expired": false,
+          "job_id": 146089777325,
+          "source_attempt": 1,
+          "requires_source_record": true
+        }
+      ]
+    }
+  ]
+}
