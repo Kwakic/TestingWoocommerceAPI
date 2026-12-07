@@ -925,7 +925,7 @@ For this project, this is currently unnecessary because the repository
 is primarily a test framework and CI validation project.
 
 Use it when an actual deployment environment becomes part of the release
-process.
+process. The public QA Portal is a reporting deployment, not an application release gate. Its serialized publisher and GitHub-managed Pages deployment remain separate from the required `PR Quality Gate`. The publisher's `queue: max` is workflow concurrency control, not a merge queue or branch-protection setting. See [Allure publication and recovery](README_ALLURE.md#publication-order-and-retention).
 
 ------------------------------------------------------------------------
 

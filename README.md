@@ -126,7 +126,7 @@ for workflow dependencies, test selection, reporting, and branch-protection deta
 
 - 🤖 **Automated Action Updates** — Dependabot checks pinned GitHub Actions weekly and opens update PRs for review. Secret-backed UI tests are skipped on Dependabot PRs and run on trusted pushes to `main`. See the [CI guide](./docs/ci/README_CI_ARCHITECTURE.md#github-actions-dependency-updates).
 
-- 📊 **Automated QA Reporting** — Publishes interactive Allure reports to GitHub Pages and adds new entity reports to the QA Report Index.
+- 📊 **Automated QA Reporting** — Produces independent downloadable Allure reports and publishes eligible reports with serialized, attempt-aware history updates, safe duplicate handling and atomic Git branch publication.
 
 - 🎭 **Multi-Layer Test Automation** — Combines REST API, GraphQL API, database validation, and Playwright browser testing in a single pytest-based automation framework.
 
@@ -195,6 +195,8 @@ GitHub Actions artifacts. The shared CI action enables these uploads; passing
 UI runs do not publish trace artifacts. In a public repository, artifact
 access follows the repository's visibility and can expose captured page and
 network data, so keep test data safe to share.
+
+Test execution, downloadable HTML, `gh-pages` publication and live Pages deployment are separate. A publication retry does not rerun tests or duplicate an already published source. See the [Allure publication and recovery guide](docs/ci/README_ALLURE.md#recover-a-failed-or-canceled-publication).
 
 The index groups API, UI and shared evidence. It shows ownership, published
 results and execution dates in Europe/Madrid. Unit, Preflight, Contract and
@@ -475,9 +477,11 @@ This README is the **landing page**. Detailed implementation and operational gui
 | | [Environment & CI Guide](./docs/ci/README_ENV_AND_CI.md) | Environment-to-pipeline mapping |
 | | [Docker Infrastructure Guide](./docs/ci/README_DOCKER_INFRASTRUCTURE.md) | Local containerized runner and Docker infrastructure |
 | | [Git Workflow Handbook](./docs/ci/README_GIT_WORKFLOW_HANDBOOK.md) | Branching and PR conventions |
+| | [GitHub Production Settings](./docs/ci/README_GITHUB_PRODUCTION_SETTINGS.md) | Required checks, review and branch protection |
 | **Contributing** | [Contributing Guide](./docs/contributing/README_CONTRIBUTING.md) | Contribution workflow |
 | | [Changelog Guidelines](./docs/contributing/README_CHANGELOG_GUIDELINES.md) | Changelog conventions |
 | | [Pyproject Guide](./docs/contributing/README_PYPROJECT.md) | Packaging and dependency notes |
+| | [Git Worktree Guide](./docs/contributing/README_GIT_WORKTREE_GUIDE.md) | Separate checkouts, environments and local stacks |
 | **Reference** | [Full Project Structure](./docs/project-structure/README_project_navigation.md) | Complete directory and extension guide |
 
 ### Suggested reading path

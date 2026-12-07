@@ -10,12 +10,10 @@ It is designed for:
 
 For deeper explanations see:
 
-- README_API_FRAMEWORK_EXPLAINED.md
-- README_ARCHITECTURE.md
-- README_VALIDATORS.md
-- README_API_TESTING_STANDARDS.md
-- FRAMEWORK_OVERVIEW.md
-
+- [Architecture Guide](../development/README_ARCHITECTURE.md)
+- [Test Development Guide](../development/README_TEST_DEVELOPMENT_GUIDE.md)
+- [Validators Guide](../development/README_VALIDATORS.md)
+- [Framework Overview](README_FRAMEWORK_OVERVIEW.md)
 
 ------------------------------------------------------------------
 # 🧠 What This Framework Is
@@ -417,10 +415,11 @@ api/
 config_pytest.py
 logging_plugin.py
 entities.py
-entity_metadata.py
 reporting.py
 allure_autogen.py
+cleanup_reporting.py
 db_fixtures.py
+test_execution_lock.py
 ```
 
 Examples:
@@ -428,7 +427,7 @@ Examples:
 - logging_plugin.py
 - reporting.py
 - allure_autogen.py
-- api_fixtures.py
+- api/shared_api.py
 - db_fixtures.py
 
 
@@ -451,10 +450,10 @@ Framework produces:
 Test results are written as:
 
 ```
-reports/<service>/allure-results
+reports/allure-results
 ```
 
-CI converts them into HTML reports.
+CI uploads raw results and can generate standalone HTML artifacts. A separate queued publisher generates eligible public reports with persistent history, tracks source attempts and updates `gh-pages` atomically. GitHub deploys the site separately. See [Allure Reporting](../ci/README_ALLURE.md).
 
 ### Structured Logs
 
@@ -501,9 +500,9 @@ Rules:
 ------------------------------------------------------------------
 # 🧪 CI Architecture
 
-CI runs tests in **matrix mode**.
+CI runs entity tests in **matrix mode**. The central `pr-validation.yml` coordinates the required PR Quality Gate; independent operational workflows cover broader tests. UI has a browser matrix, while shared checks run separately.
 
-Each microservice runs independently:
+Each business entity runs independently:
 
 ```
 customers
@@ -592,12 +591,12 @@ Key goals:
 
 For deeper understanding:
 
-- README_ARCHITECTURE.md
-- README_API_FRAMEWORK_EXPLAINED.md
-- README_API_TESTING_STANDARDS.md
-- README_VALIDATORS.md
-- QA_DEVELOPER_ONBOARDING.md
-- README_UI_TESTING_GUIDE.md
+- [Architecture Guide](../development/README_ARCHITECTURE.md)
+- [Test Development Guide](../development/README_TEST_DEVELOPMENT_GUIDE.md)
+- [Validators Guide](../development/README_VALIDATORS.md)
+- [QA Developer Onboarding](README_QA_DEVELOPER_ONBOARDING.md)
+- [UI Testing Guide](../development/README_UI_TESTING_GUIDE.md)
+- [Project Navigation](../project-structure/README_project_navigation.md)
 
 
 ------------------------------------------------------------------

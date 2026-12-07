@@ -1,4 +1,3 @@
-````
 # 📁 Project Structure Guide
 
 Quick navigation to understand what each directory does and where to find related documentation.
@@ -34,6 +33,7 @@ Your **single source of truth** for learning the framework.
 | **framework/** | Technical deep-dives (plugins, auth, config) | Framework maintainers |
 | **ci/** | CI/CD pipeline design & workflows | DevOps, pipeline setup |
 | **contributing/** | Contributing, changelog, packaging | Contributors |
+| **observability/** | Optional OpenTelemetry log export | Observability and diagnostics |
 | **project-structure/** | This directory structure | Navigation & orientation |
 
 ### 📖 Key Documents
@@ -45,6 +45,12 @@ Your **single source of truth** for learning the framework.
 | [API Client Guide](../development/README_API_CLIENT.md) | Using the HTTP client |
 | [Plugins Reference](../framework/README_PLUGINS_REFERENCE.md) | Understanding fixtures & plugin system |
 | [CI Architecture](../ci/README_CI_ARCHITECTURE.md) | Understanding workflows & pipelines |
+| [Test Execution Guide](../getting-started/README_TEST_EXECUTION_GUIDE.md) | Local, Docker and CI test commands |
+| [Allure Reporting](../ci/README_ALLURE.md) | History, publication and recovery |
+| [GitHub Production Settings](../ci/README_GITHUB_PRODUCTION_SETTINGS.md) | Branch protection and review policy |
+| [Git Workflow Handbook](../ci/README_GIT_WORKFLOW_HANDBOOK.md) | Branching and PRs |
+| [Git Worktree Guide](../contributing/README_GIT_WORKTREE_GUIDE.md) | Independent checkouts and environments |
+| [Test Data Architecture](../development/README_TEST_DATA_ARCHITECTURE.md) | Builders, factories, provisioning and cleanup |
 
 ---
 
@@ -62,123 +68,34 @@ Your **single source of truth** for learning the framework.
 
 ### Structure
 
-```
+```text
 EcommerceAPI/
-│
-├── plugins/                          ← pytest plugin system
-│   ├── api/
-│   │   ├── shared_api.py             ← Shared REST API fixtures
-│   │   ├── shared_graphql.py         ← Shared GraphQL fixtures
-│   │   ├── customers.py              ← @pytest.fixture for customers
-│   │   ├── products.py               ← @pytest.fixture for products
-│   │   ├── coupons.py                ← @pytest.fixture for coupons
-│   │   └── orders.py                 ← @pytest.fixture for orders
-│   ├── api_fixtures.py               ← Fixture setup & configuration
-│   ├── db_fixtures.py                ← Database-related fixtures
-│   ├── config_pytest.py              ← pytest hook implementations
-│   ├── allure_autogen.py             ← Allure report auto-generation
-│   ├── logging_plugin.py             ← Structured logging integration
-│   ├── entities.py                   ← Dependency container
-│   ├── entity_metadata.py            ← Entity discovery metadata
-│   ├── reporting.py                  ← Report generation
-│   └── README_plugins.md             ← Plugins documentation
-│
-├── src/                              ← ⚠️ ONLY reusable/shared/global
-│   ├── metadata/
-│   │   ├── entity_metadata.py        ← Entity discovery data
-│   │   ├── runtime_metadata.py       ← Runtime metadata (future)
-│   │   ├── deployment_metadata.py    ← Deployment metadata (future)
-│   │   └── __init__.py
-│   │
-│   ├── configs/
-│   │   ├── config_graphql.py         ← GraphQL endpoint configuration by environment
-│   │   ├── config_loader.py          ← Load environment and service configuration
-│   │   ├── runtime_config.py         ← Framework runtime configuration
-│   │   ├── runtime_metadata.py       ← Runtime session metadata (shared, plugin-agnostic)
-│   │   ├── README.md                 ← Configuration guide
-│   │   └── __init__.py
-│   │
-│   ├── auth/                         ← Authentication implementations
-│   │   ├── base_auth.py              ← Abstract auth base class
-│   │   ├── oauth1_auth.py            ← OAuth1 handler
-│   │   ├── oauth2_auth.py            ← OAuth2 handler
-│   │   ├── jwt_auth.py               ← JWT handler
-│   │   ├── basic_auth.py             ← Basic auth handler
-│   │   ├── auth_factory.py           ← Auth strategy factory
-│   │   ├── auth_resolver.py          ← Auth resolution logic
-│   │   └── __init__.py
-│   │
-│   ├── core/                         ← Core HTTP transport and response models
-│   │   ├── http_client.py            ← Low-level HTTP transport wrapper
-│   │   ├── graphql_response.py       ← GraphQL response and error model
-│   │   ├── http_response.py          ← Generic HTTP response object model
-│   │   ├── request_context.py        ← Request context tracking
-│   │   └── __init__.py
-│   │
-│   ├── clients/                      ← High-level API orchestration
-│   │   ├── api_client.py             ← Main REST API client (uses http_client)
-│   │   ├── graphql_client.py         ← Main GraphQL API client (uses http_client)
-│   │   └── __init__.py
-│   │
-│   ├── entities/                     ← Domain-specific entity implementations
-│   │   ├── customers/                ← Domain: Customers
-│   │   │   ├── dao/                  ← Data access & business logic
-│   │   │   │   ├── customers_dao.py
-│   │   │   │   └── __init__.py
-│   │   │   ├── api/                  ← Domain API wrapper
-│   │   │   │   ├── customers_api.py
-│   │   │   │   └── __init__.py
-│   │   │   ├── validators/           ← Custom validators
-│   │   │   │   ├── customer_db_validators.py
-│   │   │   │   ├── customer_validators.py
-│   │   │   │   └── __init__.py
-│   │   │   ├── models/               ← Pydantic models (runtime validation)
-│   │   │   │   ├── customer_model.py ← canonical Customer model
-│   │   │   │   └── __init__.py
-│   │   │   └── helpers/              ← Business & API logic
-│   │   │       ├── customers_helper.py
-│   │   │       └── __init__.py
-│   │   ├── products/                 ← Domain: Products (same structure)
-│   │   ├── orders/                   ← Domain: Orders (same structure)
-│   │   ├── coupons/                  ← Domain: Coupons (same structure)
-│   │   └── __init__.py
-│   │
-│   ├── shared/                       ← ⚠️ Reusable across all domains
-│   │   ├── assertions/               ← Common assertion helpers
-│   │   │   ├── common_assertions.py
-│   │   │   └── __init__.py
-│   │   ├── api/                      ← Shared API utilities
-│   │   │   ├── common_api.py
-│   │   │   └── __init__.py
-│   │   └── helpers/                  ← Shared helpers
-│   │       ├── cleanup_helpers.py
-│   │       └── __init__.py
-│   │
-│   ├── utils/                        ← ⚠️ Universal reusable utilities
-│   │   ├── bulk_ops.py               ← Bulk operations
-│   │   ├── credentials_utility.py    ← Credential management
-│   │   ├── custom_logger.py          ← Logging utilities
-│   │   ├── data_utils.py             ← Data transformation
-│   │   ├── date_timestamp_utils.py   ← Date/time helpers
-│   │   ├── db_utility.py             ← Database operations
-│   │   ├── entities_registry.py      ← Entity registry
-│   │   ├── env_utils.py              ← Environment utilities
-│   │   ├── exceptions.py             ← Custom exceptions
-│   │   ├── filtering_utils.py        ← Filtering helpers
-│   │   ├── generic_utilities.py      ← Generic utilities
-│   │   ├── log_context.py            ← Log context management
-│   │   ├── pagination_utils.py       ← Pagination helpers
-│   │   ├── performance_utils.py      ← Performance measurement
-│   │   ├── entity_discovery.py       ← Dynamic entity discovery
-│   │   ├── truncate_logging_utils.py ← Log truncation
-│   │   └── __init__.py
-│   │
-│   ├── manual_cleanup_scripts/       ← Manual cleanup utilities
-│   └── __init__.py
-│
-├── __init__.py
-└── pyproject.toml                    ← Package metadata & dependencies
+├── plugins/                   ← pytest integration and domain fixtures
+│   ├── api/                   ← Domain and shared REST/GraphQL fixtures
+│   ├── allure_autogen.py      ← Local Allure HTML generation
+│   ├── cleanup_reporting.py   ← Cleanup reporting
+│   ├── config_pytest.py       ← pytest configuration/hooks
+│   ├── db_fixtures.py         ← Database fixtures
+│   ├── entities.py            ← Entity dependency wiring
+│   ├── logging_plugin.py      ← Structured logging integration
+│   ├── reporting.py           ← Test reporting metadata
+│   └── test_execution_lock.py ← Test execution locking
+├── src/
+│   ├── auth/                 ← Authentication strategies
+│   ├── clients/              ← REST and GraphQL client orchestration
+│   ├── configs/              ← Environment and runtime configuration
+│   ├── core/                 ← Transport and response models
+│   ├── entities/             ← Customers, products, orders, coupons
+│   ├── manual_cleanup_scripts/ ← Manual cleanup utilities
+│   ├── metadata/             ← Entity ownership and discovery metadata
+│   ├── shared/               ← Shared APIs, assertions and helpers
+│   ├── test_data/            ← Builders, factories, ownership, provisioning, seeds
+│   └── utils/                ← Reusable utilities
+├── README.md
+└── pyproject.toml            ← Package metadata & dependencies
 ```
+
+See the [full project tree](#-full-project-tree) for the individual files visible in the supplied snapshot. For deeper entity internals, see the [Architecture Guide](../development/README_ARCHITECTURE.md).
 
 ### 📝 When to Edit
 
@@ -201,121 +118,42 @@ Each **business entity owns its own test suite**. Independent, scalable, and cle
 
 ### Structure
 
-```
+```text
 tests/
-│
-├── customers/                        ← Domain: Customers
-│   ├── configs/
-│   │   ├── config_customers.py       ← API hosts & domain config
-│   │   ├── __init__.py
-│   │   └── Entity_Configuration_Guide.md
-│   ├── data/
-│   │   ├── __init__.py
-│   │   └── create_customer_payload.json ← Test payloads
-│   ├── __init__.py
-│   ├── conftest.py                  ← Domain-specific fixtures
-│   ├── api/                         ← REST API tests for this business entity
-│   │   ├── test_create_customer.py
-│   │   ├── test_customer_deletion.py
-│   │   ├── test_customer_filters.py
-│   │   ├── test_e2e_customer_lifecycle.py
-│   │   ├── test_get_all_customers.py
-│   │   ├── test_get_customer.py
-│   │   ├── test_soft_deleted_customer_handling.py
-│   │   ├── test_update_customer.py
-│   │   └── __init__.py
-│   ├── graphql/                       ← GraphQL queries/mutations
-│   │   ├── test_create_customer.py
-│   │   ├── test_delete_customer.py
-│   │   ├── test_get_customer.py
-│   │   ├── test_update_customer.py
-│   │   ├── test_customer_negative.py
-│   │   └── __init__.py
-│   └── performance/
-│       ├── test_customer_performance.py
-│       └── __init__.py
-│
-├── products/                         ← Domain: Products (same structure)
-├── orders/                           ← Domain: Orders (same structure)
-├── coupons/                          ← Domain: Coupons (same structure)
-├── shared/                           ← Framework-level tests (run once)
-│   ├── __init__.py
-│   ├── unit_tests/                   ← Isolated unit tests; no live services
-│   ├── contracts/                             ← Contract testing (response schemas)
-│   │    ├── rest/
-│   │    │    ├── error_schema.py              ← Error response contracts
-│   │    │    ├── test_response_format.py      ← Validate response format
-│   │    │    ├── test_api_connectivity.py     ← Basic rest connectivity checks
-│   │    │    └── __init__.py
-│   │    └── graphql/
-│   │         ├── test_graphql_conectivity.py  ← Basic graphql connectivity checks
-│   │         ├── test_product_mutation_schema.py  ← Validation of GraphQL schema
-│   │         └── __init__.py
-│   ├── security/                     ← Security & auth validation
-│   │   ├── test_authentication_matrix.py ← Auth scheme matrix
-│   │   ├── test_authentication_success.py ← Successful auth scenarios
-│   │   └── __init__.py
-│   └── preflight/                    ← Pre-test checks
-│       ├── test_logging_globals.py   ← Logging validation
-│       ├── __init__.py
-│       └── README_PREFLIGHT.md
-│
-├── ui/                               ← Playwright tests
-│   ├── tests
-│   ├──  __init__.py
-│   │
-│   ├───account
-│   │   │   test_customer_account.py
-│   │   │   test_customer_account_details.py
-│   │   │   test_customer_address.py
-│   │   └───  __init__.py
-│   │
-│   ├───admin
-│   │   │   test_admin_authentication.py
-│   │   └───  __init__.py
-│   ├───auth
-│   │   │   README Playwright Authentication & Page Object Arch
-│   │   │   test_customer_login.py
-│   │   │   test_customer_login_security.py
-│   │   │   test_customer_password_recovery.py
-│   │   │   test_customer_registration.py
-│   │   │   test_customer_registration_security.py
-│   │   │   test_customer_session_security.py
-│   │   └─── __init__.py
-│   ├───catalog
-│   │   │   test_product_discovery.py
-│   │   │   test_product_review.py
-│   │   └───  __init__.py
-│   ├───home
-│   │   │   test_home_page.py
-│   │   └───  __init__.py
-│   └───shopping
-│       │   __init__.py
-│       │
-│       ├───cart
-│       │   │   test_add_product_to_cart.py
-│       │   │   test_apply_coupon.py
-│       │   │   test_cart_contents.py
-│       │   │   test_remove_product_from_cart.py
-│       │   │   test_update_cart_quantity.py
-│       │   └───  __init__.py
-│       └───checkout
-│            │   test_customer_checkout.py
-│            │   test_guest_can_checkout.py
-│            │   test_order_confirmation.py
-│            └───  __init__.py
-│
-├── pages/                        ← Page Objects
-├── components/                   ← Reusable UI components
-├── data/                         ← UI test data
-├── fixtures.py                   ← UI-specific fixtures
-└── README.md                     ← UI testing guide
-
+├── customers/                ← REST, configuration, data, performance
+├── products/                 ← REST, GraphQL, configuration, data, performance
+├── orders/                   ← REST, configuration, data, performance
+├── coupons/                  ← REST, configuration, data, performance
+├── shared/
+│   ├── contracts/            ← REST and GraphQL contracts
+│   ├── preflight/            ← Framework readiness
+│   ├── security/             ← Authentication and shared Smoke
+│   └── unit_tests/           ← Isolated framework and CI logic
+│       ├── test_data_infrastructure/
+│       ├── test_execution_lock.py
+│       ├── test_execution_reporting.py
+│       ├── test_manual_entity_selection.py
+│       ├── test_portal_publication.py
+│       ├── test_pr_impact.py
+│       ├── test_pr_quality_gate.py
+│       ├── test_team_ownership.py
+│       └── ...
+├── ui/
+│   ├── components/           ← Shared UI components
+│   ├── config/               ← UI configuration
+│   ├── data/                 ← UI test data and seed images
+│   ├── fixtures/             ← Browser, authentication and resources
+│   ├── pages/                ← Page Objects by feature
+│   └── tests/                ← Account, admin, auth, catalog, home, shopping
+├── conftest.py
+└── README.md
 ```
+
+The full tree below lists the files visible at depth four. Deeper UI and contract test files are not expanded in that snapshot.
 
 ### 📋 Test Types per Domain
 
-Each domain (`customers/`, `products/`, `orders/`, `coupons/`) contains:
+The entity suites use these markers and locations; the exact selection depends on the domain:
 
 | Test Type | Location | Examples |
 |-----------|----------|----------|
@@ -399,9 +237,9 @@ reports/
 
 ### 📝 How to Use
 
-- **View test report** → Open `reports/allure-report/index.html` in your browser
+- **View local report** → Run `allure open reports/allure-report` or `allure serve reports/allure-results`
 - **Debug failures** → Check `reports/logs/{domain}/test/` for structured logs
-- **Analyze trends** → Allure report shows historical data in `reports/allure-report/history/`
+- **Analyze public trends** → Open the [QA Report Index](https://kwakic.github.io/TestingWoocommerceAPI/); persistent history is maintained on `gh-pages`, separately from local reports.
 
 ### 📖 Read Also
 
@@ -413,41 +251,45 @@ reports/
 
 Automation, workflows, and GitHub-specific configuration.
 
-```
+```text
 .github/
-│
-├── workflows/                        ← GitHub Actions workflows
-│   ├── manual-entity-tests.yml       ← On-demand entity and suite selection
-│   ├── smoke.yml                     ← Smoke test pipeline
-│   ├── integration.yml               ← Integration test pipeline
-│   ├── regression.yml                ← Regression test pipeline
-│   ├── performance.yml               ← Performance test pipeline
-│   ├── contract.yml                  ← Contract test pipeline
-│   ├── preflight.yml                 ← Pre-flight checks
-│   ├── security.yml                  ← Security test pipeline
-│   ├── ui.yml                        ← Playwright UI tests pipeline
-│   ├── e2e.yml                       ← Future API → UI → API
-│   ├── dashboard-publisher.yml       ← Allure dashboard publishing
-│   ├── reusable-test-runner.yml      ← Reusable test execution
-│   └── reusable-allure-report.yml    ← Reusable report generation
-│
-├── actions/                          ← Custom GitHub Actions
-│   ├── setup-python-project/
-│   │   └── action.yml                ← Python project setup
-│   ├── configure-ci-env/
-│   │   └── action.yml                ← CI environment setup
-│   ├── docker-cleanup/
-│   │   └── action.yml                ← Docker cleanup action
-│   └── setup-woocommerce/
-│       └── action.yml                ← WooCommerce container setup
-│
+├── actions/
+│   ├── configure-ci-env/action.yml      ← CI environment setup
+│   ├── docker-cleanup/action.yml        ← Docker cleanup
+│   ├── setup-allure/action.yml          ← Shared Allure CLI/Java setup
+│   ├── setup-python-project/action.yml  ← Python project setup
+│   └── setup-woocommerce/action.yml     ← WooCommerce setup
+├── portal/
+│   ├── allure_results.py               ← Raw artifact validation and Allure generation
+│   ├── source_attempts.py              ← Attempt-aware source evidence selection
+│   ├── publish_reports.py              ← History reconciliation and staged publication
+│   ├── generate_portal.py              ← QA Report Index generation
+│   └── style.css                       ← Portal styling
 ├── scripts/
-│   └──  generate_matrix.py           ← Generate test matrix
-│
-└── portal/                           ← Allure portal configuration
-    ├── style.css                     ← Portal styling
-    └── generate_portal.py            ← Generate Allure portal
+│   ├── generate_codeowners.py          ← Ownership rules
+│   ├── generate_matrix.py              ← Entity matrix
+│   ├── pr_impact.py                    ← PR change-impact selection
+│   ├── pr_quality_gate.py              ← Required PR check aggregation
+│   └── summarize_execution.py          ← Execution summaries
+├── workflows/
+│   ├── pr-validation.yml              ← Central PR Quality Gate
+│   ├── preflight.yml                  ← Standalone Unit + Preflight
+│   ├── smoke.yml                      ← Operational Smoke
+│   ├── integration.yml                ← Operational Integration
+│   ├── regression.yml                 ← Regression
+│   ├── performance.yml                ← Performance
+│   ├── contract.yml                   ← Contract validation
+│   ├── security.yml                   ← Security validation
+│   ├── ui.yml                         ← Playwright validation
+│   ├── manual-entity-tests.yml         ← On-demand artifact-only testing
+│   ├── reusable-test-runner.yml       ← Test execution and raw artifacts
+│   ├── reusable-allure-report.yml     ← Standalone HTML artifacts
+│   └── dashboard-publisher.yml        ← Serialized public report publication
+├── CODEOWNERS                         ← Review ownership rules
+└── dependabot.yml                     ← Action dependency updates
 ```
+
+Test workflows produce raw evidence and downloadable HTML independently. Only the publisher updates `gh-pages`; it restores history, handles source attempts and commits the site atomically. GitHub manages the separate Pages deployment. See the [Allure Reporting Guide](../ci/README_ALLURE.md#publication-order-and-retention).
 
 ### 📝 When to Edit
 
@@ -455,6 +297,7 @@ Automation, workflows, and GitHub-specific configuration.
 - **Modify CI environment?** → Edit `actions/configure-ci-env/action.yml`
 - **Update Docker setup?** → Edit `actions/setup-woocommerce/action.yml`
 - **Change CI pytest workers or shared flags?** → Edit `workflows/reusable-test-runner.yml`
+- **Change public report publication?** → Review `workflows/dashboard-publisher.yml`, `portal/` and `tests/shared/unit_tests/test_portal_publication.py`.
 
 ### 📖 Read Also
 
@@ -467,12 +310,15 @@ Automation, workflows, and GitHub-specific configuration.
 
 Shared project utilities and helpers.
 
-```
+```text
 scripts/
-├── setup.sh                          ← Project setup script
-├── seed_test_users.sh                ← Seed UI users
+├── check_parallel_stacks.sh          ← Parallel stack checks
+├── local_stack.sh                    ← Local stack configuration and lifecycle helpers
 ├── seed_test_products.sh             ← Seed UI products
-└── write_env_credentials.sh          ← Environment credential setup
+├── seed_test_users.sh                ← Seed UI users
+├── setup.sh                          ← WordPress/WooCommerce bootstrap
+├── wordpress_urls.sh                 ← WordPress URL handling and recovery
+└── write_env_credentials.sh          ← Generated credentials setup
 ```
 
 ### 📝 When to Edit
@@ -490,7 +336,7 @@ Project-level configuration and orchestration.
 | **Makefile**                  | Orchestrates common tasks (`make run`, `make test`, `make test-docker`, etc.) |
 | **pytest.ini**                | pytest configuration & marker definitions                       |
 | **conftest.py**               | Shared root-level fixtures & hooks                              |
-| **.env**                      | Docker host-based environment variables, API credentials & DB settings |
+| **.env**                      | Ignored local Docker settings and credentials; never commit |
 | **.env.wamp**                 | Ignored WAMP REST credentials and database settings              |
 | **.env.example**              | Docker host-based template for `.env`                            |
 | **.env.wamp.example**         | Existing WAMP REST template for `.env.wamp`                      |
@@ -500,14 +346,17 @@ Project-level configuration and orchestration.
 | **.gitignore**                | Git ignore rules                                                |
 | **CHANGELOG.md**              | Project changelog                                               |
 | **pyproject.toml**            | Python project metadata (in EcommerceAPI/)                      |
-| **scripts**                   | setup, write_env_credentials, seed_test_usersseed_test_products |
+| **.pre-commit-config.yaml**    | Mandatory local quality checks |
+| **.gitattributes**            | Git file attributes and line endings |
+| **docker-compose.otel-logs.yml** | Optional OpenTelemetry log collector |
+| **.gitlab-ci.yml**            | Legacy CI configuration; not active |
 
 ### 📝 When to Edit
 
 - **Changing local test execution?** → Edit `Makefile`, `pytest.ini`, `conftest.py`
 - **Changing CI pytest workers or shared flags?** → Edit `.github/workflows/reusable-test-runner.yml`
 - **Adding environment variable?** → Edit `.env.example` & `.env`
-- **Changing Docker setup?** → Edit `docker-compose.matrix.yml`
+- **Changing Docker setup?** → Edit `docker-compose.wp.yml`
 - **Recording changes?** → Update `CHANGELOG.md`
 
 ---
@@ -545,7 +394,7 @@ Project-level configuration and orchestration.
 
 🚀 Execute:
    └── pytest tests/shared                       ← Test framework
-   └── make install-dev                          ← Develop mode
+   └── make install                          ← Develop mode
 ```
 
 ### 🔄 DevOps Engineer — CI/CD Pipeline
@@ -554,7 +403,7 @@ Project-level configuration and orchestration.
 📍 Workspace:
    └── .github/workflows/                        ← Edit pipelines
    └── .github/actions/                          ← Edit custom actions
-   └── docker-compose.matrix.yml                 ← Docker config
+   └── docker-compose.wp.yml                 ← Docker config
 
 📖 Read:
    └── docs/ci/README_CI_ARCHITECTURE.md
@@ -575,39 +424,50 @@ Project-level configuration and orchestration.
    └── docs/ci/README_ALLURE.md
 
 🚀 Execute:
-   └── make report                               ← Regenerate report
+   └── allure serve reports/allure-results       ← Preview report
 ```
 
 ---
 
 ## 🗂️ Full Project Tree
 
-The following tree is updated from the repository output provided on 22 October 2026:
+Snapshot supplied on 7 December 2026 (`tree -a --dirsfirst -L 4`). The tree is depth-limited and excludes generated directories such as `.venv/`, `reports/`, `wp-data/`, caches and `.git/`. It includes local files visible in the checkout (for example `.env`, `.env.wamp` and IDE settings); presence here does not mean they are tracked or should be committed.
 
 ```text
-TestEcommerceAPI/
-├── .github/
-│   ├── actions/
-│   │   ├── configure-ci-env/
+TestEcommerceAPI
+├── .github
+│   ├── actions
+│   │   ├── configure-ci-env
 │   │   │   └── action.yml
-│   │   ├── docker-cleanup/
+│   │   ├── docker-cleanup
 │   │   │   └── action.yml
-│   │   ├── setup-python-project/
+│   │   ├── setup-allure
 │   │   │   └── action.yml
-│   │   └── setup-woocommerce/
+│   │   ├── setup-python-project
+│   │   │   └── action.yml
+│   │   └── setup-woocommerce
 │   │       └── action.yml
-│   ├── portal/
+│   ├── portal
 │   │   ├── __init__.py
+│   │   ├── allure_results.py
 │   │   ├── generate_portal.py
+│   │   ├── publish_reports.py
+│   │   ├── source_attempts.py
 │   │   └── style.css
-│   ├── scripts/
+│   ├── scripts
 │   │   ├── __init__.py
-│   │   └── generate_matrix.py
-│   ├── workflows/
+│   │   ├── generate_codeowners.py
+│   │   ├── generate_matrix.py
+│   │   ├── pr_impact.py
+│   │   ├── pr_quality_gate.py
+│   │   └── summarize_execution.py
+│   ├── workflows
 │   │   ├── contract.yml
 │   │   ├── dashboard-publisher.yml
 │   │   ├── integration.yml
+│   │   ├── manual-entity-tests.yml
 │   │   ├── performance.yml
+│   │   ├── pr-validation.yml
 │   │   ├── preflight.yml
 │   │   ├── regression.yml
 │   │   ├── reusable-allure-report.yml
@@ -615,9 +475,11 @@ TestEcommerceAPI/
 │   │   ├── security.yml
 │   │   ├── smoke.yml
 │   │   └── ui.yml
-│   └── __init__.py
-├── .idea/
-│   ├── inspectionProfiles/
+│   ├── CODEOWNERS
+│   ├── __init__.py
+│   └── dependabot.yml
+├── .idea
+│   ├── inspectionProfiles
 │   │   └── profiles_settings.xml
 │   ├── .gitignore
 │   ├── .name
@@ -626,9 +488,9 @@ TestEcommerceAPI/
 │   ├── modules.xml
 │   ├── vcs.xml
 │   └── workspace.xml
-├── EcommerceAPI/
-│   ├── plugins/
-│   │   ├── api/
+├── EcommerceAPI
+│   ├── plugins
+│   │   ├── api
 │   │   │   ├── __init__.py
 │   │   │   ├── coupons.py
 │   │   │   ├── customers.py
@@ -639,13 +501,15 @@ TestEcommerceAPI/
 │   │   ├── README_plugins.md
 │   │   ├── __init__.py
 │   │   ├── allure_autogen.py
+│   │   ├── cleanup_reporting.py
 │   │   ├── config_pytest.py
 │   │   ├── db_fixtures.py
 │   │   ├── entities.py
 │   │   ├── logging_plugin.py
-│   │   └── reporting.py
-│   ├── src/
-│   │   ├── auth/
+│   │   ├── reporting.py
+│   │   └── test_execution_lock.py
+│   ├── src
+│   │   ├── auth
 │   │   │   ├── __init__.py
 │   │   │   ├── auth_factory.py
 │   │   │   ├── auth_resolver.py
@@ -654,49 +518,49 @@ TestEcommerceAPI/
 │   │   │   ├── jwt_auth.py
 │   │   │   ├── oauth1_auth.py
 │   │   │   └── oauth2_auth.py
-│   │   ├── clients/
+│   │   ├── clients
 │   │   │   ├── __init__.py
 │   │   │   ├── api_client.py
 │   │   │   └── graphql_client.py
-│   │   ├── configs/
+│   │   ├── configs
 │   │   │   ├── __init__.py
 │   │   │   ├── config_graphql.py
 │   │   │   ├── config_loader.py
 │   │   │   ├── runtime_config.py
 │   │   │   └── runtime_metadata.py
-│   │   ├── core/
+│   │   ├── core
 │   │   │   ├── __init__.py
 │   │   │   ├── graphql_response.py
 │   │   │   ├── http_client.py
 │   │   │   ├── http_response.py
 │   │   │   └── request_context.py
-│   │   ├── entities/
-│   │   │   ├── coupons/
-│   │   │   ├── customers/
-│   │   │   ├── orders/
-│   │   │   ├── products/
+│   │   ├── entities
+│   │   │   ├── coupons
+│   │   │   ├── customers
+│   │   │   ├── orders
+│   │   │   ├── products
 │   │   │   └── __init__.py
-│   │   ├── manual_cleanup_scripts/
+│   │   ├── manual_cleanup_scripts
 │   │   │   ├── __init__.py
 │   │   │   ├── coupons_cleaner.py
 │   │   │   ├── delete_coupon_individually.py
 │   │   │   └── delete_entities_from_code_and_CLI.py
-│   │   ├── metadata/
+│   │   ├── metadata
 │   │   │   ├── __init__.py
 │   │   │   └── entity_metadata.py
-│   │   ├── shared/
-│   │   │   ├── api/
-│   │   │   ├── assertions/
-│   │   │   ├── helpers/
+│   │   ├── shared
+│   │   │   ├── api
+│   │   │   ├── assertions
+│   │   │   ├── helpers
 │   │   │   └── __init__.py
-│   │   ├── test_data/
-│   │   │   ├── builders/
-│   │   │   ├── factories/
-│   │   │   ├── ownership/
-│   │   │   ├── provisioning/
-│   │   │   ├── seeds/
+│   │   ├── test_data
+│   │   │   ├── builders
+│   │   │   ├── factories
+│   │   │   ├── ownership
+│   │   │   ├── provisioning
+│   │   │   ├── seeds
 │   │   │   └── __init__.py
-│   │   ├── utils/
+│   │   ├── utils
 │   │   │   ├── __init__.py
 │   │   │   ├── bulk_ops.py
 │   │   │   ├── credentials_utility.py
@@ -715,24 +579,27 @@ TestEcommerceAPI/
 │   │   │   ├── performance_utils.py
 │   │   │   └── truncate_logging_utils.py
 │   │   └── __init__.py
+│   ├── README.md
 │   ├── __init__.py
 │   └── pyproject.toml
-├── docs/
-│   ├── ci/
+├── docs
+│   ├── ci
 │   │   ├── README_ALLURE.md
 │   │   ├── README_CI_ARCHITECTURE.md
 │   │   ├── README_DOCKER_INFRASTRUCTURE.md
 │   │   ├── README_ENV_AND_CI.md
 │   │   ├── README_GITHUB_PRODUCTION_SETTINGS.md
 │   │   └── README_GIT_WORKFLOW_HANDBOOK.md
-│   ├── contributing/
+│   ├── contributing
 │   │   ├── README_CHANGELOG_GUIDELINES.md
 │   │   ├── README_CONTRIBUTING.md
+│   │   ├── README_GIT_WORKTREE_GUIDE.md
 │   │   └── README_PYPROJECT.md
-│   ├── development/
-│   │   ├── team-guides/
+│   ├── development
+│   │   ├── team-guides
 │   │   │   ├── README_COUPONS.md
 │   │   │   ├── README_CUSTOMERS.md
+│   │   │   ├── README_ORDERS.md
 │   │   │   └── README_PRODUCTS.md
 │   │   ├── README_API_CLIENT.md
 │   │   ├── README_ARCHITECTURE.md
@@ -741,42 +608,50 @@ TestEcommerceAPI/
 │   │   ├── README_TEST_DEVELOPMENT_GUIDE.md
 │   │   ├── README_UI_TESTING_GUIDE.md
 │   │   └── README_VALIDATORS.md
-│   ├── framework/
+│   ├── framework
 │   │   ├── README_AUTHENTICATION.md
 │   │   ├── README_CONFIG_CONTRACT.md
 │   │   ├── README_ENTITY_DISCOVER_ARCHITECTURE_GUIDE.md
 │   │   ├── README_ENVIRONMENT_CONFIG_GUIDE.md
 │   │   ├── README_LOGGING_ARCHITECTURE.md
 │   │   └── README_PLUGINS_REFERENCE.md
-│   ├── getting-started/
+│   ├── getting-started
 │   │   ├── README_ARCHITECTURE_QUICK_START.md
 │   │   ├── README_FRAMEWORK_OVERVIEW.md
-│   │   └── README_QA_DEVELOPER_ONBOARDING.md
-│   └── project-structure/
+│   │   ├── README_QA_DEVELOPER_ONBOARDING.md
+│   │   └── README_TEST_EXECUTION_GUIDE.md
+│   ├── observability
+│   │   ├── README_OPENTELEMETRY_LOG_EXPORT.md
+│   │   └── otel-collector.yaml
+│   └── project-structure
 │       └── README_project_navigation.md
-├── scripts/
+├── scripts
+│   ├── check_parallel_stacks.sh
+│   ├── local_stack.sh
 │   ├── seed_test_products.sh
 │   ├── seed_test_users.sh
 │   ├── setup.sh
+│   ├── wordpress_urls.sh
 │   └── write_env_credentials.sh
-├── tests/
-│   ├── coupons/
-│   │   ├── api/
+├── tests
+│   ├── coupons
+│   │   ├── api
 │   │   │   ├── __init__.py
 │   │   │   ├── test_create_coupons.py
 │   │   │   └── test_get_coupon.py
-│   │   ├── configs/
+│   │   ├── configs
 │   │   │   ├── Entity_Configuration_Guide.md
 │   │   │   ├── __init__.py
 │   │   │   └── config_coupons.py
-│   │   ├── data/
+│   │   ├── data
 │   │   │   └── __init__.py
-│   │   ├── performance/
-│   │   │   └── __init__.py
+│   │   ├── performance
+│   │   │   ├── __init__.py
+│   │   │   └── test_coupon_performance.py
 │   │   ├── __init__.py
 │   │   └── conftest.py
-│   ├── customers/
-│   │   ├── api/
+│   ├── customers
+│   │   ├── api
 │   │   │   ├── __init__.py
 │   │   │   ├── test_create_customer.py
 │   │   │   ├── test_customer_deletion.py
@@ -786,19 +661,19 @@ TestEcommerceAPI/
 │   │   │   ├── test_get_customer.py
 │   │   │   ├── test_soft_deleted_customer_handling.py
 │   │   │   └── test_update_customer.py
-│   │   ├── configs/
+│   │   ├── configs
 │   │   │   ├── Entity_Configuration_Guide.md
 │   │   │   ├── __init__.py
 │   │   │   └── config_customers.py
-│   │   ├── data/
+│   │   ├── data
 │   │   │   └── __init__.py
-│   │   ├── performance/
+│   │   ├── performance
 │   │   │   ├── __init__.py
 │   │   │   └── test_customer_performance.py
 │   │   ├── __init__.py
 │   │   └── conftest.py
-│   ├── orders/
-│   │   ├── api/
+│   ├── orders
+│   │   ├── api
 │   │   │   ├── __init__.py
 │   │   │   ├── test_apply_valid_coupon_to_order.py
 │   │   │   ├── test_create_order.py
@@ -807,31 +682,34 @@ TestEcommerceAPI/
 │   │   │   ├── test_orders_param_inside_module.py
 │   │   │   ├── test_orders_params_using_json_file.py
 │   │   │   └── test_update_order.py
-│   │   ├── configs/
-│   │   │   ├── README.md
+│   │   ├── configs
+│   │   │   ├── Entity_Configuration_Guide.md
 │   │   │   ├── __init__.py
 │   │   │   └── config_orders.py
-│   │   ├── data/
+│   │   ├── data
 │   │   │   ├── __init__.py
 │   │   │   ├── coupon_scenarios.json
 │   │   │   └── scenario_loader.py
+│   │   ├── performance
+│   │   │   ├── __init__.py
+│   │   │   └── test_order_performance.py
 │   │   ├── __init__.py
 │   │   └── conftest.py
-│   ├── products/
-│   │   ├── api/
+│   ├── products
+│   │   ├── api
 │   │   │   ├── __init__.py
 │   │   │   ├── test_create_products.py
 │   │   │   ├── test_create_products_negative.py
 │   │   │   ├── test_get_products.py
 │   │   │   ├── test_get_products_with_filter.py
 │   │   │   └── test_update_product_price.py
-│   │   ├── configs/
+│   │   ├── configs
 │   │   │   ├── Entity_Configuration_Guide.md
 │   │   │   ├── __init__.py
 │   │   │   └── config_products.py
-│   │   ├── data/
+│   │   ├── data
 │   │   │   └── __init__.py
-│   │   ├── graphql/
+│   │   ├── graphql
 │   │   │   ├── __init__.py
 │   │   │   ├── test_create_product.py
 │   │   │   ├── test_delete_product.py
@@ -841,61 +719,72 @@ TestEcommerceAPI/
 │   │   │   ├── test_product_error_handling.py
 │   │   │   ├── test_search_product.py
 │   │   │   └── test_update_product.py
-│   │   ├── performance/
+│   │   ├── performance
 │   │   │   ├── __init__.py
 │   │   │   └── test_product_performance.py
 │   │   ├── __init__.py
 │   │   └── conftest.py
-│   ├── shared/
-│   │   ├── contracts/
-│   │   │   ├── graphql/
-│   │   │   ├── rest/
+│   ├── shared
+│   │   ├── contracts
+│   │   │   ├── graphql
+│   │   │   ├── rest
 │   │   │   └── __init__.py
-│   │   ├── preflight/
+│   │   ├── preflight
 │   │   │   ├── README_PREFLIGHT.md
 │   │   │   ├── __init__.py
 │   │   │   └── test_logging_globals.py
-│   │   ├── security/
+│   │   ├── security
 │   │   │   ├── __init__.py
 │   │   │   ├── test_authentication_matrix.py
 │   │   │   └── test_authentication_success.py
-│   │   ├── unit_tests/
-│   │   │   ├── test_data_infrastructure/
-│   │   │   └── __init__.py
+│   │   ├── unit_tests
+│   │   │   ├── test_data_infrastructure
+│   │   │   ├── __init__.py
+│   │   │   ├── test_api_client_retries.py
+│   │   │   ├── test_environment_profiles.py
+│   │   │   ├── test_execution_lock.py
+│   │   │   ├── test_execution_reporting.py
+│   │   │   ├── test_manual_entity_selection.py
+│   │   │   ├── test_portal_publication.py
+│   │   │   ├── test_pr_impact.py
+│   │   │   ├── test_pr_quality_gate.py
+│   │   │   ├── test_team_ownership.py
+│   │   │   └── test_wordpress_url_recovery.py
 │   │   └── __init__.py
-│   ├── ui/
-│   │   ├── components/
+│   ├── ui
+│   │   ├── components
 │   │   │   ├── __init__.py
 │   │   │   └── site_header.py
-│   │   ├── config/
+│   │   ├── config
 │   │   │   ├── __init__.py
 │   │   │   └── config_ui.py
-│   │   ├── data/
-│   │   │   ├── images/
-│   │   │   ├── models/
-│   │   │   └── __init__.py
-│   │   ├── fixtures/
+│   │   ├── data
+│   │   │   ├── images
+│   │   │   ├── models
+│   │   │   ├── __init__.py
+│   │   │   └── checkout_address.py
+│   │   ├── fixtures
 │   │   │   ├── __init__.py
 │   │   │   ├── admin.py
 │   │   │   ├── authentication.py
 │   │   │   ├── browser.py
 │   │   │   ├── customer_auth.py
 │   │   │   └── resources.py
-│   │   ├── pages/
-│   │   │   ├── account/
-│   │   │   ├── admin/
-│   │   │   ├── authentication/
-│   │   │   ├── catalog/
-│   │   │   ├── common/
-│   │   │   ├── shopping/
+│   │   ├── pages
+│   │   │   ├── account
+│   │   │   ├── admin
+│   │   │   ├── authentication
+│   │   │   ├── catalog
+│   │   │   ├── common
+│   │   │   ├── shopping
 │   │   │   └── __init__.py
-│   │   ├── tests/
-│   │   │   ├── account/
-│   │   │   ├── admin/
-│   │   │   ├── auth/
-│   │   │   ├── catalog/
-│   │   │   ├── home/
-│   │   │   ├── shopping/
+│   │   ├── tests
+│   │   │   ├── account
+│   │   │   ├── admin
+│   │   │   ├── auth
+│   │   │   ├── catalog
+│   │   │   ├── home
+│   │   │   ├── shopping
 │   │   │   └── __init__.py
 │   │   ├── README.md
 │   │   └── __init__.py
@@ -905,18 +794,25 @@ TestEcommerceAPI/
 ├── .dockerignore
 ├── .env
 ├── .env.example
+├── .env.wamp
+├── .env.wamp.example
 ├── .gitattributes
 ├── .gitignore
 ├── .gitlab-ci.yml
 ├── .pre-commit-config.yaml
+├── AGENTS.md
 ├── CHANGELOG.md
 ├── Dockerfile
 ├── Makefile
 ├── README.md
 ├── conftest.py
+├── docker-compose.otel-logs.yml
 ├── docker-compose.wp.yml
 └── pytest.ini
+
 ```
+
+Snapshot totals: 100 directories, 275 files.
 
 ## 💡 Key Design Principles
 
@@ -927,7 +823,7 @@ TestEcommerceAPI/
 | **Clear Boundaries** | Framework code lives in `EcommerceAPI/`, tests in `tests/` |
 | **Reusable Utilities** | `src/utils/` & `src/shared/` prevent duplication |
 | **Scalability** | Easy to add new domains without affecting existing ones |
-| **CI Separation** | Each test type has its own workflow |
+| **CI Separation** | Central PR validation, independent operational suites and serialized publication |
 
 ---
 
@@ -942,5 +838,3 @@ TestEcommerceAPI/
 ---
 
 **Happy testing! 🚀**
-
-````

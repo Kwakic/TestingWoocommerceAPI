@@ -636,7 +636,7 @@ publisher restores committed history for each destination, renders operational
 reports from raw inputs, and publishes the index and reports in a single branch
 update. GitHub manages the subsequent Pages deployment.
 
-For queue limits, late or duplicate runs, artifact retention and recovery by
+For queue limits, late or duplicate runs, source rerun attempts, artifact retention and recovery by
 source run ID, see the [Allure reporting runbook](README_ALLURE.md#publication-order-and-retention).
 
 ---
@@ -652,7 +652,7 @@ source run ID, see the [Allure reporting runbook](README_ALLURE.md#publication-o
   is eligible and has raw artifacts. Check the publisher and the report's
   `publication.json` on `gh-pages`, then the separate Pages deployment. If a
   deployment was superseded, check its successor. Recover a failed publisher
-  with the source run ID. [Allure recovery procedure](README_ALLURE.md#recover-a-failed-or-canceled-publication)
+  with the source run ID. A successful duplicate dispatch should skip the branch push; do not rerun tests just to republish unchanged evidence. [Allure recovery procedure](README_ALLURE.md#recover-a-failed-or-canceled-publication)
 
 - "Structured logs missing":
   - Ensure `ENABLE_STRUCTURED_LOGS=true`

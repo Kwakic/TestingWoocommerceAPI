@@ -182,7 +182,7 @@ browser's tests and environment metadata in one HTML artifact.
 report-ui
 ```
 
-The QA Portal exposes it at:
+The operational publisher independently generates the public UI report from validated raw browser evidence and persistent history. The QA Portal exposes that report at:
 
 ```text
 /ui/
@@ -412,8 +412,7 @@ baseline with a newer attempt is unavailable.
 The publisher keeps up to 20 run records per destination in
 `publication-state/`. Each record identifies immutable raw artifact IDs and
 has a compressed copy of the native Allure history immediately before that run.
-Only an out-of-order insertion needs to download and regenerate newer retained
-runs. The site stores generated reports and history checkpoints. Raw archives
+An out-of-order insertion or replacement by a newer attempt may need to download and regenerate newer retained runs. The site stores generated reports and history checkpoints. Raw archives
 stay in Actions and temporary runner storage. Allure manages its own trend
 and per-test retention. [Allure 2 history and retries](https://allurereport.org/docs/history-and-retries/)
 
@@ -426,15 +425,16 @@ Migration requires an identifiable source run for the existing report.
 
 1. Open the **source test workflow → Summary → Artifacts**. Copy its run ID
    from the URL. Raw `*-allure-results` uploads are retained for 14 days.
-   For a late insertion, the raw artifacts for subsequent runs being replayed
+   For a late insertion or attempt replacement, the raw artifacts for subsequent runs being replayed
    must also remain available. HTML previews remain downloadable for 30 days.
 2. Open **Actions → Deploy GitHub Pages 🚀 → Run workflow** on the default
    branch. Enter the source test run ID. This requests publication only.
-3. Check **Validate report source**, then **Generate reports and stage the
-   dashboard** and **Publish staged site to gh-pages**. The first failing step
+3. Open the publisher job (`deploy-dashboard`). Check **Validate report source**
+   in the separate validation job, then **Generate reports and stage the
+   dashboard** and **Publish staged site to gh-pages** in the publisher job. The first failing step
    identifies validation, artifact, rendering or branch-write failures. A retry
    starts with a fresh branch checkout. A completed duplicate skips the push.
-4. Inspect the new `gh-pages` commit. Its `build.json` identifies the triggering
+4. If publication changes the site, inspect the new `gh-pages` commit. Its `build.json` identifies the triggering
    run and affected paths. Each report's `publication.json` identifies the run
    currently shown. The index, reports, history and run records move together in
    one fast-forward push. A failed stage or rejected push leaves the prior commit
@@ -464,9 +464,15 @@ historical report requires its raw inputs.
    point and no additional commit for that source. Other suites may advance
    the branch during this check.
 
+A successful duplicate dispatch may report `Source run ... already accounted for or outside retained history.` For a known current run, verify the `deploy-dashboard` job skips **Publish staged site to gh-pages**. An out-of-window run can also be a no-op, so choose a known current run for this check.
+
 Pre-merge hosted validation requires an isolated repository with its own
 eligible default-branch source runs and Pages configuration. Local checks and
 the PR Quality Gate cover different parts of the release.
+
+### Hosted validation example — 7 December 2026
+
+Following the reporting reliability change (`7da1ace`), Smoke #322, Integration #272 and UI #175 were published, and later scheduled Regression and Performance reports were visible on the QA Portal. A manual duplicate dispatch of Smoke source run `47326660468` completed successfully in publisher #792 (22 seconds). Its summary reported the source was already accounted for or outside retained history, and **Publish staged site to gh-pages** was skipped. This demonstrates the no-op behavior for that published source. The screenshots also showed existing UI and Shared Smoke trends; individual historical entries and exceptional hosted source-rerun/recovery cases were not independently checked.
 
 ---
 
@@ -502,4 +508,4 @@ It is the fastest way to inspect the latest local execution.
 
 ---
 
-**Last updated:** 2026-12-04
+**Last updated:** 2026-12-07
