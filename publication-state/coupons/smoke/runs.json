@@ -19,6 +19,25 @@
           "requires_source_record": true
         }
       ]
+    },
+    {
+      "commit": "0f7f3a608bc513f46351cdaad67e13ab88f7ceec",
+      "source_run_id": "48040020957",
+      "run_number": 323,
+      "source_attempt": 1,
+      "published_at": "2026-12-08T10:33:01+00:00",
+      "artifacts": [
+        {
+          "id": 16158861142,
+          "name": "coupons-smoke-allure-results",
+          "digest": "sha256:4b95f565c82da2ab3f0333d083c8f696bbe07194f285fb35a90326212b6e5c18",
+          "created_at": "2026-12-08T10:31:58Z",
+          "expired": false,
+          "job_id": 147386786019,
+          "source_attempt": 1,
+          "requires_source_record": true
+        }
+      ]
     }
   ]
 }

@@ -1,5 +1,5 @@
 "Status","Start Time","Stop Time","Duration in ms","Parent Suite","Suite","Sub Suite","Test Class","Test Method","Name","Description"
-"passed","Fri Dec 04 11:39:47 UTC 2026","Fri Dec 04 11:39:48 UTC 2026","761","tests.orders.api","test_update_order","","","","test_update_order_status[on-hold]","Update an Order to a supported status and verify it persists.
+"passed","Tue Dec 08 10:32:03 UTC 2026","Tue Dec 08 10:32:04 UTC 2026","820","tests.orders.api","test_update_order","","","","test_update_order_status[completed]","Update an Order to a supported status and verify it persists.
 
 Test flow:
 
@@ -8,7 +8,7 @@ Test flow:
     3. Apply the state through OrderStateProvisioner.
     4. Validate the update response and retrieve the Order again.
 "
-"passed","Fri Dec 04 11:39:46 UTC 2026","Fri Dec 04 11:39:46 UTC 2026","705","tests.orders.api","test_update_order","","","","test_update_order_status[cancelled]","Update an Order to a supported status and verify it persists.
+"passed","Tue Dec 08 10:32:02 UTC 2026","Tue Dec 08 10:32:03 UTC 2026","730","tests.orders.api","test_update_order","","","","test_update_order_status[cancelled]","Update an Order to a supported status and verify it persists.
 
 Test flow:
 
@@ -17,16 +17,7 @@ Test flow:
     3. Apply the state through OrderStateProvisioner.
     4. Validate the update response and retrieve the Order again.
 "
-"passed","Fri Dec 04 11:39:46 UTC 2026","Fri Dec 04 11:39:46 UTC 2026","544","tests.orders.api","test_create_order","","","","test_create_single_order","Create a minimal Order and compare its API response with the database.
-
-Test flow:
-
-    1. Create a Product for the Order line item.
-    2. Create an Order with the standard fixture.
-    3. Retrieve the Order through the API.
-    4. Compare API data with the Order and line-item database records.
-"
-"passed","Fri Dec 04 11:39:45 UTC 2026","Fri Dec 04 11:39:45 UTC 2026","585","tests.orders.api","test_get_order","","","","test_get_order_by_id","Retrieve a valid Order by ID and verify its identity and line items.
+"passed","Tue Dec 08 10:32:01 UTC 2026","Tue Dec 08 10:32:02 UTC 2026","571","tests.orders.api","test_get_order","","","","test_get_order_by_id","Retrieve a valid Order by ID and verify its identity and line items.
 
 Fixture responsibilities:
     - Create a Product for the Order line item.
@@ -40,7 +31,7 @@ Test flow:
     4. Validate the Order response structure.
     5. Verify the Order ID and Product line item.
 "
-"passed","Fri Dec 04 11:39:46 UTC 2026","Fri Dec 04 11:39:47 UTC 2026","805","tests.orders.api","test_update_order","","","","test_update_order_status[completed]","Update an Order to a supported status and verify it persists.
+"passed","Tue Dec 08 10:32:03 UTC 2026","Tue Dec 08 10:32:04 UTC 2026","772","tests.orders.api","test_update_order","","","","test_update_order_status[on-hold]","Update an Order to a supported status and verify it persists.
 
 Test flow:
 
@@ -49,7 +40,16 @@ Test flow:
     3. Apply the state through OrderStateProvisioner.
     4. Validate the update response and retrieve the Order again.
 "
-"passed","Fri Dec 04 11:39:45 UTC 2026","Fri Dec 04 11:39:45 UTC 2026","767","tests.orders.api","test_apply_valid_coupon_to_order","","","","test_valid_coupon_applies_50_percent_discount","Apply a 50% coupon when the Order meets its minimum spend.
+"passed","Tue Dec 08 10:32:02 UTC 2026","Tue Dec 08 10:32:03 UTC 2026","535","tests.orders.api","test_create_order","","","","test_create_single_order","Create a minimal Order and compare its API response with the database.
+
+Test flow:
+
+    1. Create a Product for the Order line item.
+    2. Create an Order with the standard fixture.
+    3. Retrieve the Order through the API.
+    4. Compare API data with the Order and line-item database records.
+"
+"passed","Tue Dec 08 10:32:01 UTC 2026","Tue Dec 08 10:32:02 UTC 2026","774","tests.orders.api","test_apply_valid_coupon_to_order","","","","test_valid_coupon_applies_50_percent_discount","Apply a 50% coupon when the Order meets its minimum spend.
 
 Test flow:
 
