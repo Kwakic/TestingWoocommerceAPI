@@ -69,7 +69,7 @@ Branch Protection
     ▼
 main
     │
-    ├── Full Integration suite (push to main)
+    ├── Smoke, full Integration, Contract and UI (push to main)
     │
     └── Scheduled workflows
             ├── Regression
@@ -443,7 +443,8 @@ Your pipelines should answer **one specific question each**:
 
 | Workflow | Question | Purpose |
 |----------|----------|---------|
-| **pr-validation.yml** | Is this PR safe to merge? | Coordinates Unit, Preflight, entity/shared Smoke, and curated Integration; exposes PR Quality Gate |\n| **preflight.yml** | Is the test harness healthy? | Standalone preflight workflow where configured; the central PR workflow also runs Preflight |
+| **pr-validation.yml** | Is this PR safe to merge? | Coordinates Unit, Preflight, entity/shared Smoke, and curated Integration; exposes PR Quality Gate |
+| **preflight.yml** | Is the test harness healthy? | Standalone preflight workflow where configured; the central PR workflow also runs Preflight |
 | **smoke.yml** | Are critical API paths healthy? | Smoke suite for entity and shared framework checks on its configured triggers |
 | **contract.yml** | Did the REST/GraphQL API contract or schema change? | Contract validation; diagnostics |
 | **integration.yml** | Do entity integration scenarios work? | Broader entity-scoped Integration suite on its configured triggers; PR uses a curated subset in `pr-validation.yml` |
@@ -543,41 +544,52 @@ Splitting pipelines by intent because:
 ## 🏛️ Repository Architecture
 
 ```text
-├──.github/                                          ← CI/CD & GitHub Actions
-│     ├── workflows/                                 ← GitHub Actions workflows
-│     │     ├── manual-entity-tests.yml              ← On-demand entity and suite selection
-│     │     ├── smoke.yml                            ← Smoke test pipeline
-│     │     ├── integration.yml                      ← Integration test pipeline
-│     │     ├── regression.yml                       ← Regression test pipeline
-│     │     ├── performance.yml                      ← Performance test pipeline
-│     │     ├── contract.yml                         ← Contract test pipeline
-│     │     ├── preflight.yml                        ← Pre-flight checks
-│     │     ├── e2e.yml                              ← Future development
-│     │     ├── ui.yml                               ← Playwright UI tests pipeline
-│     │     ├── security.yml                         ← Security test pipeline
-│     │     ├── dashboard-publisher.yml              ← Allure dashboard publishing
-│     │     ├── reusable-test-runner.yml             ← Reusable test execution
-│     │     └── reusable-allure-report.yml           ← Reusable report generation
-│     │
-│     ├── actions/                                   ← Custom GitHub Actions
-│     │     ├── setup-python-project/
-│     │     │   └── action.yml                       ← Python project setup
-│     │     ├── configure-ci-env/
-│     │     │   └── action.yml                       ← CI environment setup
-│     │     ├── docker-cleanup/
-│     │     │   └── action.yml                       ← Docker cleanup action
-│     │     └── setup-woocommerce/
-│     │         └── action.yml                       ← WooCommerce container setup
-│     │
-│     ├── scripts/
-│     │     ├── generate_matrix.py                   ← Generate test matrix
-│     │     └── __init__.py
-│     │
-│     └── portal/                                    ← Allure portal configuration
-│           ├── style.css                            ← Portal styling
-│           ├── generate_portal.py                   ← Generate Allure portal
-│           └── __init__.py
+.github/
+├── actions
+│   ├── configure-ci-env
+│   │   └── action.yml
+│   ├── docker-cleanup
+│   │   └── action.yml
+│   ├── setup-allure
+│   │   └── action.yml
+│   ├── setup-python-project
+│   │   └── action.yml
+│   └── setup-woocommerce
+│       └── action.yml
+├── portal
+│   ├── __init__.py
+│   ├── allure_results.py
+│   ├── generate_portal.py
+│   ├── publish_reports.py
+│   ├── source_attempts.py
+│   └── style.css
+├── scripts
+│   ├── __init__.py
+│   ├── generate_codeowners.py
+│   ├── generate_matrix.py
+│   ├── pr_impact.py
+│   ├── pr_quality_gate.py
+│   └── summarize_execution.py
+├── workflows
+│   ├── contract.yml
+│   ├── dashboard-publisher.yml
+│   ├── integration.yml
+│   ├── manual-entity-tests.yml
+│   ├── performance.yml
+│   ├── pr-validation.yml
+│   ├── preflight.yml
+│   ├── regression.yml
+│   ├── reusable-allure-report.yml
+│   ├── reusable-test-runner.yml
+│   ├── security.yml
+│   ├── smoke.yml
+│   └── ui.yml
+├── CODEOWNERS
+├── __init__.py
+└── dependabot.yml
 ```
+
+See the [Project Navigation Guide](../project-structure/README_project_navigation.md) for file responsibilities.
 
 ---
 
@@ -1072,15 +1084,14 @@ Ultra-fast validation before expensive infrastructure tests (it checks framework
 #### Triggers
 ```yaml
 on:
-  pull_request:          # Every PR
-  workflow_dispatch:     # Manual
+  workflow_dispatch:     # Standalone manual Unit + Preflight
 ```
 
 #### Allure Report?
 ❌ **NO** — Operationally low-value for dashboards
 
 #### GitHub Pages?
-❌ **NO** — Skip report generation entirely
+❌ **NO** — Raw artifacts remain attached to the workflow run
 
 #### Artifacts produced during runtime?
 ✅ **YES**
@@ -1095,15 +1106,13 @@ cache: pip  # Critical for speed
 ```
 
 #### Report Structure
-- **Dashboard location:** `https://username.github.io/repo/`
-  (Each implemented entity publishes its own report. As new entities are added to the framework, reports become
-available automatically.)
-- **Badge:** Shows last smoke run status
+- **Evidence:** Standalone Unit + Preflight and central PR workflow artifacts; no public Preflight HTML report.
+- **Badge:** Standalone Unit + Preflight workflow status.
 
 #### Why This Configuration?
-- **PR-only trigger** ensures developers get instant feedback
+- **Central PR validation** provides fast feedback; standalone Unit + Preflight is available manually
 - **No Docker** means no infrastructure spin-up delays
-- **No Allure** keeps dashboard clean (preflight is developer-focused, not operational)
+- **No public HTML** keeps the portal focused on operational reports; raw Allure evidence is retained
 - **`--maxfail=1`** stops immediately on first failure (fail-fast)
 
 ---
@@ -1138,9 +1147,6 @@ pytest \
 
 ```yaml
 on:
-  pull_request:
-    branches: [ main ]    # PR quality gate
-
   push:
     branches: [ main ]    # Post-merge validation
 
@@ -1151,9 +1157,9 @@ on:
 
 Smoke tests run in two CI contexts:
 
-* **Pull requests targeting `main`**
-  * Validate critical business paths before merge
-  * Act as a PR quality gate
+* **Pull requests targeting `main` (via `pr-validation.yml`)**
+  * Validate the curated `smoke and pr` selection before merge
+  * Feed the central PR Quality Gate
   * Provide fast feedback on application changes
 
 * **Pushes to `main`**
@@ -1167,14 +1173,14 @@ This ensures critical business flows are validated both before and after merge.
 ✅ **YES** — Publishes to GitHub Pages
 
 ### GitHub Pages?
-✅ **YES** — Powers `README.md` badge
+✅ **YES** — Eligible operational reports; workflow badges reflect Actions status independently
 
 ### Artifacts produced during runtime?
 ✅ **YES**
-* `smoke-allure-reports/` — Interactive HTML dashboard
-* `smoke-allure-results/` — Diagnostic raw data
-* `smoke-structured-logs/` — Structured logs for troubleshooting
-* `smoke-junit-results/` — A structured text file (XML) listing all tests and their results
+* `report-<entity>-smoke` — Standalone downloadable HTML
+* `<entity>-smoke-allure-results` — Diagnostic raw data
+* `<entity>-smoke-structured-logs` — Structured logs for troubleshooting
+* `<entity>-smoke-junit-results` — A structured text file (XML) listing all tests and their results
 
 
 ### Key CI Variables
@@ -1188,12 +1194,12 @@ API_ENV=ci
 
 ### Report Structure
 - **Dashboard location:** `https://username.github.io/repo/customers/smoke`
-  - (Currently only the Customers entity publishes public reports. As additional entities are implemented, reports will be available under /orders/, /products/, /coupons/, etc.)
+  - Equivalent paths exist for Products, Orders and Coupons; Shared Smoke has its own report.
 - **History:** Tracks run-to-run pass/fail trends
 - **Badge:** Shows last smoke run status
 
 ### Why This Configuration?
-- **Push to main only** ensures stable test population for trends
+- **Operational default-branch runs** keep the public trend separate from focused PR results
 - **Allure + Pages** provides operational visibility & confidence signal
 - **Maxfail=3** prevents cascading failures (stops after 3rd failure)
 - **Structured logs** enable deep diagnostics on failures
@@ -1244,9 +1250,6 @@ pytest \
 
 ```yaml
 on:
-  pull_request:
-    branches: [ main ]    # PR integration validation
-
   push:
     branches: [ main ]    # Post-merge validation
 
@@ -1270,8 +1273,7 @@ This separates fast merge-time validation from broader post-merge/manual
 coverage. The workflow selector determines which tests execute; branch
 protection determines whether the central gate is mandatory for merging.
 
-For this project, the recommended production configuration is to make
-integration tests a `required PR check` once the suite is stable.
+The curated Integration selection is already a mandatory input to the central `PR Quality Gate`; do not require a separate Integration workflow status check.
 
 
 ### Allure Report?
@@ -1280,16 +1282,16 @@ integration tests a `required PR check` once the suite is stable.
 
 ### GitHub Pages?
 
-✅ **YES** — Separate dashboard at `/integration`
+✅ **YES** — Entity-specific paths such as `/customers/integration/`
 
 ### Artifacts produced during runtime?
 
 ✅ **YES**
 
-* `integration-allure-report/` — Interactive HTML dashboard
-* `integration-allure-results/` — Raw Allure diagnostics
-* `integration-structured-logs/` — Structured framework logs
-* `integration-junit-results/` — JUnit XML results
+* `report-<entity>-integration` — Standalone downloadable HTML
+* `<entity>-integration-allure-results` — Raw Allure diagnostics
+* `<entity>-integration-structured-logs` — Structured framework logs
+* `<entity>-integration-junit-results` — JUnit XML results
 
 ### Key CI Variables
 
@@ -1373,13 +1375,11 @@ Contract tests run on both pull requests and pushes to main.
 
 Contract validation should be configured as a **required PR check.**
 
-A contract failure indicates that an API change may be incompatible
-with its consumers and should therefore prevent the pull request from
-being merged.
+A contract failure may indicate an incompatible API change and should be investigated. Contract is informational in this repository; it is not an input to the required PR Quality Gate.
 
 
 ### Allure Report?
-⚠️ **Artifact only** — Contract validation remains internal and is intentionally not published to GitHub Pages.
+⚠️ **Artifact only** — Contract validation is artifact-only and is intentionally not published to GitHub Pages.
 
 ### GitHub Pages?
 ❌ **NO** — Not for public dashboard
@@ -1398,8 +1398,8 @@ SESSION_ID=${{ github.run_id }}
 ```
 
 ### Report Structure
-- **Dashboard location:** `https://username.github.io/repo/`
-- **Badge:** Shows last smoke run status
+- **Evidence:** Workflow artifacts in GitHub Actions; the QA Portal links to the workflow.
+- **Badge:** Shows latest Contract workflow status
 
 ### Why This Configuration?
 - **Push trigger** catches REST and GraphQL contract changes early
@@ -1450,14 +1450,14 @@ on:
 ✅ **YES** — Historical dashboard critical for trends
 
 ### GitHub Pages?
-✅ **YES** — Separate from smoke at `/regression`
+✅ **YES** — Entity-specific paths such as `/customers/regression/`
 
 ### Artifacts produced during runtime?
 ✅ **YES**
-* `regression-allure-reports/` — Interactive HTML dashboard
-* `regression-allure-results/` — Diagnostic raw data
-* `regression-structured-logs/` — Structured logs for troubleshooting
-* `regression-junit-results/` — A structured text file (XML) listing all tests and their results
+* `report-<entity>-regression` — Standalone downloadable HTML
+* `<entity>-regression-allure-results` — Diagnostic raw data
+* `<entity>-regression-structured-logs` — Structured logs for troubleshooting
+* `<entity>-regression-junit-results` — A structured text file (XML) listing all tests and their results
 
 
 ### Key CI Variables
@@ -1471,7 +1471,7 @@ API_ENV=ci
 - **Dashboard location:** `https://username.github.io/repo/customers/regression`
 - **History:** Full trend analysis enabled
 - **Separate from smoke** to maintain distinct trend graphs
-- **Badge:** Shows last smoke run status
+- **Badge:** Shows latest Regression workflow status
 
 
 ### Why This Configuration?
@@ -1536,21 +1536,21 @@ on:
 ✅ **YES** — Trend graphs mandatory for performance
 
 ### GitHub Pages?
-✅ **YES** — Separate dashboard at `/performance`
+✅ **YES** — Entity-specific paths such as `/customers/performance/`
 
 ### Artifacts produced during runtime?
 ✅ **YES**
-* `performance-allure-reports/` — Interactive HTML dashboard
-* `performance-allure-results/` — Diagnostic raw data
-* `performance-structured-logs/` — Structured logs for troubleshooting
-* `performance-junit-results/` — A structured text file (XML) listing all tests and their results
+* `report-<entity>-performance` — Standalone downloadable HTML
+* `<entity>-performance-allure-results` — Diagnostic raw data
+* `<entity>-performance-structured-logs` — Structured logs for troubleshooting
+* `<entity>-performance-junit-results` — A structured text file (XML) listing all tests and their results
 
 
 ### Report Structure
 - **Dashboard location:** `https://username.github.io/repo/customers/performance`
 - **Metrics tracked:** Response times, durations, outliers
 - **History enabled** for response-time trend comparisons
-- **Badge:** Shows last smoke run status
+- **Badge:** Shows latest Performance workflow status
 
 ### Why This Configuration?
 - **Weekly schedule** (Sunday) reduces costs while catching degradation
@@ -1600,11 +1600,11 @@ on:
 ⚠️ **Artifact only** — NOT published to GitHub Pages
 
 ### GitHub Pages?
-❌ **NO** — Security data stays internal
+❌ **NO** — No public Allure HTML report
 
 ### Artifacts produced during runtime?
 ✅ **YES**
-* `security-allure-reports/` — Interactive HTML dashboard
+* `*-allure-results` — Raw Allure results
 * `security-structured-logs/` — Structured logs for troubleshooting
 * `security-junit-results/` — A structured text file (XML) listing all tests and their results
 
@@ -1616,13 +1616,12 @@ SESSION_ID=${{ github.run_id }}
 API_ENV=ci
 ```
 ### Report Structure
-- **Dashboard location:** `https://username.github.io/repo/`
-- **History:** Tracks run-to-run pass/fail trends
-- **Badge:** Shows last smoke run status
+- **Evidence:** Workflow artifacts in GitHub Actions; the QA Portal links to the workflow.
+- **Badge:** Shows latest Security workflow status
 
 ### Why This Configuration?
-- **No public dashboard** prevents exposure of security test details
-- **Artifacts only** allows team to audit without external visibility
+- **No public dashboard** avoids publishing security test details to Pages
+- **Artifacts only** retain evidence subject to repository and Actions permissions
 - **Structured logs** provide evidence trail for security reviews
 - **Sunday schedule** aligns with regression (other nightly tests)
 
@@ -2155,15 +2154,16 @@ Your framework supports structured JSONL logs (JSON Lines format).
 
 1. Navigate to: **Actions → Workflow Run → Artifacts**
 2. Download:
-   - `allure-results/` — Raw Allure data (for re-running reports)
-   - `allure-report/` — Generated HTML dashboard
-   - `structured-logs/` — JSONL files for debugging
+   - `*-allure-results` — Raw Allure data (14 days)
+   - `report-<entity>-<suite>` or `report-ui` — Standalone HTML, where configured (30 days)
+   - `*-structured-logs` — JSONL files for debugging (14 days)
+   - `*-junit-results` — JUnit XML (14 days)
 
 ## Programmatically
 
 ```bash
 # Download a specific artifact
-gh run download <RUN_ID> -n allure-results
+gh run download <RUN_ID> -n customers-smoke-allure-results
 ```
 
 ---
@@ -2243,7 +2243,7 @@ then deploys that revision. [Ordering, attempts and retention](README_ALLURE.md#
 ❌ **BAD** (don't do this):
 ```bash
 pytest -m "preflight or smoke or contract"
-# Run 1: 50 tests (preflight doesn't exist today, only smoke & contract)
+# Illustrative run: the count depends on the selected tests
 # Run 2: 75 tests (preflight added midway)
 # Trend chart shows sudden jump in test count (not a real degradation!)
 ```
@@ -2338,8 +2338,8 @@ Contract tests cover both REST and GraphQL API contracts while remaining part of
 | **manual-entity-tests.yml** | `workflow_dispatch` | On-demand entity and suite selection with run-specific reports |
 | **pr-validation.yml** | `pull_request:` to `main` | Central PR validation and `PR Quality Gate` |
 | **contract.yml** | Pull request and its configured non-PR triggers | Shared REST/GraphQL contract diagnostics; informational for merge |
-| **smoke.yml** | Pull request during migration, `push: [main]`, and/or manual trigger as configured | Entity and Shared Smoke validation; avoid duplicate PR runs after migration |
-| **integration.yml** | Pull request during migration, `push: [main]`, and/or manual trigger as configured | Broader entity Integration; PR subset is owned by `pr-validation.yml` after migration |
+| **smoke.yml** | `push: [main]` and manual trigger | Entity and Shared Smoke validation; PR subset is owned by `pr-validation.yml` |
+| **integration.yml** | `push: [main]` and manual trigger | Broader entity Integration; PR subset is owned by `pr-validation.yml` |
 | **regression.yml** | `schedule:` (nightly) + `workflow_dispatch:` | Full coverage; historical trends |
 | **performance.yml** | `schedule:` (weekly) + `workflow_dispatch:` | SLA tracking; trend analysis |
 | **security.yml** | `schedule:` (weekly) + `workflow_dispatch:` | Regular audit; on-demand validation |
@@ -2478,37 +2478,25 @@ gh-pages/     Generated reports (indexed by destination_dir)
 
 ---
 
-# 16. Suggested Repository Structure
+# 16. Repository Structure
+
+The active `.github/` structure is shown in [Repository Architecture](#-repository-architecture) and the [Project Navigation Guide](../project-structure/README_project_navigation.md). The publisher generates the site on `gh-pages`, not in a tracked `site/` directory on `main`.
 
 ```text
-.github/workflows/
-├── manual-entity-tests.yml # On demand — selected entity and suite
-├── preflight.yml        # PR — lightweight framework validation
-├── ui.yml               # PR — Chromium; main/manual — cross-browser
-├── smoke.yml            # PR + main — critical business paths
-├── contract.yml         # PR + main — API contract validation
-├── integration.yml      # PR + main — API + DB validation
-├── regression.yml       # Nightly — full functional suite
-├── performance.yml      # Weekly — latency & SLA trends
-└── security.yml         # Weekly — security validation
-
-docs/
-└── portal/
-    └── style.css
-
-.github/
-└── scripts/
-    ├── generate_matrix.py
-    └── generate_portal.py
-
-site/                # Generated during deployment
+gh-pages (generated site)
 ├── index.html
 ├── style.css
+├── build.json
+├── publication-state/
 ├── customers/
 ├── products/
-└── ...
-
+├── orders/
+├── coupons/
+├── shared/
+└── ui/
 ```
+
+Each public report destination has its own history and publication metadata.
 
 ---
 
@@ -2538,13 +2526,7 @@ ui/
 API entities use the entity/suite hierarchy. UI is intentionally standalone
 because it is not an API entity.
 
-As additional entities are implemented, the same structure will be extended to:
-
-```
-orders/
-products/
-coupons/
-```
+Orders and Coupons already use the same structure. Shared Smoke has its own public report. Other shared checks retain workflow artifacts.
 
 The README links directly to the public dashboards, while GitHub Actions badges provide the latest workflow status.
 
@@ -2553,10 +2535,7 @@ The README links directly to the public dashboards, while GitHub Actions badges 
 # 18. Common Questions & Answers
 
 ### Q: Should I run smoke on every PR?
-**A:** Depends on team size & feedback speed goals.
-- **Option 1** (fast feedback): smoke on push to main only, preflight on PR
-- **Option 2** (catch early): smoke on both PR + push (slower PR feedback)
-- **Recommendation for your project:** smoke on push to main only (faster PR flow)
+**A:** This project runs focused entity Smoke and Shared Smoke in `pr-validation.yml` before merge, and broader Smoke on `main` or by manual dispatch. The central PR Quality Gate remains the required check.
 
 ### Q: Why is my trend chart empty?
 **A:** Check the publisher log and the report-specific `history/` directory on
@@ -2571,10 +2550,10 @@ on:
 ```
 
 ### Q: How long should I keep history?
-**A:** Allure history controls what the report displays. The publisher keeps 20 replayable run records per path, while reconstruction requires the relevant 14-day raw artifacts. [Replay limits](README_ALLURE.md#replay-limits)
+**A:** Allure history controls what the report displays. The publisher keeps up to 20 run records per path, while reconstruction requires the relevant 14-day raw artifacts. [Replay limits](README_ALLURE.md#replay-limits)
 
 ### Q: What if contract tests fail?
-**A:** Check artifacts in GitHub Actions. Contract failures are diagnostic, not deployment-blocking (by design).
+**A:** Check artifacts in GitHub Actions. Contract is informational for the current PR merge policy; investigate failures before release decisions.
 
 ### Q: Should performance tests run nightly?
 **A:** Recommend weekly (Sunday) to balance cost vs. trend data. Nightly if budget allows.
@@ -2680,5 +2659,5 @@ Because:
 
 ---
 
-**Last updated:** 2026-12-04
+**Last updated:** 2026-12-07
 **Guide version:** 1.7 (CI/CD & Allure best practices)
