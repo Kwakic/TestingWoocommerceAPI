@@ -380,7 +380,6 @@ def pytest_configure(config):
     NOISY_LOGGERS = [
         "oauthlib",
         "urllib3",
-        "requests_oauthlib",
         "faker",
         "sqlalchemy.engine",
         "sqlalchemy.pool",

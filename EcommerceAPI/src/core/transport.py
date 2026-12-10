@@ -1,0 +1,29 @@
+"""Synchronous sending contract. The caller supplies the identity for each request."""
+
+from typing import Protocol
+
+from EcommerceAPI.src.auth.base_auth import AuthStrategy
+from .http_response import HttpResponse
+from .request_context import RequestContext
+from .retry import RetryPolicy
+
+
+class SyncTransport(Protocol):
+    """A protocol client borrows this interface to execute a logical exchange.
+    An adapter owns its pool and backend exception handling. Implementations
+    can also be in-memory senders for deterministic client tests.
+    """
+
+    def send(
+        self, request: RequestContext, auth: AuthStrategy | None, policy: RetryPolicy
+    ) -> HttpResponse:
+        """Execute a request with the supplied identity and replay policy.
+        Return a fully buffered HttpResponse even for 4xx or 5xx statuses.
+        Raise OSError on a failed network exchange. Callers can inspect a
+        returned response after the transport has closed.
+        """
+        ...
+
+    def close(self) -> None:
+        """Release the connection pool and other resources owned by this adapter."""
+        ...

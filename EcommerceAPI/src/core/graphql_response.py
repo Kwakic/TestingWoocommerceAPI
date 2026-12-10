@@ -1,119 +1,52 @@
-from dataclasses import dataclass, field
-from typing import Any, Dict, List, Optional
+"""GraphQL envelope projected from the protocol-independent HTTP response."""
 
-import requests
+from dataclasses import dataclass, field
+from typing import Any
+
+from .http_response import HttpResponse
 
 
 @dataclass
 class GraphQLResponse:
-    """
-    GRAPHQL RESPONSE WRAPPER
-    (Raw HTTP Response → GraphQL Framework Response)
-
-    Converts a raw `requests.Response` into a structured,
-    GraphQL-specific response object.
-
-    ------------------------------------------------------------------------
-    RESPONSIBILITIES
-    ------------------------------------------------------------------------
-
-    ✔ Store HTTP status code
-    ✔ Store response headers
-    ✔ Parse the GraphQL response body safely
-    ✔ Expose GraphQL `data`
-    ✔ Expose GraphQL `errors`
-    ✔ Preserve raw response text
-    ✔ Expose request metadata (URL, elapsed time)
-
-    ------------------------------------------------------------------------
-    NON-RESPONSIBILITIES
-    ------------------------------------------------------------------------
-
-    ✘ NO schema validation
-    ✘ NO business validation
-    ✘ NO assertions
-    ✘ NO logging
-    ✘ NO retries
-    ✘ NO request execution
-
-    This is a PURE DATA CONTAINER.
-
-    ------------------------------------------------------------------------
-    GRAPHQL SUCCESS CONTRACT
-    ------------------------------------------------------------------------
-
-    Unlike REST, HTTP 200 does not necessarily mean that the
-    GraphQL operation succeeded.
-
-        HTTP 200 + no errors[]  → GraphQL success
-        HTTP 200 + errors[]     → GraphQL failure
-        HTTP != 200             → GraphQL failure
-
-    Therefore `.ok` represents both the HTTP and GraphQL result.
+    """GraphQL result with HTTP diagnostics and both halves of the envelope.
+    A field error can coexist with usable partial data, including on HTTP 200.
+    Check the fields required by the operation before using them.
     """
 
     status_code: int
-    headers: Dict[str, str] = field(repr=False)
-    data: Optional[Any]
-    errors: List[Any]
+    headers: dict[str, str] = field(repr=False)
+    data: Any = field(repr=False)
+    errors: list = field(repr=False)
     text: str = field(repr=False)
-    url: str
+    url: str = field(repr=False)
     elapsed: float
-    content: Optional[bytes] = field(default=None, repr=False)
+    content: bytes | None = field(default=None, repr=False)
 
     @property
     def ok(self) -> bool:
-        """
-        Return whether the GraphQL operation succeeded.
-
-        GraphQL may return HTTP 200 even when the operation contains
-        GraphQL-level errors, so status_code alone is insufficient.
+        """Return the historical success check: HTTP 200 and an empty errors collection.
+        An empty or malformed 200 response still requires a data-shape assertion.
         """
         return self.status_code == 200 and not self.errors
 
     @classmethod
-    def from_http_requests(
-        cls,
-        response: requests.Response,
-        elapsed: float,
-    ) -> "GraphQLResponse":
+    def from_http_response(cls, response: HttpResponse) -> "GraphQLResponse":
+        """Project data and errors from a buffered HTTP response without parsing it again.
+        For a non-object body, preserve HTTP diagnostics and expose empty errors.
         """
-        Convert a raw `requests.Response` into a structured
-        `GraphQLResponse`.
-
-        JSON parsing is performed safely. If the response body is
-        not valid JSON, an empty GraphQL body is used rather than
-        raising a parsing exception.
-
-        Args:
-            response:
-                Raw response returned by HttpClient.
-
-            elapsed:
-                Request duration in seconds.
-
-        Returns:
-            GraphQLResponse:
-                Structured GraphQL response object.
-        """
-
-        try:
-            json_data = response.json()
-        except ValueError:
-            json_data = {}
-
-        # A valid GraphQL response body is expected to be a JSON object.
-        # Keep the wrapper defensive if the server returns something else.
-        if not isinstance(json_data, dict):
-            json_data = {}
-
+        body = response.json if isinstance(response.json, dict) else {}
         return cls(
             status_code=response.status_code,
-            headers=dict(response.headers),
-            data=json_data.get("data"),
-            errors=json_data.get("errors") or [],
+            headers=response.headers,
+            data=body.get("data"),
+            errors=body.get("errors") or [],
             text=response.text,
             url=response.url,
-            elapsed=elapsed,
+            elapsed=response.elapsed,
             content=response.content,
         )
+
+    @classmethod
+    def from_http_requests(cls, response, elapsed: float) -> "GraphQLResponse":
+        """Compatibility constructor for callers migrating to from_http_response()."""
+        return cls.from_http_response(HttpResponse.from_buffered(response, elapsed))

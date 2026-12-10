@@ -1,39 +1,32 @@
-"""
-OAuth1 authentication strategy for WooCommerce APIs.
+"""One-legged OAuth1 header signing, independent of the sending library."""
 
-This strategy loads WooCommerce API credentials using the
-existing credentials utility and applies OAuth1 authentication
-to outgoing HTTP requests.
+from oauthlib.oauth1 import Client
 
-This preserves backward compatibility with the previous
-framework behavior where APIClient directly handled OAuth1.
-"""
-
-from typing import Dict, Any
-from requests_oauthlib import OAuth1
-
-from EcommerceAPI.src.utils.credentials_utility import get_wc_api_keys
-from EcommerceAPI.src.auth.base_auth import AuthStrategy
+from .base_auth import AuthStrategy
 
 
 class OAuth1Auth(AuthStrategy):
+    """Sign individual attempts with an OAuth1 consumer key and secret using OAuthLib.
+    The strategy receives credentials from its caller so it can also exercise
+    invalid and restricted keys independently of the functional identity.
     """
-    OAuth1 authentication strategy.
-    """
 
-    def __init__(self) -> None:
+    def __init__(self, consumer_key: str, consumer_secret: str):
+        self._signer = Client(consumer_key, client_secret=consumer_secret)
+
+    def authorization(self, method, url, headers, body):
+        """Sign the prepared URL and any form parameters and return the OAuth1 header.
+        Only URL-encoded form bodies contribute parameters. JSON must remain outside
+        the form signature. Calling sign for each attempt generates fresh signing data.
         """
-        Load WooCommerce API credentials and initialize OAuth1 auth object.
-        """
-
-        wc_creds = get_wc_api_keys()
-
-        self.oauth = OAuth1(wc_creds["wc_key"], wc_creds["wc_secret"])
-
-    def apply(self, request_kwargs: Dict[str, Any]) -> Dict[str, Any]:
-        """
-        Inject OAuth1 authentication into request kwargs.
-        """
-
-        request_kwargs["auth"] = self.oauth
-        return request_kwargs
+        content_type = next(
+            (v for k, v in headers.items() if k.lower() == "content-type"), ""
+        )
+        form = None
+        if (
+            content_type.partition(";")[0].strip().lower()
+            == "application/x-www-form-urlencoded"
+        ):
+            form = body.decode("utf-8") if isinstance(body, bytes) else body or ""
+        _, signed, _ = self._signer.sign(url, method, body=form, headers=dict(headers))
+        return signed["Authorization"]

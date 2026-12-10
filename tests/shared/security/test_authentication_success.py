@@ -21,6 +21,10 @@ its implementation.
 
 import pytest
 
+from EcommerceAPI.src.auth.oauth1_auth import OAuth1Auth
+from EcommerceAPI.src.clients.api_client import APIClient
+from EcommerceAPI.src.utils.credentials_utility import get_wc_api_keys
+
 from EcommerceAPI.src.metadata.entity_metadata import (
     discover_framework_entities,
 )
@@ -47,7 +51,7 @@ pytestmark = [
     "entity",
     discover_framework_entities(),
 )
-def test_authenticated_requests_are_allowed(api_client, entity):
+def test_authenticated_requests_are_allowed(api_base_url, entity):
     """
     Authentication success guard.
 
@@ -58,7 +62,11 @@ def test_authenticated_requests_are_allowed(api_client, entity):
     which verifies invalid credentials are rejected.
     """
 
-    response = api_client.get(entity)
+    creds = get_wc_api_keys()
+    with APIClient(
+        api_base_url, auth_strategy=OAuth1Auth(creds["wc_key"], creds["wc_secret"])
+    ) as client:
+        response = client.get(entity)
 
     assert response.status_code == 200
     assert isinstance(response.json, list)

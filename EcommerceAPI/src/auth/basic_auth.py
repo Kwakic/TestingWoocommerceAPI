@@ -1,33 +1,20 @@
-"""
-HTTP Basic authentication strategy.
+"""HTTP Basic authentication with caller-supplied credentials."""
 
-Used by the GraphQL client to authenticate against WPGraphQL
-with a WordPress Application Password.
-"""
+from base64 import b64encode
 
-from typing import Dict, Any
 from .base_auth import AuthStrategy
 
 
 class BasicAuth(AuthStrategy):
-    """
-    HTTP Basic authentication for GraphQL requests.
-
-    GraphQL uses WordPress Application Password credentials:
-    - username: WordPress user
-    - password: WordPress Application Password
-
-    This strategy is used by the GraphQL client and is intentionally
-    separate from the OAuth1 authentication used by the WooCommerce
-    REST API.
+    """Encode the supplied username and password using the existing Latin-1 convention.
+    The header is reusable and reversible; protect it like the original password.
     """
 
     def __init__(self, username: str, password: str):
-        self.username = username
-        self.password = password
+        # Match the existing Requests Basic encoding.
+        credentials = f"{username}:{password}".encode("latin-1")
+        self._value = "Basic " + b64encode(credentials).decode("ascii")
 
-    def apply(self, request_kwargs: Dict[str, Any]) -> Dict[str, Any]:
-
-        request_kwargs["auth"] = (self.username, self.password)
-
-        return request_kwargs
+    def authorization(self, method, url, headers, body):
+        """Return the Basic header value derived from the supplied service credentials."""
+        return self._value

@@ -3,7 +3,7 @@
 This document explains the logging configuration used by the test suite, how to control verbosity and structure, and
 recommended settings for local development and CI.
 
-See `EcommerceAPItest/src/utilities/custom_logger.py` for the authoritative implementation.
+See [custom_logger.py](../../EcommerceAPI/src/utils/custom_logger.py) for the authoritative implementation.
 
 ---
 
@@ -14,7 +14,7 @@ The framework exposes two complementary logging surfaces:
 - **Console** (human)
   - Pytest's live-logging is the single console emitter during test runs.
   - Console formatting is readable and includes worker and test context (nodeid, correlation_id) when a test is active.
-  - Messages are redacted (when enabled) before any handler sees them.
+  - The framework console formatter masks recognized credential fields in messages and appended exception text, including previously formatted tracebacks. Keep credentials out of log calls and exceptions because other handlers can observe the original record.
   - xdist worker stdout/stderr is not forwarded to the controller terminal; use the worker files for full details.
 
 - **Structured JSONL file output** (optional, CI-friendly)
@@ -308,6 +308,7 @@ def test_dump_handlers():
 🎯 Best practices
 --------------
 - Keep `REDACT_SENSITIVE_FIELDS=true` in CI.
+- API protocol events omit query strings, credential headers and remote error bodies. Enabling REST payload logging still masks recognized credential fields recursively. Allure attaches the structured log file only when redaction is enabled.
 - Only enable `LOG_PAYLOADS=true` for targeted debugging runs and prefer to enable it for failed-run artifact collection only.
 - Use `ENABLE_STRUCTURED_LOGS=true` in CI to retain machine-readable artifacts and upload them as build artifacts for post-mortem analysis.
 
@@ -315,4 +316,4 @@ def test_dump_handlers():
 
 📚 Reference
 ---------
-See `EcommerceAPItest/src/utilities/custom_logger.py` for the implementation details and the exact list of redacted keys and JSON extras.
+See [custom_logger.py](../../EcommerceAPI/src/utils/custom_logger.py) for the implementation details and the exact list of redacted keys and JSON extras.

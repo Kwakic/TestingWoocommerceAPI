@@ -37,7 +37,6 @@ dependencies = [
   "python-dotenv>=1.1.1",      # Load environment variables
   "Jinja2>=3.1.6",             # Templating engine
   "jsonschema>=4.23.0",        # JSON schema validation
-  "requests-oauthlib>=2.0.0",  # OAuth wrapper for requests
   "oauthlib>=3.2.2",           # OAuth support
   "WooCommerce>=3.0.0",        # WooCommerce API client
   "rich>=14.0.0"               # Pretty terminal output

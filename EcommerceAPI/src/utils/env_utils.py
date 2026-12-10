@@ -51,6 +51,8 @@ def load_profile_dotenv(
         for name in tuple(os.environ):
             if name.startswith(("DB_", "WC_", "WP_ADMIN_", "UI_")) or name in {
                 "GRAPHQL_URL",
+                "GRAPHQL_AUTH_TYPE",
+                "AUTH_TYPE",
             }:
                 os.environ.pop(name, None)
     load_dotenv(dotenv_path=env_path, override=(profile == "local"))

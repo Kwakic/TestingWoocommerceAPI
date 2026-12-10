@@ -204,14 +204,9 @@ Lowest layer.
 
 Responsibilities:
 
-- Send HTTP request
-- Return raw `requests.Response`
-
-Does NOT:
-
-- parse JSON
-- validate responses
-- retry requests
+- Own a pooled Requests session with connect and read timeouts.
+- Prepare each attempt, apply the supplied strategy, and execute eligible retries.
+- Buffer the final exchange as `HttpResponse`. Tests and validators inspect its status and data.
 
 
 ------------------------------------------------------------------
@@ -222,15 +217,15 @@ Orchestrates the full request lifecycle.
 Responsibilities:
 
 - build URL
-- apply retry/backoff
+- supply the retry policy and service identity
 - structured logging
-- convert raw response → HttpResponse
+- return the transport's buffered `HttpResponse`
 
 
 ------------------------------------------------------------------
 ## HttpResponse
 
-Safe wrapper around `requests.Response`.
+Buffered response shared by transport implementations. See the [API client guide](../development/README_API_CLIENT.md).
 
 Provides:
 

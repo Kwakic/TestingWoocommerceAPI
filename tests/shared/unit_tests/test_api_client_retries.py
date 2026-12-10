@@ -1,82 +1,90 @@
-"""Unit tests for APIClient retry safety and server-provided retry delays."""
+"""Exercise replay decisions through the public REST client with no network I/O."""
 
-from types import SimpleNamespace
+from datetime import datetime, timezone
 from unittest.mock import Mock
 
 import pytest
 import requests
 
+from EcommerceAPI.src.auth.basic_auth import BasicAuth
 from EcommerceAPI.src.clients.api_client import APIClient
-from EcommerceAPI.src.core.request_context import RequestContext
+from EcommerceAPI.src.core.retry import RetryPolicy
 
 pytestmark = [pytest.mark.shared, pytest.mark.unit, pytest.mark.pr]
 
 
-def _make_client() -> APIClient:
-    auth_strategy = Mock()
-    auth_strategy.apply.side_effect = lambda request_kwargs: request_kwargs
-
-    client = APIClient(
-        base_url="https://example.test/wp-json/wc/v3",
-        retries=3,
-        backoff=1,
-        auth_strategy=auth_strategy,
-    )
-    client.http_client = Mock()
-    return client
-
-
-def _context(method: str) -> RequestContext:
-    return RequestContext(
-        method=method,
-        url="https://example.test/wp-json/wc/v3/customers",
-        headers={"Content-Type": "application/json"},
-        json={"email": "customer@example.test"},
-    )
-
-
-def test_post_response_is_not_retried(monkeypatch):
-    client = _make_client()
-    response = SimpleNamespace(status_code=503, headers={})
-    client.http_client.request.return_value = response
+@pytest.fixture
+def sending(monkeypatch):
+    sender = Mock()
     sleep = Mock()
-    monkeypatch.setattr("EcommerceAPI.src.clients.api_client.time.sleep", sleep)
+    monkeypatch.setattr(requests.Session, "request", sender)
+    monkeypatch.setattr("EcommerceAPI.src.core.http_client.time.sleep", sleep)
+    monkeypatch.setattr("EcommerceAPI.src.core.http_client.uniform", lambda *_: 0.0)
+    with APIClient(
+        "https://example.test", backoff=1, auth_strategy=BasicAuth("test", "test")
+    ) as client:
+        yield client, sender, sleep
 
-    result = client._request_with_backoff(_context("POST"))
 
-    assert result is response
-    client.http_client.request.assert_called_once()
+def buffered(status, **headers):
+    response = requests.Response()
+    response.status_code = status
+    response.headers.update(headers)
+    response.url = "https://example.test/items"
+    response._content = b"{}"
+    response._content_consumed = True
+    return response
+
+
+def test_post_response_is_not_retried(sending):
+    client, send, sleep = sending
+    send.return_value = buffered(503)
+    assert client.post("items", {}).status_code == 503
+    send.assert_called_once()
     sleep.assert_not_called()
 
 
-def test_post_network_error_is_not_retried(monkeypatch):
-    client = _make_client()
-    error = requests.ConnectionError("connection dropped")
-    client.http_client.request.side_effect = error
-    sleep = Mock()
-    monkeypatch.setattr("EcommerceAPI.src.clients.api_client.time.sleep", sleep)
-
-    with pytest.raises(requests.ConnectionError, match="connection dropped"):
-        client._request_with_backoff(_context("POST"))
-
-    client.http_client.request.assert_called_once()
+def test_post_network_error_is_not_retried(sending):
+    client, send, sleep = sending
+    send.side_effect = requests.ConnectionError("error containing a private URL")
+    with pytest.raises(requests.ConnectionError) as error:
+        client.post("items", {})
+    assert "private URL" not in str(error.value)
+    send.assert_called_once()
     sleep.assert_not_called()
 
 
-def test_get_retries_429_after_retry_after_delay(monkeypatch):
-    client = _make_client()
-    rate_limited = SimpleNamespace(
-        status_code=429,
-        headers={"Retry-After": "5"},
-    )
-    success = SimpleNamespace(status_code=200, headers={})
-    client.http_client.request.side_effect = [rate_limited, success]
-    sleep = Mock()
-    monkeypatch.setattr("EcommerceAPI.src.clients.api_client.time.sleep", sleep)
-    monkeypatch.setattr("EcommerceAPI.src.clients.api_client.uniform", lambda *_: 0.0)
-
-    result = client._request_with_backoff(_context("GET"))
-
-    assert result is success
-    assert client.http_client.request.call_count == 2
+def test_get_retries_429_after_retry_after_delay(sending):
+    client, send, sleep = sending
+    send.side_effect = [buffered(429, **{"Retry-After": "5"}), buffered(200)]
+    assert client.get("items").status_code == 200
+    assert send.call_count == 2
     sleep.assert_called_once_with(5.0)
+
+
+@pytest.mark.parametrize(
+    ("method", "status", "attempt", "value", "expected"),
+    [
+        ("GET", 503, 1, "Tue, 08 Dec 2026 10:00:06 GMT", 6),
+        ("GET", 503, 1, "99999", None),
+        ("GET", 503, 1, "invalid", 2),
+        ("GET", 500, 1, "10", 2),
+        ("GET", 401, 1, "5", None),
+        ("DELETE", 429, 3, "5", None),
+        ("PATCH", 503, 1, "5", None),
+    ],
+)
+def test_retry_policy(method, status, attempt, value, expected):
+    now = datetime(2026, 12, 8, 10, tzinfo=timezone.utc)
+    assert (
+        RetryPolicy().delay(
+            method,
+            attempt,
+            status,
+            {"retry-after": value},
+            elapsed=0,
+            jitter=0,
+            now=now,
+        )
+        == expected
+    )

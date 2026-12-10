@@ -60,7 +60,7 @@ from jsonschema import validate
 
 from EcommerceAPI.src.utils.credentials_utility import get_wc_api_keys
 from EcommerceAPI.src.clients.api_client import APIClient
-from EcommerceAPI.src.auth.base_auth import AuthStrategy
+from EcommerceAPI.src.auth.oauth1_auth import OAuth1Auth
 from EcommerceAPI.src.metadata.entity_metadata import discover_framework_entities
 from tests.shared.contracts.rest.error_schema import error_schema
 
@@ -77,25 +77,6 @@ pytestmark = [
 
 # ------------------------------------------------------------------
 # Test authentication strategy
-# ------------------------------------------------------------------
-class InvalidOAuthStrategy(AuthStrategy):
-    """
-    Test-only authentication strategy used to simulate invalid OAuth credentials.
-
-    This overrides the framework's default OAuth strategy and injects
-    intentionally invalid keys into the request.
-    """
-
-    def __init__(self, key: str, secret: str):
-        from requests_oauthlib import OAuth1
-
-        self.oauth = OAuth1(key, secret)
-
-    def apply(self, request_kwargs):
-        request_kwargs["auth"] = self.oauth
-        return request_kwargs
-
-
 # ------------------------------------------------------------------
 # Framework entity discovery
 #
@@ -145,7 +126,7 @@ METHOD_MATRIX = [
     ],
 )
 def test_authentication_rejects_invalid_credentials(
-    api_client,
+    api_base_url,
     entity,
     method,
     needs_id,
@@ -197,16 +178,6 @@ def test_authentication_rejects_invalid_credentials(
         expected_message = "Invalid signature - provided signature does not match."
 
     # --------------------------------------------------------------
-    # Create isolated API client with invalid credentials
-    # --------------------------------------------------------------
-
-    base_url = api_client.base_url
-
-    test_client = APIClient(
-        base_url, auth_strategy=InvalidOAuthStrategy(invalid_key, invalid_secret)
-    )
-
-    # ------------------------------------------------------------------
     # Build the endpoint under test.
     #
     # PUT and DELETE require a resource identifier.
@@ -238,14 +209,16 @@ def test_authentication_rejects_invalid_credentials(
     # Execute request dynamically
     # --------------------------------------------------------------
 
-    method_func = getattr(test_client, method)
-    response = method_func(**kwargs)
+    with APIClient(
+        api_base_url, auth_strategy=OAuth1Auth(invalid_key, invalid_secret)
+    ) as client:
+        response = getattr(client, method)(**kwargs)
 
     logger.info(
-        "%s %s → invalid key=%s",
+        "%s %s → credential case=%s",
         method.upper(),
         endpoint,
-        invalid_key,
+        auth_variant,
     )
 
     # --------------------------------------------------------------

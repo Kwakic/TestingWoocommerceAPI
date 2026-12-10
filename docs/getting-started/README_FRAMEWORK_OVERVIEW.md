@@ -180,7 +180,7 @@ For full developer setup, see [Developer Onboarding](README_QA_DEVELOPER_ONBOARD
   - Schema validation runs per-test (via `APIClient` and helper assertions) — not just in preflight.
 
 - Helpers & fixtures
-  - `APIClient` — central HTTP client with retries, OAuth1, schema validation, and structured logging hooks.
+  - `APIClient` — REST client that supplies the service identity and retry policy, logs request metadata and returns a buffered response. Tests and validators own schema checks.
   - Helper classes (e.g., `CustomersHelper`) encapsulate API operations and domain assertions.
   - Factory fixtures like `create_valid_customer` validate responses by default and register created resources for teardown.
 
@@ -229,8 +229,7 @@ details or development guidance.
 
 ## 🌐 GraphQL at a Glance
 
-GraphQL is part of the framework's API testing capabilities, but it is kept
-separate from the REST authentication and protocol pipeline.
+GraphQL and REST have separate protocol clients and service identities. Both use the shared transport contract and authentication resolver.
 
 ```text
                     API TESTING

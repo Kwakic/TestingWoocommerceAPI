@@ -1,44 +1,32 @@
+"""Synchronous GraphQL over the shared buffered transport."""
+
 import logging
 import re
-import time
 
-from EcommerceAPI.src.core.http_client import HttpClient
-from EcommerceAPI.src.core.graphql_response import GraphQLResponse
 from EcommerceAPI.src.auth.base_auth import AuthStrategy
+from EcommerceAPI.src.core.graphql_response import GraphQLResponse
+from EcommerceAPI.src.core.request_context import RequestContext
+from EcommerceAPI.src.core.retry import RetryPolicy
+from EcommerceAPI.src.core.transport import SyncTransport
+from .sync_client import SyncClient
 
 log = logging.getLogger(__name__)
 
 
-class GraphQLClient:
-    """
-    GraphQL client (orchestration layer).
-
-    Responsibilities:
-    - Send GraphQL queries/mutations
-    - Delegate HTTP transport to HttpClient
-    - Convert raw HTTP responses into GraphQLResponse
-    - Apply an (optional) AuthStrategy to outgoing requests
-
-    Notes:
-    - No schema validation
-    - No assertions
-    - No business logic
-    - No GraphQL-specific response validation
-
-    Authentication:
-    - GraphQL auth is intentionally NOT resolved via auth_resolver /
-      auth_factory / AUTH_TYPE — that pipeline is WooCommerce REST's
-      OAuth1 mechanism, which does not authenticate WPGraphQL requests
-      (proven: OAuth1 + Basic Auth with the auth password both fail
-      the createProduct capability check; a WordPress Application
-      Password over Basic Auth is what WPGraphQL actually recognizes).
-      Callers pass in whichever AuthStrategy fits instead.
+class GraphQLClient(SyncClient):
+    """Send GraphQL operations to a complete endpoint URL, including its path.
+    The fixture injects the configured GraphQL identity. Direct construction
+    without a strategy leaves authentication to the underlying session.
     """
 
-    def __init__(self, base_url: str, auth_strategy: AuthStrategy | None = None):
-        self.base_url = base_url
-        self.http = HttpClient()
-        self.auth_strategy = auth_strategy
+    def __init__(
+        self,
+        base_url: str,
+        auth_strategy: AuthStrategy | None = None,
+        *,
+        transport: SyncTransport | None = None,
+    ):
+        super().__init__(base_url, auth_strategy, transport)
 
     @staticmethod
     def _get_operation_info(query: str) -> tuple[str, str]:
@@ -95,98 +83,35 @@ class GraphQLClient:
             f"HTTP request failed with status {status_code}.",
         )
 
-    def execute(
-        self,
-        query: str,
-        variables: dict | None = None,
-    ) -> GraphQLResponse:
+    def execute(self, query: str, variables: dict | None = None) -> GraphQLResponse:
+        """POST the document and variables once and project the GraphQL envelope.
+        Mutations may change state, so a failed exchange is never replayed here.
+        HTTP errors and GraphQL errors remain available to assertions; failures
+        to obtain any HTTP response propagate from the transport.
         """
-        Execute a GraphQL query or mutation.
-
-        Args:
-            query:
-                GraphQL query or mutation string.
-
-            variables:
-                Optional GraphQL variables.
-
-        Returns:
-            GraphQLResponse:
-                Structured GraphQL response.
-        """
-
-        payload = {
-            "query": query,
-            "variables": variables or {},
-        }
-
-        request_kwargs = {
-            "method": "POST",
-            "url": self.base_url,
-            "json": payload,
-        }
-
-        if self.auth_strategy:
-            request_kwargs = self.auth_strategy.apply(request_kwargs)
-
-        start = time.perf_counter()
-
-        response = self.http.request(**request_kwargs)
-
-        elapsed = time.perf_counter() - start
-
-        graphql_response = GraphQLResponse.from_http_requests(
-            response=response,
-            elapsed=elapsed,
+        request = RequestContext(
+            "POST", self.base_url, json={"query": query, "variables": variables or {}}
         )
-
-        operation_type, operation_name = self._get_operation_info(query)
-
-        if graphql_response.status_code >= 400:
-            error_message = self._get_http_error_message(graphql_response.status_code)
-
-            log.error(
-                "❌ GraphQL request failed → HTTP %s (completed in %.2fs)",
-                graphql_response.status_code,
-                elapsed,
-            )
-            log.error("   %s", error_message)
-            log.error("   Endpoint: %s", graphql_response.url)
-
-        elif graphql_response.errors:
-            log.error(
-                "❌ GraphQL %s %s → HTTP %s (completed in %.2fs)",
-                operation_type,
-                operation_name,
-                graphql_response.status_code,
-                elapsed,
-            )
-
-            for error in graphql_response.errors:
-                if isinstance(error, dict):
-                    message = error.get("message", error)
-                    path = error.get("path")
-
-                    log.error("   GraphQL error: %s", message)
-
-                    # GraphQL errors may identify the response field where
-                    # execution failed. Include it when available because it
-                    # makes generic messages such as "Internal server error"
-                    # much more useful when diagnosing a failed mutation.
-                    if path:
-                        log.error(
-                            "   GraphQL error path: %s",
-                            " → ".join(map(str, path)),
-                        )
-                else:
-                    log.error("   GraphQL error: %s", error)
-        else:
-            log.info(
-                "🔷 GraphQL %s %s → HTTP %s (completed in %.2fs)",
-                operation_type,
-                operation_name,
-                graphql_response.status_code,
-                elapsed,
-            )
-
-        return graphql_response
+        http = self.transport.send(
+            request, self.auth_strategy, RetryPolicy(max_attempts=1)
+        )
+        result = GraphQLResponse.from_http_response(http)
+        operation, name = self._get_operation_info(query)
+        log.log(
+            logging.INFO if result.ok else logging.ERROR,
+            "GraphQL %s %s → HTTP %d (%.3fs), errors=%d",
+            operation,
+            name,
+            result.status_code,
+            result.elapsed,
+            len(result.errors),
+            extra={
+                "method": "POST",
+                "status": result.status_code,
+                "duration": result.elapsed,
+                "event": "request.response",
+            },
+        )
+        if result.status_code >= 400:
+            log.error("%s", self._get_http_error_message(result.status_code))
+        return result

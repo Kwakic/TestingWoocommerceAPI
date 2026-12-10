@@ -1,83 +1,35 @@
-"""
-Authentication Strategy Interface - Base Class.
-
-This module defines the contract used by the framework to apply authentication to outgoing HTTP requests.
-
-Design principle:
-----------------------------
-Authentication must be PLUGGABLE and NOT embedded inside APIClient
-or HttpClient.
-
-Each authentication implementation modifies request arguments
-(headers, auth object, certificates, etc.) before the request is sent.
-
-Supported implementations may include:
-    - OAuth1
-    - OAuth2
-    - JWT
-    - Basic Auth
-    - HMAC
-    - mTLS
-
-Example:
-       JWT: headers["Authorization"] = f"Bearer {self.token}"
-       Basic: request_kwargs["auth"] = (self.username, self.password)
-       OAuth1: request_kwargs["auth"] = self.oauth
-
-    The factory simply selects which strategy to use:
-       - auth_type = settings.AUTH_TYPE.lower()
-
-    Then returns the proper strategy:
-    if auth_type == "oauth1":
-        return OAuth1Auth()
-
-Authentication must be controlled by configuration, not by the client.
-
-The flow:
-
-runtime_config
-      │
-      ▼
-auth_resolver
-      │
-      ▼
-auth_factory
-      │
-      ▼
-AuthStrategy
-      │
-      ▼
-APIClient
-      │
-      ▼
-HttpClient
-      │
-      ▼
-requests
-
-"""
+"""HTTP-independent service credentials and prepared-request signing contract."""
 
 from abc import ABC, abstractmethod
-from typing import Dict, Any
+from collections.abc import Mapping
+from dataclasses import dataclass, field
+
+
+@dataclass(frozen=True)
+class ServiceIdentity:
+    """Credentials selected for one service before constructing its strategy.
+    identifier and secret are private inputs. Only the mechanism is shown in repr.
+    """
+
+    method: str
+    identifier: str = field(repr=False)
+    secret: str = field(repr=False)
 
 
 class AuthStrategy(ABC):
-    """
-    Base authentication strategy.
-
-    Implementations modify request kwargs
-    before they are sent to the HTTP client.
+    """Supply the Authorization header for one prepared attempt on either protocol.
+    Implementations receive ordinary Python values, with credential lookup and
+    connection ownership handled by the integration and transport respectively.
     """
 
     @abstractmethod
-    def apply(self, request_kwargs: Dict[str, Any]) -> Dict[str, Any]:
+    def authorization(
+        self,
+        method: str,
+        url: str,
+        headers: Mapping[str, str],
+        body: bytes | str | None,
+    ) -> str:
+        """Return a header value for the exact method, encoded URL, headers and body.
+        The adapter installs the returned value on that attempt. Never log the result.
         """
-        Apply authentication configuration to request arguments.
-
-        Args:
-            request_kwargs: dictionary of arguments passed to requests
-
-        Returns:
-            Updated request kwargs
-        """
-        pass

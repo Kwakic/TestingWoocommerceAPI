@@ -32,10 +32,10 @@ team to evolve its own performance benchmarks independently.
 from __future__ import annotations
 
 import logging
-import requests
 import time
 from typing import Any, Dict, Optional, Tuple
-from urllib.parse import urlencode
+from urllib.parse import urlencode, urlsplit
+from EcommerceAPI.src.utils.custom_logger import redact_obj
 
 from EcommerceAPI.src.clients.api_client import APIClient
 from EcommerceAPI.src.utils.exceptions import (
@@ -61,13 +61,14 @@ def build_display_endpoint(
     products?orderby=price
     """
 
+    endpoint = urlsplit(endpoint).path
     if not params:
         return endpoint
 
     try:
-        return f"{endpoint}?{urlencode(params, doseq=True)}"
+        return f"{endpoint}?{urlencode(redact_obj(params, force=True), doseq=True)}"
     except (TypeError, ValueError):
-        return f"{endpoint}?{params!r}"
+        return endpoint
 
 
 def measure_get_response_time(
@@ -127,12 +128,7 @@ def measure_get_response_time(
 
         return duration, None
 
-    except (
-        SchemaValidationError,
-        UnexpectedStatusCodeError,
-        APIRequestException,
-        requests.RequestException,
-    ):
+    except OSError:
 
         duration = time.perf_counter() - start
 
