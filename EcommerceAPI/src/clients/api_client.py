@@ -1,20 +1,15 @@
 """Synchronous REST client. HTTP error responses remain available to assertions."""
 
-import logging
 import warnings
-from urllib.parse import urlsplit
 
 from EcommerceAPI.src.auth.auth_resolver import resolve_auth
 from EcommerceAPI.src.auth.base_auth import AuthStrategy
 from EcommerceAPI.src.core.http_client import HttpClient
 from EcommerceAPI.src.core.http_response import HttpResponse
-from EcommerceAPI.src.core.request_context import RequestContext
 from EcommerceAPI.src.core.retry import RetryPolicy
 from EcommerceAPI.src.core.transport import SyncTransport
-from EcommerceAPI.src.utils.custom_logger import is_include_payloads, redact_obj
+from .protocols import rest_request, log_rest_response
 from .sync_client import SyncClient
-
-logger = logging.getLogger(__name__)
 
 
 class APIClient(SyncClient):
@@ -44,18 +39,6 @@ class APIClient(SyncClient):
             transport,
         )
 
-    def _context(self, method, endpoint, params, payload, headers):
-        if not endpoint:
-            raise ValueError("API endpoint is required")
-        url = f"{self.base_url.rstrip('/')}/{endpoint.lstrip('/')}"
-        return RequestContext(
-            method.upper(),
-            url,
-            headers or {"Content-Type": "application/json"},
-            params,
-            payload,
-        )
-
     def request(
         self, method: str, endpoint: str, *, params=None, payload=None, headers=None
     ) -> HttpResponse:
@@ -63,26 +46,9 @@ class APIClient(SyncClient):
         Pass query filters in params and a JSON value in payload. Inspect status_code
         before using response.json. A network failure raises a transport exception.
         """
-        ctx = self._context(method, endpoint, params, payload, headers)
+        ctx = rest_request(self.base_url, method, endpoint, params, payload, headers)
         response = self.transport.send(ctx, self.auth_strategy, self.policy)
-        route = urlsplit(ctx.url).path
-        extra = {
-            "event": "request.response",
-            "method": ctx.method,
-            "endpoint": route,
-            "status": response.status_code,
-            "duration": response.elapsed,
-        }
-        if is_include_payloads() and payload is not None:
-            extra["payload"] = redact_obj(payload, force=True)
-        logger.info(
-            "%s %s → HTTP %d (%.3fs)",
-            ctx.method,
-            route,
-            response.status_code,
-            response.elapsed,
-            extra=extra,
-        )
+        log_rest_response(ctx, payload, response)
         return response
 
     def request_raw(
@@ -100,7 +66,7 @@ class APIClient(SyncClient):
         transport = self.transport
         if not isinstance(transport, HttpClient):
             raise TypeError("request_raw() requires the legacy Requests transport")
-        ctx = self._context(method, endpoint, params, payload, headers)
+        ctx = rest_request(self.base_url, method, endpoint, params, payload, headers)
         return transport.send_raw(ctx, self.auth_strategy, self.policy)
 
     def get(

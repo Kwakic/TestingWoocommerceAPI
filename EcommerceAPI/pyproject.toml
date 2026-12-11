@@ -37,6 +37,8 @@ dependencies = [
   "python-dotenv>=1.1.1",      # Load environment variables
   "Jinja2>=3.1.6",             # Templating engine
   "jsonschema>=4.23.0",        # JSON schema validation
+  "httpx>=0.28.1,<0.29",
+  "multidict>=6,<7",             # Case-insensitive HTTP field names across adapters
   "oauthlib>=3.2.2",           # OAuth support
   "WooCommerce>=3.0.0",        # WooCommerce API client
   "rich>=14.0.0"               # Pretty terminal output
@@ -59,7 +61,8 @@ classifiers = [
 # =========================
 [project.optional-dependencies]
 dev = [
-  "pytest>=8.3.5",             # Core testing framework
+  "pytest-asyncio>=1.2,<2",
+  "pytest>=8.4",             # Core testing framework
   "allure-pytest",             # Allure pytest adapter (replaces pytest-html)
   "pytest-metadata>=3.1.1",    # Metadata for pytest reports
   "pytest-xdist[psutil]",      # Parallel tests; psutil selects available physical CPU cores for -n auto

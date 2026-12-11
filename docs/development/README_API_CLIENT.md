@@ -1,18 +1,50 @@
 # API client architecture and request flow
 
-REST and GraphQL clients accept a synchronous transport through the optional `transport=` argument. The default implementation uses a pooled Requests session. The target is HTTPX for both execution modes. This stage establishes the synchronous contracts that future adapters must satisfy.
+Synchronous REST and GraphQL use a pooled Requests adapter during migration. Their async counterparts use HTTPX. Both paths use the same request construction, prepared authentication, retry decisions, response models and protocol reporting.
 
 ```mermaid
 flowchart LR
-    F["Pytest fixtures and service identity"] --> R["APIClient"]
-    F --> G["GraphQLClient"]
-    R --> T["SyncTransport.send(request, auth, policy)"]
-    G --> T
-    T --> H["Requests session and prepared-request auth"]
-    H --> B["Buffered HttpResponse"]
-    B --> V["REST tests and validators"]
-    B --> Q["GraphQLResponse with data and errors"]
+    F["Fixtures resolve a service identity"] --> S["APIClient / GraphQLClient"]
+    F --> A["AsyncAPIClient / AsyncGraphQLClient"]
+    S --> T["SyncTransport · Requests session"]
+    A --> H["AsyncTransport · HTTPX AsyncClient"]
+    T --> B["Buffered HttpResponse"]
+    H --> B
+    B --> V["REST assertions"]
+    B --> Q["GraphQLResponse · data and errors"]
 ```
+
+## Using async clients
+
+Install the checkout's developer dependencies with `python -m pip install -e "./EcommerceAPI[dev]"`. Mark the test with `pytest.mark.asyncio` and await the fixture client. The fixture identity comes from the same resolver used for synchronous tests. The async REST fixture does not probe administrator readiness. Request the existing ownership fixture when creating test data.
+
+```python
+import asyncio
+import pytest
+
+
+@pytest.mark.asyncio
+async def test_two_collections(async_api_client):
+    async with asyncio.TaskGroup() as group:
+        products = group.create_task(async_api_client.get("products", {"per_page": 1}))
+        orders = group.create_task(async_api_client.get("orders", {"per_page": 1}))
+    for task in (products, orders):
+        response = task.result()
+        assert response.status_code == 200
+        assert "json" in response.headers["Content-Type"]
+```
+
+Each async fixture owns a pool for one test on that test's event loop. Direct callers use `async with AsyncAPIClient(url, strategy)` inside a running loop. For an injected `HttpxAsyncTransport(max_concurrency=2)`, the creator awaits `aclose()` after all borrowers finish. Share it only within one identity and loop. Each pool permits four simultaneous attempts by default. Multiply that limit by active pools and xdist workers when budgeting load on the target.
+
+The executor releases its concurrency slot before awaiting retry backoff. Cancellation propagates to the caller. Await or cancel and join child tasks before leaving the fixture. The explicit HTTPX connect, read, write and pool timeouts are 5, 30, 30 and 5 seconds respectively. Time queued at the application concurrency limit is outside HTTPX's pool timeout. A test can set an end-to-end deadline with `asyncio.timeout()`. Redirects and ambient proxy configuration are disabled by default on the async adapter. Supply the intended endpoint directly.
+
+`await async_graphql_client.execute(document, variables)` sends one POST and returns the same GraphQL projection as the synchronous client. HTTP header lookups are case-insensitive across both backends. Use `dict(response.headers)` for JSON serialization. For writes, register the returned database ID immediately with `shared_api_resources["register_resource"]`. After explicitly verifying deletion, call `mark_resource_deleted` so teardown skips a second delete. See the [owned product example](../../tests/products/api/test_async_product_lifecycle.py).
+
+## Verifying async runs
+
+Use the JUnit test case's `ecommerce_correlation_id` and `ecommerce_worker_id` to locate the matching request events in that run's structured JSONL. Allure's ordinary captured log is human-readable and may omit these fields. The default `KEEP_STRUCTURED_RUNS=1` retains the newest complete run under a log directory. When comparing offline, xdist and final checks, set separate `LOG_DIR` paths or increase retention before the first run.
+
+The ownership fixture survives an individual async test failure and can use its own synchronous client during normal pytest teardown. This also covers a handled interrupt after registration. A killed worker cannot execute its in-memory finalizers. A create whose response is lost before its ID is registered also falls outside this guarantee.
 
 ## Component responsibilities
 

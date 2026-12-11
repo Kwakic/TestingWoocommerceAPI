@@ -2,6 +2,8 @@
 
 from dataclasses import dataclass, field
 from typing import Any
+from collections.abc import Mapping
+from multidict import CIMultiDict
 
 
 @dataclass
@@ -13,12 +15,17 @@ class HttpResponse:
     """
 
     status_code: int
-    headers: dict[str, str] = field(repr=False)
+    headers: Mapping[str, str] = field(repr=False)
     json: Any = field(repr=False)
     text: str = field(repr=False)
     url: str = field(repr=False)
     elapsed: float
     content: bytes | None = field(default=None, repr=False)
+
+    def __post_init__(self):
+        """Keep header lookups case-insensitive, including for injected test responses."""
+        if not isinstance(self.headers, CIMultiDict):
+            self.headers = CIMultiDict(self.headers)
 
     @classmethod
     def from_buffered(cls, response, elapsed: float) -> "HttpResponse":
@@ -32,7 +39,7 @@ class HttpResponse:
             parsed = None
         return cls(
             status_code=response.status_code,
-            headers=dict(response.headers),
+            headers=response.headers,
             json=parsed,
             text=response.text,
             url=str(response.url),

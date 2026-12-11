@@ -27,3 +27,17 @@ class SyncTransport(Protocol):
     def close(self) -> None:
         """Release the connection pool and other resources owned by this adapter."""
         ...
+
+
+class AsyncTransport(Protocol):
+    """Awaitable equivalent of SyncTransport using the same buffered exchange."""
+
+    async def send(
+        self, request: RequestContext, auth: AuthStrategy | None, policy: RetryPolicy
+    ) -> HttpResponse:
+        """Return the buffered exchange or propagate cancellation or an I/O failure."""
+        ...
+
+    async def aclose(self) -> None:
+        """Release resources on their owning loop after sends have completed."""
+        ...

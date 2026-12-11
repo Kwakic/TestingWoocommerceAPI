@@ -26,6 +26,7 @@ pytest_plugins = [
     # -----------------------
     "EcommerceAPI.plugins.api.shared_api",
     "EcommerceAPI.plugins.api.shared_graphql",
+    "EcommerceAPI.plugins.api.shared_async",
     "EcommerceAPI.plugins.api.customers",
     "EcommerceAPI.plugins.api.products",
     "EcommerceAPI.plugins.api.orders",

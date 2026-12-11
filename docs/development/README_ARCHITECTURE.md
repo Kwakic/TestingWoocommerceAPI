@@ -782,8 +782,7 @@ tests/shared/contracts/graphql/
 ---
 ## 🔗 REST and GraphQL — Architecture Summary
 
-REST and GraphQL use the same low-level HTTP transport but have separate
-protocol clients:
+REST and GraphQL share a sending contract for each execution mode. The diagram shows synchronous execution. Async clients use the same protocol builders and response projection with `AsyncTransport.send` and a loop-local HTTPX pool. See the [async lifecycle and concurrency example](README_API_CLIENT.md#using-async-clients).
 
 ```text
                          API TESTS

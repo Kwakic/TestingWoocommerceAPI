@@ -498,6 +498,7 @@ TestEcommerceAPI
 │   │   │   ├── customers.py
 │   │   │   ├── orders.py
 │   │   │   ├── products.py
+│   │   │   ├── shared_async.py
 │   │   │   ├── shared_api.py
 │   │   │   └── shared_graphql.py
 │   │   ├── README_plugins.md
@@ -522,6 +523,8 @@ TestEcommerceAPI
 │   │   │   └── oauth2_auth.py
 │   │   ├── clients
 │   │   │   ├── __init__.py
+│   │   │   ├── async_client.py
+│   │   │   ├── protocols.py
 │   │   │   ├── api_client.py
 │   │   │   ├── graphql_client.py
 │   │   │   └── sync_client.py
@@ -545,6 +548,9 @@ TestEcommerceAPI
 │   │   │   ├── orders
 │   │   │   ├── products
 │   │   │   └── __init__.py
+│   │   ├── transports
+│   │   │   ├── __init__.py
+│   │   │   └── httpx_async.py
 │   │   ├── integrations
 │   │   │   ├── __init__.py
 │   │   │   └── woocommerce.py
