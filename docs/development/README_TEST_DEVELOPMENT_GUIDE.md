@@ -307,7 +307,7 @@ assert response.status_code == 200
 assert isinstance(response.json, list)
 ```
 
-The deprecated `request_raw()` remains available for legacy Requests-specific inspection. See the [migration guide](README_API_CLIENT.md#migrating-native-diagnostics).
+The deprecated `request_raw()` requires an explicitly injected legacy Requests adapter. See the [migration guide](README_API_CLIENT.md#migrating-native-diagnostics).
 
 ### Quick decision table
 
@@ -349,7 +349,7 @@ And the framework layers have clear responsibilities:
 - ✅ Provisioners create real system state from already-prepared creation data
 - ✅ State Provisioners apply already-prepared state to existing resources
 - ✅ Fixtures provide the pytest lifecycle, validate setup, register ownership, and return clean data
-- ❌ `HttpClient` / `APIClient` / API layers do not perform business validation
+- ❌ `HttpxSyncTransport` / `APIClient` / API layers do not perform business validation
 - ✅ `HttpResponse` provides the normalized HTTP response to the layers that need it
 - ✅ Validators validate response/data contracts; they do not fetch data or own HTTP status assertions
 - ✅ Helpers orchestrate API/domain workflows; they do not generate test data or assert
@@ -473,7 +473,7 @@ Fixture
 | `State Builder` | Prepares partial state changes for an existing resource; no network, DB, pytest, or cleanup |
 | `Provisioner` | Takes already-prepared creation data and creates real system state through the domain Helper/API |
 | `State Provisioner` | Applies already-prepared state to an existing resource through the domain Helper/API |
-| `HttpClient` | Prepares requests, owns its pool and timeouts, and executes eligible retries |
+| `HttpxSyncTransport` | Prepares requests, owns its pool and timeouts, and executes eligible retries |
 | `APIClient` | Builds REST contexts, supplies the identity and retry policy, logs the result and returns `HttpResponse` |
 | `HttpResponse` | Parsed and normalized HTTP response object, including response metadata and body |
 | API layer | Endpoint mapping — thin, no business logic |
@@ -616,7 +616,7 @@ The state-preparation path must remain separate from the operation under test.
 If the test is specifically testing a PUT/update operation, that PUT should
 remain visible in the test rather than being hidden inside the state provisioner.
 
-*(Full internals of `HttpClient` / `APIClient` / `HttpResponse` live in `README_API_CLIENT.md`.)*
+*(Full internals of `HttpxSyncTransport` / `APIClient` / `HttpResponse` live in `README_API_CLIENT.md`.)*
 
 ### How a normal test uses the layers
 
@@ -643,7 +643,7 @@ ASSERT
    └── business assertions
 ```
 
-The test does not need to know how `HttpClient` performs retries, timeouts, authentication, or request construction. Those responsibilities belong to the framework layers below the test.
+The test does not need to know how `HttpxSyncTransport` performs retries, timeouts, authentication, or request construction. Those responsibilities belong to the framework layers below the test.
 
 ---
 
@@ -1242,7 +1242,7 @@ assert response.status_code == 200
 assert isinstance(response.json, list)
 ```
 
-The deprecated `request_raw()` remains available for legacy Requests-specific inspection. See the [migration guide](README_API_CLIENT.md#migrating-native-diagnostics).
+The deprecated `request_raw()` requires an explicitly injected legacy Requests adapter. See the [migration guide](README_API_CLIENT.md#migrating-native-diagnostics).
 
 ---
 
@@ -1269,7 +1269,7 @@ A test for GET, PUT, or DELETE may still *use* the fixture during **Arrange** to
 | **PUT — negative** | `response = customer_helper.update_customer(id, invalid_payload, return_http_response=True)` | **Inside the test** |
 | **DELETE — valid deletion** | `response = customer_helper.delete_customer(id, return_http_response=True)` | **Inside the test** |
 | **DELETE — negative** | `response = customer_helper.delete_customer(invalid_id, return_http_response=True)` | **Inside the test** |
-| **Legacy native Requests inspection** | `resp, _ = api_client.request_raw(...)` | **Inside the debugging code** |
+| **Legacy native Requests inspection** | Explicit legacy adapter with `request_raw(...)` | **Inside the debugging code** |
 
 The key rule is deliberately simple:
 
@@ -2020,7 +2020,7 @@ for the persistence comparison and browser access.
 
 **Observability** — already included: structured logging, request duration, error logging. No need for a separate metrics system.
 
-**Retry & timeout** — `APIClient` selects the policy, `RetryPolicy` computes the delay, and `HttpClient` owns timeouts and waiting. Tests don't need to think about either.
+**Retry & timeout** — `APIClient` selects the policy, `RetryPolicy` computes the delay, and `HttpxSyncTransport` owns timeouts and waiting. Tests don't need to think about either.
 
 ---
 
@@ -2056,7 +2056,7 @@ State Builder        → prepare partial state for an existing resource
 Provisioner           → create real system state
 State Provisioner     → establish prerequisite state on an existing resource
 Scenario-specific     → stay in the test when not reusable
-HttpClient            → raw transport
+HttpxSyncTransport            → raw transport
 APIClient             → orchestrate transport
 HttpResponse          → normalized response
 Helper                → domain/API workflow

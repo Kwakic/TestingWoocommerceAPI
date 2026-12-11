@@ -73,12 +73,14 @@ tests/shared/contracts/graphql/
 
 ## 2. 🏛️ Current GraphQL Architecture
 
+For async tests, await `async_graphql_client.execute(document, variables)`. The `shared_async.py` fixture injects the GraphQL identity and owns its HTTPX pool for the test loop. Both clients use `clients/protocols.py` to build the POST and project data and errors.
+
 The fixture resolves the endpoint from the active profile and asks `resolve_auth("graphql")` for its identity. `GRAPHQL_AUTH_TYPE=basic` selects the WordPress user and Application Password. `AUTH_TYPE` selects the REST identity independently. Changing a selector requires a fresh test process. See the [authentication guide](../framework/README_AUTHENTICATION.md#configure-a-checkout).
 
 ```text
 graphql_client fixture → GraphQLClient(endpoint, strategy)
 test → execute(document, variables) → RequestContext (JSON POST)
-     → SyncTransport.send → Requests prepares and authenticates the attempt
+     → SyncTransport.send → HTTPX prepares and authenticates the attempt
      → /graphql → WPGraphQL resolver → HTTP response
      → buffered HttpResponse → GraphQLResponse(data, errors) → test assertions
 ```
@@ -384,7 +386,7 @@ Its responsibilities are intentionally narrow:
 - accept the GraphQL endpoint;
 - accept an optional authentication strategy;
 - execute GraphQL queries and mutations;
-- delegate sending to the injected transport or the default Requests adapter;
+- delegate sending to the injected transport or the default HTTPX adapter;
 - convert the HTTP response into `GraphQLResponse`.
 
 It does not contain:

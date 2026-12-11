@@ -4,7 +4,7 @@ from contextlib import AbstractContextManager
 
 from EcommerceAPI.src.auth.base_auth import AuthStrategy
 from EcommerceAPI.src.core.transport import SyncTransport
-from EcommerceAPI.src.core.http_client import HttpClient
+from EcommerceAPI.src.transports.httpx_sync import HttpxSyncTransport
 
 
 class SyncClient(AbstractContextManager):
@@ -22,7 +22,7 @@ class SyncClient(AbstractContextManager):
         self.base_url = base_url
         self.auth_strategy = auth_strategy
         self._owns_transport = transport is None
-        self._transport = HttpClient() if transport is None else transport
+        self._transport = HttpxSyncTransport() if transport is None else transport
         self._closed = False
 
     @property

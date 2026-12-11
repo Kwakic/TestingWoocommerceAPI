@@ -1,4 +1,9 @@
-"""Loop-local HTTPX connection pool with prepared signing and cancellable retries."""
+"""
+Loop-local HTTPX connection pool with prepared signing and cancellable retries.
+
+Note: A connection pool is a cache of open, reusable network connections kept ready,
+so your application doesn't have to build a brand-new connection from scratch
+for every single request."""
 
 import asyncio
 import logging

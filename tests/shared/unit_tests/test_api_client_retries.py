@@ -4,7 +4,7 @@ from datetime import datetime, timezone
 from unittest.mock import Mock
 
 import pytest
-import requests
+import httpx
 
 from EcommerceAPI.src.auth.basic_auth import BasicAuth
 from EcommerceAPI.src.clients.api_client import APIClient
@@ -17,9 +17,11 @@ pytestmark = [pytest.mark.shared, pytest.mark.unit, pytest.mark.pr]
 def sending(monkeypatch):
     sender = Mock()
     sleep = Mock()
-    monkeypatch.setattr(requests.Session, "request", sender)
-    monkeypatch.setattr("EcommerceAPI.src.core.http_client.time.sleep", sleep)
-    monkeypatch.setattr("EcommerceAPI.src.core.http_client.uniform", lambda *_: 0.0)
+    monkeypatch.setattr(httpx.Client, "send", sender)
+    monkeypatch.setattr("EcommerceAPI.src.transports.httpx_sync.time.sleep", sleep)
+    monkeypatch.setattr(
+        "EcommerceAPI.src.transports.httpx_sync.uniform", lambda *_: 0.0
+    )
     with APIClient(
         "https://example.test", backoff=1, auth_strategy=BasicAuth("test", "test")
     ) as client:
@@ -27,13 +29,12 @@ def sending(monkeypatch):
 
 
 def buffered(status, **headers):
-    response = requests.Response()
-    response.status_code = status
-    response.headers.update(headers)
-    response.url = "https://example.test/items"
-    response._content = b"{}"
-    response._content_consumed = True
-    return response
+    return httpx.Response(
+        status,
+        headers=headers,
+        json={},
+        request=httpx.Request("GET", "https://example.test/items"),
+    )
 
 
 def test_post_response_is_not_retried(sending):
@@ -46,8 +47,8 @@ def test_post_response_is_not_retried(sending):
 
 def test_post_network_error_is_not_retried(sending):
     client, send, sleep = sending
-    send.side_effect = requests.ConnectionError("error containing a private URL")
-    with pytest.raises(requests.ConnectionError) as error:
+    send.side_effect = httpx.ConnectError("error containing a private URL")
+    with pytest.raises(OSError) as error:
         client.post("items", {})
     assert "private URL" not in str(error.value)
     send.assert_called_once()

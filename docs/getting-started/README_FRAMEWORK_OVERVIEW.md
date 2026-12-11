@@ -242,7 +242,7 @@ GraphQL and REST have separate protocol clients and service identities. Both use
               │                     │
               └──────────┬──────────┘
                          │
-                    HttpClient
+                    HttpxSyncTransport
 ```
 
 GraphQL tests are organized in two levels:

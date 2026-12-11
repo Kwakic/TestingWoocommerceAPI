@@ -286,6 +286,6 @@ def customer_api_raw(api_client):
     Notes:
         - ⚠️ Not truly "raw" — still returns HttpResponse.
         - Response includes status_code, JSON, text, headers, etc.
-        - For true raw requests.Response, use APIClient.request_raw()
+        - Use APIClient.request() for portable status, bytes and elapsed seconds.
     """
     return api_client

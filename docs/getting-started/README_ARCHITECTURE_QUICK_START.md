@@ -48,7 +48,7 @@ response model.
 ```text
                          ┌── REST ──────→ APIClient ──────→ HttpResponse
                          │
-HttpClient ──────────────┤
+HttpxSyncTransport ──────────────┤
                          │
                          └── GraphQL ───→ GraphQLClient ──→ GraphQLResponse
 ```
@@ -82,9 +82,9 @@ So the final architecture story becomes:
               │                       │
               └───────────┬───────────┘
                           │
-                     HttpClient
+                     HttpxSyncTransport
                           │
-                   requests.Session
+                   httpx.Client
                           │
                        Server
 ```
@@ -132,7 +132,7 @@ For the complete UI architecture, see:
 The following flow describes the REST API execution path, including the
 current valid-test-data lifecycle.
 
-GraphQL uses the same low-level `HttpClient` transport but has its own
+GraphQL uses the same low-level `HttpxSyncTransport` transport but has its own
 `GraphQLClient` and `GraphQLResponse` layers.
 
 ### Valid setup + operation under test
@@ -160,13 +160,13 @@ Fixture
         ↓
      APIClient
         ↓
-     HttpClient
+     HttpxSyncTransport
         ↓
-     requests.Session
+     httpx.Client
         ↓
      🌐 Server
         ↓
-     requests.Response
+     httpx.Response
         ↓
      HttpResponse
         ↓
@@ -179,7 +179,7 @@ Fixture
         ▼
      Test operation
         ↓
-     Helper → API → APIClient → HttpClient
+     Helper → API → APIClient → HttpxSyncTransport
         ↓
      HttpResponse
         ↓
@@ -199,12 +199,12 @@ testing.
 ------------------------------------------------------------------
 # 📦 Key Framework Components
 
-## HttpClient
+## HttpxSyncTransport
 Lowest layer.
 
 Responsibilities:
 
-- Own a pooled Requests session with connect and read timeouts.
+- Own a pooled HTTPX client with connect and read timeouts.
 - Prepare each attempt, apply the supplied strategy, and execute eligible retries.
 - Buffer the final exchange as `HttpResponse`. Tests and validators inspect its status and data.
 
@@ -520,7 +520,7 @@ Benefits:
 Factory          → generate valid test data
 Builder          → customize scenario data
 Provisioner      → create real system state
-HttpClient       → send HTTP request
+HttpxSyncTransport       → send HTTP request
 APIClient        → manage REST request lifecycle
 GraphQLClient    → manage GraphQL request lifecycle
 HttpResponse     → represent REST response
@@ -556,7 +556,7 @@ If you are unsure where code belongs:
 | Generate valid test data | Factory |
 | Customize scenario data | Builder |
 | Create real test resource | Provisioner |
-| Send HTTP request | HttpClient |
+| Send HTTP request | HttpxSyncTransport |
 | Manage REST request | APIClient |
 | Manage GraphQL request | GraphQLClient |
 | Wrap REST response | HttpResponse |

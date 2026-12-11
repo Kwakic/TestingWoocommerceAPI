@@ -61,7 +61,7 @@ Your **single source of truth** for learning the framework.
 
 ### What It Does
 - Provides reusable **pytest fixtures** (one per domain: customers, products, orders, coupons)
-- Implements **HTTP transport contract** with a pooled synchronous Requests adapter
+- Implements **HTTP transport contract** with a pooled synchronous and asynchronous HTTPX adapters
 - Defines **API clients** for each business domain
 - Supplies **data validators** & Pydantic models
 - Offers **shared utilities** (logging, DB ops, credentials, etc.)
@@ -85,7 +85,7 @@ EcommerceAPI/
 │   ├── auth/                 ← Authentication strategies
 │   ├── clients/              ← REST and GraphQL client orchestration
 │   ├── configs/              ← Environment and runtime configuration
-│   ├── core/                 ← Transport contract, Requests adapter, retry policy and responses
+│   ├── core/                 ← Transport contract, transitional Requests adapter, retry policy and responses
 │   ├── integrations/         ← Application-specific identity and readiness
 │   ├── entities/             ← Customers, products, orders, coupons
 │   ├── manual_cleanup_scripts/ ← Manual cleanup utilities
@@ -550,7 +550,8 @@ TestEcommerceAPI
 │   │   │   └── __init__.py
 │   │   ├── transports
 │   │   │   ├── __init__.py
-│   │   │   └── httpx_async.py
+│   │   │   ├── httpx_async.py
+│   │   │   └── httpx_sync.py
 │   │   ├── integrations
 │   │   │   ├── __init__.py
 │   │   │   └── woocommerce.py

@@ -10,7 +10,7 @@ from urllib.parse import urlsplit
 from urllib.request import parse_http_list, parse_keqv_list
 
 import pytest
-import requests
+import httpx
 from oauthlib.oauth1 import Client
 
 from EcommerceAPI.plugins.api.shared_api import api_client
@@ -20,7 +20,7 @@ from EcommerceAPI.src.auth.basic_auth import BasicAuth
 from EcommerceAPI.src.auth.oauth1_auth import OAuth1Auth
 from EcommerceAPI.src.clients.api_client import APIClient
 from EcommerceAPI.src.clients.graphql_client import GraphQLClient
-from EcommerceAPI.src.core.http_client import HttpClient
+from EcommerceAPI.src.transports.httpx_sync import HttpxSyncTransport
 from EcommerceAPI.src.core.http_response import HttpResponse
 from EcommerceAPI.src.integrations import woocommerce
 from EcommerceAPI.src.utils import custom_logger
@@ -33,21 +33,19 @@ AUTH = BasicAuth("example", "dummy")
 
 @pytest.fixture
 def wire(monkeypatch):
-    """Capture Requests' final prepared request, after authentication and encoding."""
+    """Capture the default sender's prepared request after encoding and signing."""
     calls = []
 
-    def send(session, request, **kwargs):
+    def send(client, request, **kwargs):
         calls.append(request)
-        response = requests.Response()
-        response.request = request
-        response.url = request.url
-        response.status_code = 401
-        response.headers["X-Test"] = "value"
-        response._content = b"error-body-canary"
-        response._content_consumed = True
-        return response
+        return httpx.Response(
+            401,
+            request=request,
+            headers={"X-Test": "value"},
+            content=b"error-body-canary",
+        )
 
-    monkeypatch.setattr(requests.Session, "send", send)
+    monkeypatch.setattr(httpx.Client, "send", send)
     return calls
 
 
@@ -59,18 +57,13 @@ def test_prepared_oauth_and_response_contract(wire):
             params={"q": ["café +&", None, "x"], "force": True, "absent": None},
             payload={"name": "example"},
         )
-        with pytest.warns(DeprecationWarning, match="request_raw"):
-            raw, elapsed = client.request_raw("GET", "items")
+        second = client.get("items")
     assert resp.status_code == 401 and resp.json is None
-    assert resp.url == wire[0].url and resp.text == "error-body-canary"
-    assert (
-        resp.content == raw.content
-        and resp.headers["X-Test"] == "value"
-        and resp.elapsed >= 0
-    )
-    assert isinstance(raw, requests.Response) and elapsed >= 0
+    assert resp.url == str(wire[0].url) and resp.text == "error-body-canary"
+    assert resp.content == second.content and resp.headers["X-Test"] == "value"
+    assert min(resp.elapsed, second.elapsed) >= 0
     assert urlsplit(resp.url).query == "existing=1&q=caf%C3%A9+%2B%26&q=x&force=True"
-    assert json.loads(wire[0].body) == {"name": "example"}
+    assert json.loads(wire[0].content) == {"name": "example"}
     nonces = []
     for req in wire:
         value = req.headers["Authorization"]
@@ -83,9 +76,11 @@ def test_prepared_oauth_and_response_contract(wire):
             timestamp=fields["oauth_timestamp"],
         )
         headers = dict(req.headers)
-        del headers["Authorization"]
+        del headers["authorization"]
         assert (
-            reference.sign(req.url, req.method, headers=headers)[1]["Authorization"]
+            reference.sign(str(req.url), req.method, headers=headers)[1][
+                "Authorization"
+            ]
             == value
         )
     assert len(set(nonces)) == 2
@@ -147,7 +142,7 @@ def test_graphql_uses_buffered_transport(body, expected_data, ok, caplog):
 
 def test_fixture_closes_on_readiness_failure(monkeypatch, wire):
     close = Mock()
-    monkeypatch.setattr(requests.Session, "close", close)
+    monkeypatch.setattr(httpx.Client, "close", close)
     monkeypatch.setattr(
         "EcommerceAPI.plugins.api.shared_api.resolve_auth", lambda _: AUTH
     )
@@ -161,8 +156,8 @@ def test_fixture_closes_on_readiness_failure(monkeypatch, wire):
 
 def test_pool_ownership(monkeypatch):
     close = Mock()
-    monkeypatch.setattr(requests.Session, "close", close)
-    sender = HttpClient()
+    monkeypatch.setattr(httpx.Client, "close", close)
+    sender = HttpxSyncTransport()
     with APIClient(URL, auth_strategy=AUTH, transport=sender):
         pass
     close.assert_not_called()

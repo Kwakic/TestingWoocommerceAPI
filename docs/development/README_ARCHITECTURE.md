@@ -26,6 +26,7 @@ Top-level (trimmed):
 │       ├── entities.py
 │       ├── api/
 │       │   ├── shared_api.py
+│       │   ├── shared_async.py
 │       │   ├── shared_graphql.py
 │       │   ├── customers.py
 │       │   ├── products.py
@@ -163,7 +164,7 @@ The framework contains two execution domains:
                  │                             │
       APIClient / GraphQLClient            Browser
                  │                             │
-       SyncTransport → HttpClient      BrowserContext
+       SyncTransport → HttpxSyncTransport      BrowserContext
                  │                             │
                  │                           Page
                  │                             │
@@ -218,12 +219,13 @@ pytest loads the entity fixtures and helpers.
 The `EcommerceAPI/plugins/api/` directory contains shared pytest plugins for
 the API-facing test infrastructure.
 
-There are two shared protocol-level plugins:
+The session-scoped synchronous fixtures and function-scoped async fixtures live here:
 
 ```text
 EcommerceAPI/plugins/api/
 ├── shared_api.py
-└── shared_graphql.py
+├── shared_graphql.py
+└── shared_async.py
 ```
 
 They have different responsibilities:
@@ -236,6 +238,8 @@ Shared REST infrastructure
 shared_graphql.py
     ↓
 Shared GraphQL infrastructure
+
+shared_async.py → async_api_client and async_graphql_client on the test event loop
 ```
 
 `shared_graphql.py` provides the shared GraphQL test infrastructure, including
@@ -797,9 +801,9 @@ REST and GraphQL share a sending contract for each execution mode. The diagram s
                             │
                     SyncTransport.send
                             │
-                  HttpClient (Requests)
+                  HttpxSyncTransport
                             │
-                     requests.Session
+                     httpx.Client
 ```
 
 The main responsibilities are:
@@ -807,10 +811,12 @@ The main responsibilities are:
 | Component | Responsibility |
 |---|---|
 | `shared_api.py` | Shared REST pytest infrastructure |
-| `shared_graphql.py` | Shared GraphQL pytest infrastructure |
+| `shared_graphql.py` | Synchronous GraphQL fixture |
+| `shared_async.py` | Async REST and GraphQL fixtures |
+| `clients/protocols.py` | Shared request construction and protocol reporting |
 | `APIClient` | REST request orchestration |
 | `GraphQLClient` | GraphQL request orchestration |
-| `HttpClient` | Low-level HTTP transport |
+| `HttpxSyncTransport` | Low-level HTTP transport |
 | Entity plugins | Entity-specific fixtures/helpers |
 | Entity tests | Business behavior and assertions |
 | `tests/shared/contracts/` | Framework/API contract checks |

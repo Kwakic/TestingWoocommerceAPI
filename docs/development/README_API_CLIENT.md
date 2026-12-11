@@ -1,12 +1,12 @@
 # API client architecture and request flow
 
-Synchronous REST and GraphQL use a pooled Requests adapter during migration. Their async counterparts use HTTPX. Both paths use the same request construction, prepared authentication, retry decisions, response models and protocol reporting.
+Synchronous and asynchronous REST and GraphQL use pooled HTTPX clients. Both paths use the same request construction, prepared authentication, retry decisions, response models and protocol reporting.
 
 ```mermaid
 flowchart LR
     F["Fixtures resolve a service identity"] --> S["APIClient / GraphQLClient"]
     F --> A["AsyncAPIClient / AsyncGraphQLClient"]
-    S --> T["SyncTransport · Requests session"]
+    S --> T["SyncTransport · httpx.Client"]
     A --> H["AsyncTransport · HTTPX AsyncClient"]
     T --> B["Buffered HttpResponse"]
     H --> B
@@ -55,7 +55,7 @@ The ownership fixture survives an individual async test failure and can use its 
 | `SyncClient` | Tracks whether the protocol client created or borrowed its transport and enforces closure. |
 | `RequestContext` | Carries the logical inputs and preserves existing query parameters when adding filters. |
 | `SyncTransport` | Defines what a synchronous sender must return and how its owner releases it. An injected test sender can satisfy this contract without a network connection. |
-| `HttpClient` | Owns the Requests session. Prepares and signs each attempt, waits when instructed, releases intermediate responses and buffers the final one. |
+| `HttpxSyncTransport` | Owns the HTTPX client. Prepares and signs each attempt, waits when instructed, releases intermediate responses and buffers the final one. |
 | `RetryPolicy` | Computes a delay or stops replay using method, attempt, status and elapsed time. The executor supplies the clock and handles waiting. |
 | `HttpResponse` and `GraphQLResponse` | Preserve the result after the native response closes. The GraphQL model adds protocol-specific data and errors. |
 | Integration and pytest fixtures | Select the application's identity, perform the required capability check and release clients after dependent fixtures finish. |
@@ -75,7 +75,7 @@ The ownership fixture survives an individual async test failure and can use its 
 | A domain operation | `ProductsHelper.get_product_by_id(id)` | Parsed body by default. Pass `return_http_response=True` to inspect status and body together |
 | The exact entity route and HTTP outcome | `ProductsApi.get_product(id)` | `HttpResponse` |
 | A custom route, verb or negative input | `api_client.request(...)` or the `product_api_raw` fixture's verb methods | `HttpResponse`. Here “raw” means skipping the product setup and helper layers |
-| A Requests-only property during migration | `api_client.request_raw(...)` | A native response and elapsed seconds. The caller closes the response |
+| A Requests-only property during migration | `request_raw(...)` on a client with an explicitly injected legacy `HttpClient` | A native response and elapsed seconds. The caller closes the response |
 
 ```python
 from EcommerceAPI.src.entities.products.api.products_api import ProductsApi
@@ -120,13 +120,7 @@ Continue using `api_client.get/post/put/delete` and `graphql_client.execute` in 
 ### Migrating native diagnostics
 
 ```python
-# Legacy callers receive a DeprecationWarning and retain the Requests tuple.
-native, seconds = api_client.request_raw("GET", "products")
-with native:
-    assert native.status_code == 200
-    products = native.json()  # Native method parses the body and can raise ValueError.
-
-# Portable equivalent for status, contents, URL and timing.
+# Use a buffered response on either synchronous adapter.
 response = api_client.request("GET", "products")
 assert response.status_code == 200
 products = response.json
@@ -148,35 +142,44 @@ import pytest
 
 from EcommerceAPI.src.auth.auth_resolver import resolve_auth
 from EcommerceAPI.src.clients.api_client import APIClient
-from EcommerceAPI.src.core.http_client import HttpClient
+from EcommerceAPI.src.transports.httpx_sync import HttpxSyncTransport
 
 
 @pytest.fixture
 def diagnostic_client(api_base_url):
-    with closing(HttpClient(timeout=(2, 10))) as pool:
+    with closing(HttpxSyncTransport(timeout=(2, 10))) as pool:
         with APIClient(api_base_url, auth_strategy=resolve_auth("rest"),
                        transport=pool) as client:
             yield client
 ```
 
-Use the shared fixtures for ordinary tests. A pool retains session state such as cookies. Scope pools to the worker and identity using them. A session-scoped fixture under xdist is created separately in each worker process; Stage 2 makes no cross-thread or async-task sharing guarantee.
+Use the shared fixtures for ordinary tests. A pool retains session state such as cookies. Scope pools to the worker and identity using them. A session-scoped fixture under xdist is created separately in each worker process; the framework makes no cross-thread or async-task sharing guarantee.
 
 - Each worker's session fixtures own their clients and close them after dependent teardown. A client constructed directly owns its default pool. Use it with `with` or call `close()`. When supplying a transport explicitly, its creator owns and closes it. A closed protocol client rejects further calls.
 - Service URL resolution still uses `API_ENV`, including named host ports, Docker service names and WAMP's path prefix. The WooCommerce functional REST fixture checks `system_status`. Direct clients can use an injected identity without that privileged readiness requirement. See the [authentication guide](../framework/README_AUTHENTICATION.md).
-- REST allows three total attempts by default. Eligible methods are GET, HEAD, OPTIONS, PUT and DELETE. Eligible status codes are 429, 500, 502, 503 and 504. The Requests adapter also checks transport failures against the same replay policy. GraphQL sends its POST once.
+- REST allows three total attempts by default. Eligible methods are GET, HEAD, OPTIONS, PUT and DELETE. Eligible status codes are 429, 500, 502, 503 and 504. The HTTPX adapters also check transport failures against the same replay policy. GraphQL sends its POST once.
 - The executor owns waiting. The shared policy computes exponential backoff plus jitter and honors numeric or HTTP-date `Retry-After` on 429/503. When a further wait would reach the 60-second retry window, the last response or exception is returned immediately. The window limits scheduling retries. Each exchange retains the existing connect/read timeouts of 5/30 seconds.
 - Query values retain Requests conventions across adapters. `None` is omitted, booleans use `True` or `False`, and list values become repeated parameters. Authentication sees the prepared URL. JSON is serialized once per attempt by the adapter.
 - Request logs retain method, route path, HTTP status, elapsed time and pytest correlation context. Query values, auth headers and remote error text are excluded from protocol events. Opt-in REST payload logging masks recognized nested credential fields before the log record is created. Allure's structured-log file attachment requires enabled redaction.
+
+The synchronous adapter follows redirects, retains cookies within its pool, honors environment proxies and verifies TLS. Existing REQUESTS_CA_BUNDLE and CURL_CA_BUNDLE settings can point to a CA file or certificate directory. The async adapter keeps its explicitly isolated proxy and redirect defaults. Supply service credentials through the resolver or an injected strategy; HTTPX does not implicitly load netrc credentials. Catch OSError for transport failures and inspect status_code for an HTTP rejection. The Requests-specific exception hierarchy is available only through the transitional adapter.
+
+### Redirects and deployment settings
+
+**OAuth1 and redirects.** A retry starts a new signed attempt. A redirect followed inside one synchronous send does not run the strategy again. A same-origin redirect can carry a signature computed for the original URL and be rejected at the new route. HTTPX strips authorization when redirecting to a different origin, with an exception for a same-host standard-port HTTP-to-HTTPS upgrade. Configure the canonical HTTPS endpoint directly for signed traffic. The async adapter returns the redirect response for the caller to inspect. Any future redirect signing should require an explicit trusted destination and method policy before issuing another signed request.
+
+Both adapters verify TLS. The sync adapter accepts environment proxy and CA configuration, including the legacy CA bundle settings. The async adapter sets `trust_env=False` and uses its default trust store. A deployment requiring a private CA or a proxy for async traffic needs explicit transport configuration and validation. Keep certificate verification enabled.
 
 ## Entry points
 
 | Responsibility | Location |
 | --- | --- |
 | Request and response models, retry decisions, transport contract | `EcommerceAPI/src/core/` |
-| Synchronous Requests adapter | `EcommerceAPI/src/core/http_client.py` |
+| Default synchronous and asynchronous adapters | `EcommerceAPI/src/transports/httpx_sync.py`, `httpx_async.py` |
+| Transitional Requests adapter | `EcommerceAPI/src/core/http_client.py` |
 | Protocol clients and pool ownership | `EcommerceAPI/src/clients/` |
 | Service identity and readiness | `EcommerceAPI/src/integrations/woocommerce.py` |
-| Pytest lifecycle | `EcommerceAPI/plugins/api/shared_api.py`, `shared_graphql.py` |
+| Pytest lifecycle | `EcommerceAPI/plugins/api/shared_api.py`, `shared_graphql.py`, `shared_async.py` |
 
 # 🧪 Validation Layer
 

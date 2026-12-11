@@ -14,7 +14,7 @@ WooCommerce's application profile maps `basic` to a WordPress Application Passwo
 1. The pytest fixture asks `resolve_auth("rest")` or `resolve_auth("graphql")` for a strategy. Existing direct `APIClient(base_url)` callers resolve the REST default. A directly constructed `GraphQLClient(base_url)` sends without an explicit strategy.
 2. The WooCommerce integration selects the method and reads the matching profile's credentials. An independent application can pass its own `identity_for(service)` callable to the resolver or inject a strategy directly. A `ServiceIdentity` carries a method, identifier and secret. Its representation hides the credential fields.
 3. `build_auth(identity)` validates the supplied values and constructs a Basic or one-legged OAuth1 strategy. OAuthLib signs each attempt afresh. For OAuth1, URL-encoded form fields participate in signing. JSON is sent unchanged and its fields are excluded from the signature.
-4. Both the Requests and async HTTPX adapters pass the prepared method, URL, headers and body to `strategy.authorization(...)`. The strategy returns the header value. Each retry prepares and signs a fresh request.
+4. Both HTTPX adapters pass the prepared method, URL, headers and body to `strategy.authorization(...)`. The strategy returns the header value. Each retry prepares and signs a fresh request.
 
 ```python
 from EcommerceAPI.src.auth.auth_resolver import resolve_auth
@@ -93,15 +93,14 @@ For an **anonymous REST control**, `APIClient(..., auth_strategy=None)` resolves
 ```python
 from contextlib import closing
 
-from EcommerceAPI.src.core.http_client import HttpClient
+from EcommerceAPI.src.transports.httpx_sync import HttpxSyncTransport
 from EcommerceAPI.src.core.request_context import RequestContext
 from EcommerceAPI.src.core.retry import RetryPolicy
 
 
 def test_anonymous_products(api_base_url):
     request = RequestContext("GET", api_base_url.rstrip("/") + "/products")
-    with closing(HttpClient()) as transport:
-        transport.session.trust_env = False
+    with closing(HttpxSyncTransport(trust_env=False)) as transport:
         result = transport.send(request, None, RetryPolicy(max_attempts=1))
     assert result.status_code == 401
 ```
@@ -112,7 +111,7 @@ For anonymous GraphQL, borrow the same kind of fresh transport in `GraphQLClient
 
 - **Another application using existing mechanisms.** Implement `identity_for(service)` in its integration package. Return a `ServiceIdentity("basic", identifier, secret)` or an OAuth1 identity sourced from that service's secret store. Call `resolve_auth("graphql", identity_for=identity_for)` (or `"rest"`) in the application fixture and inject the result into the client. Put capability probes in the integration and call them only from fixtures that require that capability.
 - **Another mechanism.** Implement `AuthStrategy.authorization(method, url, headers, body)` for a prepared attempt. Register the mechanism in `build_auth`, update the integration's identity mapping and add cases for valid, invalid and restricted credentials. Verify that final query/body encoding is covered and diagnostics redact the new credential fields. If acquiring credentials needs network I/O or refresh coordination, design that lifecycle explicitly before adding async usage. The current strategy returns one header synchronously.
-- **Compatibility boundary.** The synchronous adapter uses Requests and the async adapter uses HTTPX. Async fixtures inject each service identity. Construct a fresh async client without a strategy for an anonymous control. JWT and OAuth2 files are placeholders; neither is a selectable runtime method.
+- **Compatibility boundary.** The synchronous and asynchronous adapters both use HTTPX. Async fixtures inject each service identity. Construct a fresh async client without a strategy for an anonymous control. JWT and OAuth2 files are placeholders; neither is a selectable runtime method.
 
 ## Implementation and verification
 
