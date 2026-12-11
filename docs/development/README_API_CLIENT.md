@@ -1,419 +1,185 @@
-# 📘 API Client Architecture & Request Flow
+# API client architecture and request flow
 
-## 🧠 Overview
+Synchronous and asynchronous REST and GraphQL use pooled HTTPX clients. Both paths use the same request construction, prepared authentication, retry decisions, response models and protocol reporting.
 
-This framework provides a **clean, layered architecture** for API testing.
-
-Goals:
-
-- ✅ Junior-friendly
-- ✅ Best-practice grade
-- ✅ Clear separation of concerns
-- ✅ Easy debugging & observability
-
-### Related guides
-
-- **Test development:** `README_TEST_DEVELOPMENT_GUIDE.md`
-- **Environment configuration:** `docs/framework/README_ENVIRONMENT_CONFIG_GUIDE.md`
-- **Preflight:** `README_PREFLIGHT.md`
-- **GraphQL testing:** `docs/development/README_GRAPHQL_TESTING_GUIDE.md`
-
----
-
-# 🧱 Architecture
-
-The framework uses a shared HTTP transport with protocol-specific API clients.
-
-```text
-                         API Tests
-                            │
-              ┌─────────────┴─────────────┐
-              │                           │
-            REST                       GraphQL
-              │                           │
-          APIClient                 GraphQLClient
-              │                           │
-          HttpResponse             GraphQLResponse
-              │                           │
-              └───────────┬───────────────┘
-                          │
-                     HttpClient
-                          │
-                  requests.Session
-                          │
-                       Server
+```mermaid
+flowchart LR
+    F["Fixtures resolve a service identity"] --> S["APIClient / GraphQLClient"]
+    F --> A["AsyncAPIClient / AsyncGraphQLClient"]
+    S --> T["SyncTransport · httpx.Client"]
+    A --> H["AsyncTransport · HTTPX AsyncClient"]
+    T --> B["Buffered HttpResponse"]
+    H --> B
+    B --> V["REST assertions"]
+    B --> Q["GraphQLResponse · data and errors"]
 ```
 
-### 🧾 Protocol responsibilities
+## Using async clients
 
-| Protocol | Client | Response |
-|---|---|---|
-| REST | `APIClient` | `HttpResponse` |
-| GraphQL | `GraphQLClient` | `GraphQLResponse` |
-
-Both protocols reuse `HttpClient` for low-level HTTP transport.
-
-### 🔗 Shared by REST and GraphQL
-
-`HttpClient` is protocol-agnostic.
-
-It does not know whether a request belongs to REST or GraphQL. It only
-provides the low-level HTTP transport used by both clients.
-
----
-
-# 🔹 1. HttpClient — Transport Layer
-
-## 🎯 Responsibility
-
-Send HTTP requests to the server.
+Install the checkout's developer dependencies with `python -m pip install -e "./EcommerceAPI[dev]"`. Mark the test with `pytest.mark.asyncio` and await the fixture client. The fixture identity comes from the same resolver used for synchronous tests. The async REST fixture does not probe administrator readiness. Request the existing ownership fixture when creating test data.
 
 ```python
-response = self.session.request(...)
+import asyncio
+import pytest
+
+
+@pytest.mark.asyncio
+async def test_two_collections(async_api_client):
+    async with asyncio.TaskGroup() as group:
+        products = group.create_task(async_api_client.get("products", {"per_page": 1}))
+        orders = group.create_task(async_api_client.get("orders", {"per_page": 1}))
+    for task in (products, orders):
+        response = task.result()
+        assert response.status_code == 200
+        assert "json" in response.headers["Content-Type"]
 ```
 
-## ✔ What it does
+Each async fixture owns a pool for one test on that test's event loop. Direct callers use `async with AsyncAPIClient(url, strategy)` inside a running loop. For an injected `HttpxAsyncTransport(max_concurrency=2)`, the creator awaits `aclose()` after all borrowers finish. Share it only within one identity and loop. Each pool permits four simultaneous attempts by default. Multiply that limit by active pools and xdist workers when budgeting load on the target.
 
-- Uses `requests.Session`
-- Sends HTTP requests
-- Returns the raw `requests.Response`
+The executor releases its concurrency slot before awaiting retry backoff. Cancellation propagates to the caller. Await or cancel and join child tasks before leaving the fixture. The explicit HTTPX connect, read, write and pool timeouts are 5, 30, 30 and 5 seconds respectively. Time queued at the application concurrency limit is outside HTTPX's pool timeout. A test can set an end-to-end deadline with `asyncio.timeout()`. Redirects and ambient proxy configuration are disabled by default on the async adapter. Supply the intended endpoint directly.
 
-## ❌ What it does NOT do
+`await async_graphql_client.execute(document, variables)` sends one POST and returns the same GraphQL projection as the synchronous client. HTTP header lookups are case-insensitive across both backends. Use `dict(response.headers)` for JSON serialization. For writes, register the returned database ID immediately with `shared_api_resources["register_resource"]`. After explicitly verifying deletion, call `mark_resource_deleted` so teardown skips a second delete. See the [owned product example](../../tests/products/api/test_async_product_lifecycle.py).
 
-- No retries
-- No logging
-- No parsing
-- No validation
+## Verifying async runs
 
-Think:
+Use the JUnit test case's `ecommerce_correlation_id` and `ecommerce_worker_id` to locate the matching request events in that run's structured JSONL. Allure's ordinary captured log is human-readable and may omit these fields. The default `KEEP_STRUCTURED_RUNS=1` retains the newest complete run under a log directory. When comparing offline, xdist and final checks, set separate `LOG_DIR` paths or increase retention before the first run.
 
-```text
-"Just send the request and give me the raw response"
-```
+The ownership fixture survives an individual async test failure and can use its own synchronous client during normal pytest teardown. This also covers a handled interrupt after registration. A killed worker cannot execute its in-memory finalizers. A create whose response is lost before its ID is registered also falls outside this guarantee.
 
----
+## Component responsibilities
 
-# 🔹 2. APIClient — REST Orchestration Layer
+| Component | Decision it owns |
+| --- | --- |
+| `APIClient` | Joins the service root and REST route, supplies a retry policy, and returns a buffered HTTP result to the test. |
+| `GraphQLClient` | Sends the document and variables to one endpoint and projects the GraphQL envelope, retaining partial data and errors. |
+| `SyncClient` | Tracks whether the protocol client created or borrowed its transport and enforces closure. |
+| `RequestContext` | Carries the logical inputs and preserves existing query parameters when adding filters. |
+| `SyncTransport` | Defines what a synchronous sender must return and how its owner releases it. An injected test sender can satisfy this contract without a network connection. |
+| `HttpxSyncTransport` | Owns the HTTPX client. Prepares and signs each attempt, waits when instructed, releases intermediate responses and buffers the final one. |
+| `RetryPolicy` | Computes a delay or stops replay using method, attempt, status and elapsed time. The executor supplies the clock and handles waiting. |
+| `HttpResponse` and `GraphQLResponse` | Preserve the result after the native response closes. The GraphQL model adds protocol-specific data and errors. |
+| Integration and pytest fixtures | Select the application's identity, perform the required capability check and release clients after dependent fixtures finish. |
 
-## 🎯 Responsibility
+## Choosing a client
 
-Manage the full lifecycle of a REST request.
+### Follow a REST read from fixture to assertion
+
+1. The session fixture receives the REST service root for the active checkout, resolves the REST identity and checks the WooCommerce administrator capability. A direct client can exercise a restricted identity without that check.
+2. The entity API chooses a verb and a route. For example, `ProductsApi.get_product(id)` delegates to `APIClient.get("/products/<id>")`. The client joins this path to the configured root, preserving a site prefix such as WAMP's `/kwakiweb`.
+3. `RequestContext` carries the method, URL, headers, query parameters and JSON payload. The client's transport prepares the concrete request, applies the supplied identity and sends it through its pool. A retry prepares and signs a new attempt.
+4. The transport buffers the final response, releases the native response and returns an `HttpResponse`. The test can assert status before passing the parsed body to a schema or business validator. A 404 is a response the test can inspect. A connection failure can raise before there is a response.
+
+| What the test needs | Entry point | What comes back |
+| --- | --- | --- |
+| An owned product as setup | `create_valid_product()` | A validated dictionary with an ID already registered for cleanup |
+| A domain operation | `ProductsHelper.get_product_by_id(id)` | Parsed body by default. Pass `return_http_response=True` to inspect status and body together |
+| The exact entity route and HTTP outcome | `ProductsApi.get_product(id)` | `HttpResponse` |
+| A custom route, verb or negative input | `api_client.request(...)` or the `product_api_raw` fixture's verb methods | `HttpResponse`. Here “raw” means skipping the product setup and helper layers |
+| A Requests-only property during migration | `request_raw(...)` on a client with an explicitly injected legacy `HttpClient` | A native response and elapsed seconds. The caller closes the response |
 
 ```python
-response = APIClient.get("customers")
+from EcommerceAPI.src.entities.products.api.products_api import ProductsApi
+
+
+def test_read_owned_product(create_valid_product, api_client):
+    product = create_valid_product()
+    result = ProductsApi(api_client).get_product(product["id"])
+    assert result.status_code == 200
+    assert result.json["id"] == product["id"]
+
+
+def test_reject_invalid_page_size(product_api_raw):
+    result = product_api_raw.get("products", params={"per_page": 101})
+    assert result.status_code == 400
+    assert result.json["code"] == "rest_invalid_param"
 ```
 
-## ✔ What it does
+### Follow a GraphQL operation
 
-- Builds URLs (`_build_url`)
-- Applies retry logic (`_request_with_backoff`)
-- Logs request/response activity
-- Converts the raw response into `HttpResponse`
-
-## ❌ What it does NOT do
-
-- No schema validation
-- No business logic
-- No assertions
-
-Think:
-
-```text
-"Prepare the REST request properly and handle its response"
-```
-
-## 🌍 Endpoint Resolution
-
-`APIClient` does not hardcode API URLs.
-
-The active base URL is resolved from the framework environment configuration:
-
-```text
-API_ENV
-   ↓
-config_<entity>.py
-   ↓
-APIClient
-```
-
-This keeps authentication, infrastructure selection, and request execution
-separated.
-
-For more information see:
-
-`docs/framework/README_ENVIRONMENT_CONFIG_GUIDE.md`
-
-```text
-APIClient
- ├── _build_url()
- ├── _request_with_backoff()
- └── HttpResponse
-```
-
----
-
-# 🔹 3. GraphQLClient — GraphQL Orchestration Layer
-
-GraphQL uses the same low-level HTTP transport as REST but has a different
-request and response contract.
-
-```text
-GraphQLClient
-      ↓
-HttpClient
-      ↓
-requests.Session
-      ↓
-GraphQL endpoint
-```
-
-## 📑 Responsibility
-
-`GraphQLClient`:
-
-- accepts the GraphQL endpoint;
-- executes GraphQL queries and mutations;
-- builds the GraphQL JSON payload;
-- delegates HTTP transport to `HttpClient`;
-- measures request duration;
-- converts the raw HTTP response into `GraphQLResponse`.
-
-## ❌ It does NOT
-
-- validate GraphQL schemas;
-- perform test assertions;
-- contain business logic;
-- implement entity-specific behavior;
-- determine whether a response satisfies a particular test.
-
-`GraphQLClient` is therefore an infrastructure/orchestration component.
-
-For GraphQL-specific response semantics and testing patterns, see:
-
-`docs/development/README_GRAPHQL_TESTING_GUIDE.md`
-
----
-
-# 🔹 4. Response Abstractions
-
-## 4.1 HttpResponse — REST
-
-### 🎯 Responsibility
-
-Provide a safe, structured REST response object.
+The fixture resolves a complete GraphQL URL and its own identity. `execute(document, variables)` builds one JSON POST, using the same sending contract as REST. The adapter returns an `HttpResponse`. The client reads its parsed JSON to populate `GraphQLResponse.data` and `.errors`, including both when a field fails. It records operation metadata and the error count. The test owns the assertions.
 
 ```python
-response.status_code
-response.json
-response.text
+def test_viewer_identity(graphql_client):
+    result = graphql_client.execute("query Identity { viewer { databaseId } }")
+    assert result.status_code == 200
+    assert result.errors == []
+    assert result.data["viewer"]["databaseId"] > 0
 ```
 
-### ✔ What it does
+For a field-error test, assert the expected error path and the surviving data in the same response. HTTP success alone does not establish that the resolver returned the requested field. A mutation that returns a newly owned product must register its WordPress `databaseId` with `graphql_resources` before subsequent assertions, so REST teardown can delete it even if an assertion fails.
 
-- Safe JSON parsing
-- Normalized structure
-- Consistent interface
+Continue using `api_client.get/post/put/delete` and `graphql_client.execute` in tests. Use `api_client.request(method, endpoint, ...)` for another HTTP method or to inspect diagnostic fields. HTTP error statuses are returned to the caller. REST tests assert the HTTP status and inspect the parsed JSON. GraphQL tests also inspect application-level errors, including partial data on HTTP 200.
 
-### ❌ What it does NOT do
+| Field | Contract |
+| --- | --- |
+| `status_code`, `headers`, `url` | HTTP status, response headers, final URL as a string |
+| `json`, `text`, `content` | Parsed JSON or `None`, decoded text and buffered bytes |
+| `elapsed` | Seconds spent on the exchange including retries and backoff |
+| GraphQL `data`, `errors`, `ok` | Envelope projection. The existing `.ok` rule is HTTP 200 with an empty errors collection. A malformed HTTP 200 envelope can satisfy this rule. Validate the expected data shape in contract tests. |
 
-- No HTTP calls
-- No retries
+### Migrating native diagnostics
 
-Think:
-
-```text
-"Clean, safe version of the REST response"
+```python
+# Use a buffered response on either synchronous adapter.
+response = api_client.request("GET", "products")
+assert response.status_code == 200
+products = response.json
+seconds = response.elapsed
 ```
 
-### 🧠 Key distinction
+**Debugging an unexpected response.** Check the correlated test node, method, route path, HTTP status, elapsed time and retry events first. If a JSON assertion fails, inspect the media type, byte length and whether `response.json is None`. A login page can return HTML and even HTTP 200. For JSON `null`, an empty body or a decoding failure, `.json` is also `None`. Use the in-memory body locally only as needed. For a report, attach the allowlisted diagnostic fields. Headers, redirect locations, URLs, variables and response bodies may contain credentials or personal data.
 
-| Concept | Where it happens |
-|---|---|
-| Send JSON | `HttpClient` (`json=payload`) |
-| Parse JSON | `HttpResponse` |
+Use explicit status assertions. Native response truthiness, redirect history, prepared-request internals and streaming are library-specific. Inventory callers needing those details before retiring Requests. `request_raw()` is available only with the legacy adapter. The ordinary response retains diagnostic data in memory. Keep signed headers, cookies and raw bodies out of logs and report attachments.
 
----
+## Lifecycle, retries and identity
 
-## 4.2 GraphQLResponse — GraphQL
+A transport is injected by passing an object with `send(request, auth, policy)` and `close()`. This lets an offline test inspect a context and return a buffered response without opening a socket. It also makes ownership explicit when a fixture supplies a real transport. For example, this fixture borrows a pool with a shorter connect timeout. The outer context releases the pool after the inner client has finished.
 
-GraphQL uses a dedicated response abstraction because GraphQL success cannot
-be determined from HTTP status alone.
+```python
+from contextlib import closing
 
-A GraphQL response may return HTTP 200 while containing GraphQL errors.
+import pytest
 
-```text
-HTTP response
-     ↓
-GraphQLResponse
-     ├── status_code
-     ├── data
-     ├── errors
-     └── ok
+from EcommerceAPI.src.auth.auth_resolver import resolve_auth
+from EcommerceAPI.src.clients.api_client import APIClient
+from EcommerceAPI.src.transports.httpx_sync import HttpxSyncTransport
+
+
+@pytest.fixture
+def diagnostic_client(api_base_url):
+    with closing(HttpxSyncTransport(timeout=(2, 10))) as pool:
+        with APIClient(api_base_url, auth_strategy=resolve_auth("rest"),
+                       transport=pool) as client:
+            yield client
 ```
 
-Unlike REST, **HTTP 200 does not necessarily mean that the GraphQL operation
-succeeded**.
+Use the shared fixtures for ordinary tests. A pool retains session state such as cookies. Scope pools to the worker and identity using them. A session-scoped fixture under xdist is created separately in each worker process; the framework makes no cross-thread or async-task sharing guarantee.
 
----
+- Each worker's session fixtures own their clients and close them after dependent teardown. A client constructed directly owns its default pool. Use it with `with` or call `close()`. When supplying a transport explicitly, its creator owns and closes it. A closed protocol client rejects further calls.
+- Service URL resolution still uses `API_ENV`, including named host ports, Docker service names and WAMP's path prefix. The WooCommerce functional REST fixture checks `system_status`. Direct clients can use an injected identity without that privileged readiness requirement. See the [authentication guide](../framework/README_AUTHENTICATION.md).
+- REST allows three total attempts by default. Eligible methods are GET, HEAD, OPTIONS, PUT and DELETE. Eligible status codes are 429, 500, 502, 503 and 504. The HTTPX adapters also check transport failures against the same replay policy. GraphQL sends its POST once.
+- The executor owns waiting. The shared policy computes exponential backoff plus jitter and honors numeric or HTTP-date `Retry-After` on 429/503. When a further wait would reach the 60-second retry window, the last response or exception is returned immediately. The window limits scheduling retries. Each exchange retains the existing connect/read timeouts of 5/30 seconds.
+- Query values retain Requests conventions across adapters. `None` is omitted, booleans use `True` or `False`, and list values become repeated parameters. Authentication sees the prepared URL. JSON is serialized once per attempt by the adapter.
+- Request logs retain method, route path, HTTP status, elapsed time and pytest correlation context. Query values, auth headers and remote error text are excluded from protocol events. Opt-in REST payload logging masks recognized nested credential fields before the log record is created. Allure's structured-log file attachment requires enabled redaction.
 
-# 🔄 REST Request Flow
+The synchronous adapter follows redirects, retains cookies within its pool, honors environment proxies and verifies TLS. Existing REQUESTS_CA_BUNDLE and CURL_CA_BUNDLE settings can point to a CA file or certificate directory. The async adapter keeps its explicitly isolated proxy and redirect defaults. Supply service credentials through the resolver or an injected strategy; HTTPX does not implicitly load netrc credentials. Catch OSError for transport failures and inspect status_code for an HTTP rejection. The Requests-specific exception hierarchy is available only through the transitional adapter.
 
-```text
-pytest
- │
- ▼
-Test
- │
- ▼
-CustomersApi / Helper
- │
- ▼
-APIClient.get/post
- │
- ▼
-_request_with_backoff
- │
- ▼
-HttpClient.request
- │
- ▼
-requests.Session.request
- │
- ▼
-🌐 HTTP CALL → Server
- │
- ▼
-requests.Response (RAW)
- │
- ▼
-HttpResponse.from_http_requests
- │
- ▼
-HttpResponse (CLEAN)
- │
- ▼
-Test assertions
-```
+### Redirects and deployment settings
 
-## 🧠 REST flow in more detail
+**OAuth1 and redirects.** A retry starts a new signed attempt. A redirect followed inside one synchronous send does not run the strategy again. A same-origin redirect can carry a signature computed for the original URL and be rejected at the new route. HTTPX strips authorization when redirecting to a different origin, with an exception for a same-host standard-port HTTP-to-HTTPS upgrade. Configure the canonical HTTPS endpoint directly for signed traffic. The async adapter returns the redirect response for the caller to inspect. Any future redirect signing should require an explicit trusted destination and method policy before issuing another signed request.
 
-```text
-pytest
-│
-▼
-Test File (e.g. test_create_customer.py)
-│
-▼
-Fixture (e.g. create_valid_customer / customer_api_raw)
-│
-▼
-CustomersHelper (business-friendly layer)
-│
-▼
-CustomersApi (API layer)
-│
-▼
-APIClient
-│
-├── _request()
-│   ├── _build_url()
-│   └── _request_with_backoff()
-│       │
-│       ▼
-│   HttpClient.request()
-│       │
-│       ▼
-│   requests.Session.request()
-│       │
-│       ▼
-│   🌐 HTTP CALL → Server
-│       │
-│       ▼
-│   requests.Response ← RAW RESPONSE
-│
-▼
-_handle_response()
-│
-├── HttpResponse.from_http_requests()
-│   │
-│   ▼
-│   HttpResponse (parsed + structured)
-│
-├── Logging
-│
-▼
-CustomersApi returns HttpResponse
-│
-▼
-CustomersHelper (optional)
-│   └── extracts response.json → dict
-│
-▼
-Validators
-│
-▼
-TEST ASSERTIONS ✅
-```
+Both adapters verify TLS. The sync adapter accepts environment proxy and CA configuration, including the legacy CA bundle settings. The async adapter sets `trust_env=False` and uses its default trust store. A deployment requiring a private CA or a proxy for async traffic needs explicit transport configuration and validation. Keep certificate verification enabled.
 
----
+## Entry points
 
-# 🔄 GraphQL Request Flow
-
-GraphQL currently uses a deliberately thinner path than the REST business
-layer.
-
-```text
-pytest
- │
- ▼
-GraphQL test
- │
- ▼
-graphql_client fixture
- │
- ▼
-GraphQLClient
- │
- ▼
-HttpClient
- │
- ▼
-requests.Session
- │
- ▼
-🌐 GraphQL endpoint
- │
- ▼
-requests.Response (RAW)
- │
- ▼
-GraphQLResponse
- │
- ├── status_code
- ├── data
- ├── errors
- └── ok
- │
- ▼
-Test assertions
-```
-
-The GraphQL client does not introduce a GraphQL-specific business helper or
-entity API layer at this stage. Entity-specific GraphQL behavior is tested
-directly through the shared `graphql_client` fixture.
-
----
-
-# 🚨 Environment Validation (Framework-Level)
-
-The API client is used by a session-scoped pytest fixture that performs a
-one-time live API/environment validation before environment-dependent tests run.
-
-This is separate from the `preflight` test suite and is not part of the
-request lifecycle itself. It is a framework-level safety mechanism that
-prevents tests from running against an invalid or incomplete environment.
-
----
+| Responsibility | Location |
+| --- | --- |
+| Request and response models, retry decisions, transport contract | `EcommerceAPI/src/core/` |
+| Default synchronous and asynchronous adapters | `EcommerceAPI/src/transports/httpx_sync.py`, `httpx_async.py` |
+| Transitional Requests adapter | `EcommerceAPI/src/core/http_client.py` |
+| Protocol clients and pool ownership | `EcommerceAPI/src/clients/` |
+| Service identity and readiness | `EcommerceAPI/src/integrations/woocommerce.py` |
+| Pytest lifecycle | `EcommerceAPI/plugins/api/shared_api.py`, `shared_graphql.py`, `shared_async.py` |
 
 # 🧪 Validation Layer
 
@@ -557,264 +323,3 @@ business entity and are executed separately from entity-specific API tests.
 
 When adding a new API protocol, its contract tests should be placed under the
 corresponding protocol directory.
-
----
-
-# 💡 Key Concept
-
-The framework separates HTTP transport from protocol-specific request and
-response handling.
-
-### REST
-
-```text
-Server
-  ↓
-requests.Response
-  ↓
-HttpResponse
-  ↓
-Test
-```
-
-### GraphQL
-
-```text
-GraphQL endpoint
-  ↓
-requests.Response
-  ↓
-GraphQLResponse
-  ↓
-Test
-```
-
-Both paths share `HttpClient`.
-
----
-
-# 🧠 Design Philosophy
-
-## Transport layer responsibilities
-
-- Send HTTP requests
-- Receive raw responses
-- Provide protocol-agnostic HTTP transport
-
-## Protocol client responsibilities
-
-### REST — `APIClient`
-
-- Manage REST request lifecycle
-- Resolve URLs
-- Apply REST retry behavior
-- Produce `HttpResponse`
-
-### GraphQL — `GraphQLClient`
-
-- Build GraphQL request payloads
-- Execute queries and mutations
-- Produce `GraphQLResponse`
-
-## Validation layer responsibilities
-
-- Validate response structure
-- Validate schemas and models
-- Validate business rules
-- Validate API/DB consistency
-
-## Tests responsibilities
-
-- Verify expected behavior
-- Perform business assertions
-
----
-
-# 🔍 REST: requests.Response vs HttpResponse
-
-| Feature | `requests.Response` | `HttpResponse` |
-|---|---|---|
-| Source | `requests` library | Your framework |
-| JSON access | `response.json()` | `response.json` |
-| Safe parsing | ❌ No | ✅ Yes |
-| Intended usage | Debugging / low-level access | Standard REST testing |
-
----
-
-# 🔬 request_raw() — REST Debugging Tool
-
-## 🎯 Purpose
-
-Low-level access to a raw REST response while still using framework
-infrastructure.
-
-```python
-resp, elapsed = APIClient.request_raw(...)
-```
-
-## ⚠️ Important
-
-- Returns `requests.Response`
-- Skips `HttpResponse`
-- JSON parsing may fail
-- Provides no response abstraction
-
----
-
-# 🧪 Real Debugging Examples
-
-## 🔹 Debug unexpected API error
-
-```python
-resp, _ = customer_api_raw.request_raw(
-    method="post",
-    endpoint="customers",
-    payload={"email": "bad"}
-)
-
-print("STATUS:", resp.status_code)
-print("BODY:", resp.text)
-
-assert resp.status_code == 400
-```
-
-## 🔹 Inspect request details
-
-```python
-resp, _ = customer_api_raw.request_raw(
-    method="post",
-    endpoint="customers",
-    payload={"email": "bad"}
-)
-
-print("REQUEST URL:", resp.request.url)
-print("REQUEST HEADERS:", resp.request.headers)
-print("REQUEST BODY:", resp.request.body)
-```
-
-## 🔹 Handle non-JSON response
-
-```python
-resp, _ = customer_api_raw.request_raw(
-    method="get",
-    endpoint="customers?invalid_param=%%%"
-)
-
-print("RAW TEXT:", resp.text)
-
-try:
-    data = resp.json()
-except Exception:
-    print("Response is NOT valid JSON")
-```
-
-## 🔹 Compare raw vs wrapped
-
-```python
-raw_resp, _ = customer_api_raw.request_raw("get", "customers")
-wrapped_resp = customer_api_raw.get("customers")
-
-print("RAW json():", raw_resp.json())
-print("WRAPPED json:", wrapped_resp.json)
-
-assert raw_resp.status_code == wrapped_resp.status_code
-```
-
----
-
-# ⚠️ When NOT to use request_raw()
-
-- ❌ Normal tests
-- ❌ Validation
-- ❌ Schema checks
-- ❌ Helpers
-
-Use the normal framework client for standard REST testing.
-
----
-
-# ✅ Recommended REST Usage
-
-```python
-response = customer_api.get("customers")
-
-assert response.status_code == 200
-assert response.json
-```
-
----
-
-# 🔥 HttpClient vs request_raw vs get/post
-
-| Method | Purpose |
-|---|---|
-| `HttpClient.request` | Low-level transport |
-| `request_raw` | REST debugging |
-| `APIClient.get/post` | Standard REST usage |
-
-Both `HttpClient.request()` and `request_raw()` ultimately reach the
-`requests` layer, but they operate at different abstraction levels.
-
-| | `request_raw()` | `HttpClient.request()` |
-|---|---|---|
-| Layer | APIClient | HttpClient |
-| URL handling | Builds endpoint → full URL | Expects full URL |
-| Auth | Uses APIClient configuration | Handled internally |
-| Retries | Yes, via APIClient backoff | No |
-| Logging | Minimal / none | None |
-| Intended use | Testing/debugging | Transport only |
-
----
-
-# ✅ Best Practices
-
-## Transport validation
-
-```python
-assert response.status_code == 200
-```
-
-## Business validation
-
-```python
-assert data["id"]
-```
-
-Keep transport, protocol orchestration, validation, and business assertions
-separate.
-
----
-
-# 🧠 Mental Model
-
-```text
-                         ┌── APIClient ───── HttpResponse
-                         │
-HttpClient ──────────────┤
-                         │
-                         └── GraphQLClient ─ GraphQLResponse
-
-Helper → business/domain operations
-Validator → response/data validation
-Test   → HTTP status + business assertions
-```
-
-The important rule is:
-
-> `HttpClient` transports. Protocol clients orchestrate. Response objects
-> represent protocol-specific results. Tests validate behavior.
-
----
-
-# 🚀 Summary
-
-- `HttpClient` provides shared low-level HTTP transport.
-- `APIClient` orchestrates REST requests.
-- `GraphQLClient` orchestrates GraphQL operations.
-- `HttpResponse` represents REST responses.
-- `GraphQLResponse` represents GraphQL responses.
-- REST and GraphQL share transport but have different request/response
-  contracts.
-- `request_raw()` is a REST debugging tool.
-- Validation and business assertions remain outside the transport layer.
-- Keep protocol-specific responsibilities separate.

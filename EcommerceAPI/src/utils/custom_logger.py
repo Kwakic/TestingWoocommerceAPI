@@ -185,13 +185,26 @@ DEFAULT_SENSITIVE_KEYS = {
     "oauth_consumer_key",
     "oauth_signature",
     "oauth_token",
+    "wc_key",
+    "wc_secret",
+    "consumer_key",
+    "consumer_secret",
+    "wp_admin_app_password",
+    "application_password",
+    "refresh_token",
+    "cookie",
+    "set-cookie",
+    "proxy-authorization",
+    "x-api-key",
 }
 
 
 # ----------------------------------------------------------------------
 # Sensitive data redaction
 # ----------------------------------------------------------------------
-def redact_obj(obj: Any, sensitive_keys: Optional[Iterable[str]] = None) -> Any:
+def redact_obj(
+    obj: Any, sensitive_keys: Optional[Iterable[str]] = None, *, force: bool = False
+) -> Any:
     """
     Remove sensitive information from objects before they are logged.
 
@@ -204,9 +217,11 @@ def redact_obj(obj: Any, sensitive_keys: Optional[Iterable[str]] = None) -> Any:
     - OAuth tokens
     - Bearer tokens
 
-    If redaction is disabled, the original object is returned unchanged.
+    force=True also masks nested values when general logging redaction is
+    disabled. The REST client uses this before adding an optional payload
+    to the log record, which other logging handlers may also receive.
     """
-    if not is_redaction_enabled():
+    if not force and not is_redaction_enabled():
         return obj
 
     if sensitive_keys is None:
@@ -223,11 +238,11 @@ def redact_obj(obj: Any, sensitive_keys: Optional[Iterable[str]] = None) -> Any:
                     if isinstance(k, str) and k.lower() in sensitive_keys:
                         out[k] = "***"
                     else:
-                        out[k] = redact_obj(v, sensitive_keys)
+                        out[k] = redact_obj(v, sensitive_keys, force=force)
                 except (TypeError, ValueError, AttributeError):
                     # Best-effort fallback: stringify then redact
                     try:
-                        out[k] = redact_obj(str(v), sensitive_keys)
+                        out[k] = redact_obj(str(v), sensitive_keys, force=force)
                     except (TypeError, ValueError):
                         out[k] = "***"
             return out
@@ -237,10 +252,10 @@ def redact_obj(obj: Any, sensitive_keys: Optional[Iterable[str]] = None) -> Any:
             seq = []
             for v in obj:
                 try:
-                    seq.append(redact_obj(v, sensitive_keys))
+                    seq.append(redact_obj(v, sensitive_keys, force=force))
                 except (TypeError, ValueError, AttributeError):
                     try:
-                        seq.append(redact_obj(str(v), sensitive_keys))
+                        seq.append(redact_obj(str(v), sensitive_keys, force=force))
                     except (TypeError, ValueError):
                         seq.append("***")
             return seq if isinstance(obj, list) else tuple(seq)
@@ -254,6 +269,13 @@ def redact_obj(obj: Any, sensitive_keys: Optional[Iterable[str]] = None) -> Any:
                 return s
 
             keys_re = "|".join(re.escape(k) for k in sensitive_keys)
+            # Header credentials and cookie strings can contain whitespace and commas.
+            # Mask the whole field before attempting single-value substitutions.
+            s = re.sub(
+                r"(?im)\b(authorization|proxy-authorization|set-cookie|cookie)[\"\']?\s*[:=]\s*[^\r\n]*",
+                r"\1: ***",
+                s,
+            )
             # Pattern: "key": "value" OR 'key': 'value'
             s = re.sub(
                 rf'(?i)(["\']?)\b({keys_re})\1\s*[:=]\s*(["\'])(.*?)\3',
@@ -275,7 +297,7 @@ def redact_obj(obj: Any, sensitive_keys: Optional[Iterable[str]] = None) -> Any:
     except (TypeError, ValueError, AttributeError):
         # Fallback to string-level redaction if expected errors occur
         try:
-            return redact_obj(str(obj), sensitive_keys)
+            return redact_obj(str(obj), sensitive_keys, force=force)
         except (TypeError, ValueError):
             return "***"
 
@@ -425,6 +447,14 @@ class CustomFormatter(logging.Formatter):
                 record.args = ()
             except (TypeError, ValueError, AttributeError):
                 pass  # leave the original message intact
+
+            # logging.Formatter appends exc_text after formatting the message.
+            # Another handler may already have cached the traceback on this record.
+            if record.exc_info or record.exc_text:
+                traceback_text = record.exc_text or self.formatException(
+                    record.exc_info
+                )
+                record.exc_text = redact_obj(traceback_text, self.SENSITIVE_KEYS)
 
         return super().format(record)
 
@@ -579,16 +609,14 @@ class JSONFormatter(logging.Formatter):
                 try:
                     obj[key] = self._redact_for_json(val)
                 except (TypeError, ValueError, AttributeError):
-                    # fallback to safe stringification; narrow catches only
-                    try:
-                        obj[key] = str(val)
-                    except (TypeError, ValueError, AttributeError, UnicodeEncodeError):
-                        obj[key] = "<unserializable>"
+                    obj[key] = "<unserializable>"
 
         # Include exception info if present (narrow exceptions only)
         if record.exc_info:
             try:
-                obj["exc_info"] = self.formatException(record.exc_info)
+                obj["exc_info"] = self._redact_for_json(
+                    self.formatException(record.exc_info)
+                )
             except (TypeError, ValueError, AttributeError) as e:
                 # Formatting failed in an expected way — include a placeholder and a short debug note.
                 obj["exc_info"] = "<exc_format_error>"

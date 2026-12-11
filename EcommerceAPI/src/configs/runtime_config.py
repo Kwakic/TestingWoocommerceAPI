@@ -60,6 +60,7 @@ class FrameworkConfig:
 
     # Authentication
     AUTH_TYPE: str
+    GRAPHQL_AUTH_TYPE: str
 
     # Discovery
     STRICT_ENTITY_DISCOVERY: bool
@@ -139,8 +140,9 @@ def _load_config_from_env() -> FrameworkConfig:
     return FrameworkConfig(
         ENV=ACTIVE_ENV,
         MACHINE=os.getenv("MACHINE", "machine1").lower(),
-        # Authentication method used by APIClient. Supported: oauth1 | oauth2 | jwt | basic
-        AUTH_TYPE=os.getenv("AUTH_TYPE", "oauth1").lower(),
+        # Each service resolves its own credentials before constructing a client.
+        AUTH_TYPE=os.getenv("AUTH_TYPE", "oauth1").strip().lower(),
+        GRAPHQL_AUTH_TYPE=os.getenv("GRAPHQL_AUTH_TYPE", "basic").strip().lower(),
         STRICT_ENTITY_DISCOVERY=env_bool("STRICT_ENTITY_DISCOVERY", False),
         ENABLE_STRUCTURED_LOGS=env_bool("ENABLE_STRUCTURED_LOGS", True),
         ENABLE_JSON_PRETTY=env_bool("ENABLE_JSON_PRETTY", False),

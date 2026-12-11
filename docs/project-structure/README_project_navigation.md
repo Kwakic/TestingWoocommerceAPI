@@ -42,7 +42,8 @@ Your **single source of truth** for learning the framework.
 |----------|-----------|
 | [Framework Overview](../getting-started/README_FRAMEWORK_OVERVIEW.md) | You're new to the project |
 | [Test Development Guide](../development/README_TEST_DEVELOPMENT_GUIDE.md) ⭐ | Writing tests (canonical reference) |
-| [API Client Guide](../development/README_API_CLIENT.md) | Using the HTTP client |
+| [API Client Guide](../development/README_API_CLIENT.md) | REST and GraphQL flows, pool ownership, retries and response migration |
+| [Authentication Guide](../framework/README_AUTHENTICATION.md) | Service identities, supported strategies, fixtures and negative controls |
 | [Plugins Reference](../framework/README_PLUGINS_REFERENCE.md) | Understanding fixtures & plugin system |
 | [CI Architecture](../ci/README_CI_ARCHITECTURE.md) | Understanding workflows & pipelines |
 | [Test Execution Guide](../getting-started/README_TEST_EXECUTION_GUIDE.md) | Local, Docker and CI test commands |
@@ -60,7 +61,7 @@ Your **single source of truth** for learning the framework.
 
 ### What It Does
 - Provides reusable **pytest fixtures** (one per domain: customers, products, orders, coupons)
-- Implements **HTTP transport layer** (requests wrapper with auth)
+- Implements **HTTP transport contract** with a pooled synchronous and asynchronous HTTPX adapters
 - Defines **API clients** for each business domain
 - Supplies **data validators** & Pydantic models
 - Offers **shared utilities** (logging, DB ops, credentials, etc.)
@@ -84,7 +85,8 @@ EcommerceAPI/
 │   ├── auth/                 ← Authentication strategies
 │   ├── clients/              ← REST and GraphQL client orchestration
 │   ├── configs/              ← Environment and runtime configuration
-│   ├── core/                 ← Transport and response models
+│   ├── core/                 ← Transport contract, transitional Requests adapter, retry policy and responses
+│   ├── integrations/         ← Application-specific identity and readiness
 │   ├── entities/             ← Customers, products, orders, coupons
 │   ├── manual_cleanup_scripts/ ← Manual cleanup utilities
 │   ├── metadata/             ← Entity ownership and discovery metadata
@@ -496,6 +498,7 @@ TestEcommerceAPI
 │   │   │   ├── customers.py
 │   │   │   ├── orders.py
 │   │   │   ├── products.py
+│   │   │   ├── shared_async.py
 │   │   │   ├── shared_api.py
 │   │   │   └── shared_graphql.py
 │   │   ├── README_plugins.md
@@ -520,8 +523,11 @@ TestEcommerceAPI
 │   │   │   └── oauth2_auth.py
 │   │   ├── clients
 │   │   │   ├── __init__.py
+│   │   │   ├── async_client.py
+│   │   │   ├── protocols.py
 │   │   │   ├── api_client.py
-│   │   │   └── graphql_client.py
+│   │   │   ├── graphql_client.py
+│   │   │   └── sync_client.py
 │   │   ├── configs
 │   │   │   ├── __init__.py
 │   │   │   ├── config_graphql.py
@@ -533,13 +539,22 @@ TestEcommerceAPI
 │   │   │   ├── graphql_response.py
 │   │   │   ├── http_client.py
 │   │   │   ├── http_response.py
-│   │   │   └── request_context.py
+│   │   │   ├── request_context.py
+│   │   │   ├── retry.py
+│   │   │   └── transport.py
 │   │   ├── entities
 │   │   │   ├── coupons
 │   │   │   ├── customers
 │   │   │   ├── orders
 │   │   │   ├── products
 │   │   │   └── __init__.py
+│   │   ├── transports
+│   │   │   ├── __init__.py
+│   │   │   ├── httpx_async.py
+│   │   │   └── httpx_sync.py
+│   │   ├── integrations
+│   │   │   ├── __init__.py
+│   │   │   └── woocommerce.py
 │   │   ├── manual_cleanup_scripts
 │   │   │   ├── __init__.py
 │   │   │   ├── coupons_cleaner.py
@@ -748,6 +763,7 @@ TestEcommerceAPI
 │   │   │   ├── test_portal_publication.py
 │   │   │   ├── test_pr_impact.py
 │   │   │   ├── test_pr_quality_gate.py
+│   │   │   ├── test_sync_transport_contracts.py
 │   │   │   ├── test_team_ownership.py
 │   │   │   └── test_wordpress_url_recovery.py
 │   │   └── __init__.py

@@ -380,7 +380,8 @@ def pytest_configure(config):
     NOISY_LOGGERS = [
         "oauthlib",
         "urllib3",
-        "requests_oauthlib",
+        "httpx",  # Native request summaries include the full URL.
+        "httpcore",
         "faker",
         "sqlalchemy.engine",
         "sqlalchemy.pool",

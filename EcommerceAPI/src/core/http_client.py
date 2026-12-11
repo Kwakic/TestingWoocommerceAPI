@@ -1,203 +1,147 @@
+"""Requests implementation of the synchronous transport contract."""
+
+import logging
+import time
+from datetime import datetime, timezone
+from random import uniform
+from urllib.parse import urlsplit
+
 import requests
-from typing import Any, Dict, Optional
+
+from EcommerceAPI.src.auth.base_auth import AuthStrategy
+from .http_response import HttpResponse
+from .request_context import RequestContext
+from .retry import RetryPolicy
+
+log = logging.getLogger(__name__)
+
+
+class _PreparedAuth(requests.auth.AuthBase):
+    """Bridge a library-neutral strategy to Requests after URL and body preparation."""
+
+    def __init__(self, strategy: AuthStrategy):
+        self.strategy = strategy
+
+    def __call__(self, request):
+        # Requests has now encoded the query and body. Signing the logical
+        # RequestContext earlier could authenticate a different URL.
+        request.headers["Authorization"] = self.strategy.authorization(
+            request.method, request.url, request.headers, request.body
+        )
+        return request
 
 
 class HttpClient:
-    """
-    LOW-LEVEL HTTP CLIENT (Transport Layer)
-
-    This class is responsible ONLY for sending HTTP requests and returning
-    the raw response object from the `requests` library.
-
-    It is intentionally kept minimal and stateless to ensure:
-    - Reusability across different APIs/entities
-    - Testability
-    - Clean separation of concerns
-
-    ------------------------------------------------------------------------
-    ✅ RESPONSIBILITIES
-    ------------------------------------------------------------------------
-    ✔ Send HTTP requests (GET, POST, PUT, DELETE, etc.)
-    ✔ Attach headers, query params, JSON body, and authentication
-    ✔ Return raw `requests.Response` object
-
-    ------------------------------------------------------------------------
-    ❌ NON-RESPONSIBILITIES
-    ------------------------------------------------------------------------
-    ✘ NO response JSON parsing  → handled later by HttpResponse
-    ✘ NO validation             → handled by validators
-    ✘ NO validators             → handled in tests
-    ✘ NO business logic         → handled in helpers
-    ✘ NO logging                → handled in higher layers (APIClient / plugins)
-
-    ------------------------------------------------------------------------
-    ⚠️ IMPORTANT: "json" PARAMETER CONFUSION
-    ------------------------------------------------------------------------
-    The `json` parameter in requests:
-        json=payload
-
-    DOES NOT mean:
-        "parsed JSON response"
-
-    It means:
-        "send this Python dict as JSON in the request body"
-
-    Example:
-        payload = {"email": "test@test.com"}
-
-        This:
-            json=payload
-
-        Sends:
-            {"email": "test@test.com"}
-        as a JSON HTTP body.
-
-    ------------------------------------------------------------------------
-    📦 RESPONSE HANDLING
-    ------------------------------------------------------------------------
-    This client RETURNS RAW response:
-
-        requests.Response (comes from the requests library.)
-
-    Which contains:
-        response.status_code   → HTTP status (e.g., 200, 400)
-        response.text          → raw response body (string)
-        response.json()        → parsed JSON (if valid JSON - LOW-LEVEL, may raise ValueError)
-        response.headers       → response headers
-        response.url           → final URL
-
-    👉 IMPORTANT:
-    JSON parsing happens later in:
-        HttpResponse.from_http_requests(...)
-
-    ------------------------------------------------------------------------
-    🧱 ARCHITECTURE POSITION
-    ------------------------------------------------------------------------
-        HttpClient (this class)
-            ↓
-        APIClient (adds retries, logging, wrapping)
-            ↓
-        HttpResponse (parses JSON)
-            ↓
-        Helpers / Validators / Tests
-
-    ------------------------------------------------------------------------
-    🚀 WHY requests.Session()?
-    ------------------------------------------------------------------------
-    We use a persistent session to:
-    ✔ Reuse TCP connections (performance improvement)
-    ✔ Reduce latency in test suites
-    ✔ Mimic real client behavior
-
-    This is especially useful in:
-    - API test automation
-    - High-volume test execution (CI/CD)
-
-    The flow is: HttpClient → requests.Response → HttpResponse → Helpers/Tests
-
-
-    ------------------------------------------------------------------------
-    Default network timeout (seconds)
-    ------------------------------------------------------------------------
-    IMPORTANT:
-    requests library does NOT enforce a timeout by default.
-    Without a timeout, a network call may block indefinitely if the server stops responding or the connection hangs.
-    Transport layers should ALWAYS enforce a timeout to prevent test suites from freezing.
-    This default can be overridden later if needed by higher layers.
-    ------------------------------------------------------------------------
+    """Synchronous Requests adapter with one owned session for connection reuse.
+    The timeout pair applies to connect and read on each attempt. Scope each
+    instance to its caller or worker and release the pool with close().
     """
 
     def __init__(self, timeout: tuple[int, int] = (5, 30)):
-        """
-        Initialize HTTP client.
-
-        Args:
-            timeout:
-                Default network timeout used for all HTTP requests.
-
-                Format:
-                    (connect_timeout, read_timeout)
-
-                connect_timeout → max time to establish TCP connection
-                read_timeout    → max time waiting for server response
-
-        Why this exists:
-            The requests library has NO default timeout, meaning a request
-            could block forever if the server stops responding.
-
-            Setting a default timeout ensures the transport layer is safe
-            and prevents test suites from hanging indefinitely.
-        """
-        # Persistent session improves performance via connection reuse
-        # The session automatically stores cookies and handles connections
-        self.session = requests.Session()
-
-        # Default request timeout
         self.timeout = timeout
+        self.session = requests.Session()
+        self._closed = False
+
+    def close(self) -> None:
+        """Close the pooled session once. Subsequent requests raise RuntimeError."""
+        if not self._closed:
+            self._closed = True
+            self.session.close()
 
     def request(
-        self,
-        method: str,
-        url: str,
-        *,
-        headers: Optional[Dict[str, str]] = None,
-        params: Optional[Dict[str, Any]] = None,
-        json: Optional[Dict[str, Any]] = None,  # ✅ REQUEST BODY (not response parsing)
-        auth: Optional[Any] = None,
+        self, method: str, url: str, *, headers=None, params=None, json=None, auth=None
     ) -> requests.Response:
-        """
-        Send an HTTP request.
-
-        Args:
-            method (str): HTTP method (GET, POST, etc.)
-            url (str): Full URL
-            headers (dict, optional): HTTP headers
-            params (dict, optional): Query parameters (?key=value)
-            json (dict, optional): Python dict to send as JSON body
-                                   (serialized automatically by requests)
-            auth (Any, optional): Authentication object (e.g., OAuth1)
-
-        Returns:
-            requests.Response: RAW response object (not parsed)
-
-        The return value of this class is specifically designed to be passed into your next layer:
-        HttpResponse.from_http_requests(response)
-
-        Example:
-            response = client.request(
-                method="POST",
-                url="https://api.com/users",
-                json={"email": "test@test.com"}
-            )
-
-            # Raw access:
-            response.status_code
-            response.text
-            response.json()
-
-        """
-        # You are NOT calling requests.Response directly.You are calling self.session.request(..) and this function
-        # RETURNS a raw requests.Response class object which is used by def_request_with_backoff(self..)
-        # and this method calls response = self.http_client.request(..)
-        # 👉 requests library → builds HTTP request → sends it → creates Response object → returns it
-
-        # http_request_response = self.session.request(
-        #     method=method,
-        #     url=url,
-        #     headers=headers,
-        #     params=params,
-        #     json=json,  # ✅ SEND JSON (not parse)
-        #     auth=auth,
-        # )
-        #
-        # return http_request_response
-
+        """Legacy single-attempt Requests entry point. The caller owns the response."""
+        if self._closed:
+            raise RuntimeError("HTTP transport is closed")
         return self.session.request(
-            method=method,
-            url=url,
+            method,
+            url,
             headers=headers,
             params=params,
-            json=json,  # ✅ SEND JSON (not parse)
+            json=json,
             auth=auth,
             timeout=self.timeout,
         )
+
+    def send_raw(
+        self, request: RequestContext, auth: AuthStrategy | None, policy: RetryPolicy
+    ) -> tuple[requests.Response, float]:
+        """Send through the pooled session and return (native response, elapsed seconds).
+        Each attempt prepares and signs its own request. Close intermediate responses
+        before waiting; the caller owns the final response. A terminal network error
+        retains its Requests exception class with a sanitized message.
+        """
+        if self._closed:
+            raise RuntimeError("HTTP transport is closed")
+        start = time.perf_counter()
+        method = request.method.upper()
+        route = urlsplit(request.url).path
+        url = request.url_with_params()
+        adapter = _PreparedAuth(auth) if auth is not None else None
+        for attempt in range(1, policy.max_attempts + 1):
+            response = None
+            try:
+                response = self.request(
+                    method,
+                    url,
+                    headers=request.headers,
+                    json=request.json,
+                    auth=adapter,
+                )
+                if response is None:
+                    raise RuntimeError("HTTP sender returned no response")
+            except requests.RequestException as exc:
+                # Preserve the specific Requests exception class for synchronous callers.
+                # Native messages can contain complete URLs or header values.
+                error = exc
+                error.args = (f"{method} failed ({type(exc).__name__})",)
+            elapsed = time.perf_counter() - start
+            status = response.status_code if response is not None else None
+            delay = policy.delay(
+                method,
+                attempt,
+                status,
+                response.headers if response is not None else {},
+                elapsed=elapsed,
+                jitter=uniform(0, 1),
+                now=datetime.now(timezone.utc),
+            )
+            if delay is None:
+                if response is not None:
+                    return response, elapsed
+                log.error(
+                    "%s %s failed after %d attempt(s)",
+                    method,
+                    route,
+                    attempt,
+                    extra={
+                        "event": "request.exception",
+                        "method": method,
+                        "endpoint": route,
+                    },
+                )
+                raise error from None
+            if response is not None:
+                response.close()
+            log.warning(
+                "Retry %s %s after %.2fs (attempt %d, status %s)",
+                method,
+                route,
+                delay,
+                attempt,
+                status,
+                extra={"event": "request.retry", "method": method, "endpoint": route},
+            )
+            time.sleep(delay)
+        raise AssertionError("Retry policy exceeded the maximum attempt count")
+
+    def send(
+        self, request: RequestContext, auth: AuthStrategy | None, policy: RetryPolicy
+    ) -> HttpResponse:
+        """Buffer the final response and release the native response before returning.
+        HTTP error statuses are valid test results and receive the same treatment.
+        """
+        response, elapsed = self.send_raw(request, auth, policy)
+        with response:
+            return HttpResponse.from_buffered(response, elapsed)

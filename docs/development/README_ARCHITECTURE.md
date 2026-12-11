@@ -18,13 +18,15 @@ Top-level (trimmed):
 ```
 .
 ├── EcommerceAPI/              # installable framework
+│   ├── pyproject.toml         # package and dependencies
+│   ├── src/metadata/entity_metadata.py
 │   └── plugins/
 │       ├── config_pytest.py
 │       ├── logging_plugin.py
-│       ├── entity_metadata.py
 │       ├── entities.py
 │       ├── api/
 │       │   ├── shared_api.py
+│       │   ├── shared_async.py
 │       │   ├── shared_graphql.py
 │       │   ├── customers.py
 │       │   ├── products.py
@@ -52,12 +54,12 @@ Top-level (trimmed):
 ├── .env.example
 ├── .env                       # ignored Docker host profile
 ├── .env.wamp                  # ignored existing-WAMP profile
-├── pyproject.toml             # repo-level config
+└── conftest.py                # pytest plugin registration
 ```
 
 👉 For a full breakdown of the structure, responsibilities, and where to extend the framework:
 
-📚 [Full Project Structure](./docs/project-structure/README_project_navigation.md)
+📚 [Full Project Structure](../project-structure/README_project_navigation.md)
 
 
 ---
@@ -115,29 +117,11 @@ for the detailed lifecycle table.
 
 ## ❗ Why NOT run pytest directly?
 
-Running pytest manually bypasses:
+Pytest runs the selected tests and fixtures. It does not provision a site. Offline unit and preflight checks can run directly. Live tests require the matching site's URL, credentials and any data prerequisites.
 
-* ❌ Environment provisioning
-* ❌ Credential generation
-* ❌ Proper configuration
-* ❌ Docker isolation
-
----
-
-### 🧠 Correct mental model
-
-pytest is the execution engine, but it must run within a correctly
-provisioned environment (Docker + credentials).
-
-- Use `make run` for the normal host-based full workflow
-- Use `make test-docker` to run pytest inside the Docker test-runner image
-- Use `pytest` directly only when the environment is already prepared
-
-This can lead to:
-
-* authentication failures
-* inconsistent environments
-* misleading test results
+- Use `make run` for the host-based Docker workflow.
+- Use `make test-docker` for the container runner.
+- Run a focused pytest selection directly against a provisioned checkout, or select `API_ENV=local` for the supported WAMP REST tests.
 
 ---
 
@@ -180,7 +164,7 @@ The framework contains two execution domains:
                  │                             │
       APIClient / GraphQLClient            Browser
                  │                             │
-             HttpClient                BrowserContext
+       SyncTransport → HttpxSyncTransport      BrowserContext
                  │                             │
                  │                           Page
                  │                             │
@@ -215,42 +199,13 @@ Key shared plugins:
 - `logging_plugin.py` — logging setup, ContextVar injection, early redaction, structured JSONL output, and session metadata.
 - `reporting.py` — Allure labels + attach structured JSONL logs on failed tests.
 - `allure_autogen.py` — ensures results directory lifecycle and optionally generates Allure HTML at session finish if `AUTO_ALLURE_REPORT` is enabled.
-- `api_fixtures.py`, `db_fixtures.py`, `entities.py`, `config_pytest.py` — other shared fixtures/config.
+- `api/shared_api.py`, `db_fixtures.py`, `entities.py`, `config_pytest.py` — other shared fixtures/config.
 
 ---
 
 ## How plugins are loaded
 
-Top-level `conftest.py` uses:
-
-```python
-pytest_plugins = [
-    # -----------------------
-    # Core Framework Plugins
-    # -----------------------
-    "EcommerceAPI.plugins.logging_plugin",  # MUST load first!!!
-    "EcommerceAPI.plugins.config_pytest",
-    "EcommerceAPI.plugins.reporting",
-    "EcommerceAPI.plugins.allure_autogen",
-    # -----------------------
-    # Core Dependency Layer
-    # -----------------------
-    "EcommerceAPI.plugins.entities",  # <-- defines shared_api_resources
-    "EcommerceAPI.plugins.db_fixtures",
-    "EcommerceAPI.plugins.api_fixtures",  # <-- uses shared_api_resources
-    # -----------------------
-    # API Layer (split by domain)
-    # -----------------------
-    "EcommerceAPI.plugins.api.shared_api",
-    "EcommerceAPI.plugins.api.shared_graphql",
-    "EcommerceAPI.plugins.api.customers",
-    "EcommerceAPI.plugins.api.products",
-    "EcommerceAPI.plugins.api.orders",
-    "EcommerceAPI.plugins.api.coupons",
-]
-
-
-```
+The repository [conftest.py](../../conftest.py) registers the logging, reporting, resource, protocol and execution-lock plugins. The REST and GraphQL fixture modules live under `EcommerceAPI/plugins/api/`. The resource registry fixture lives in `EcommerceAPI/plugins/entities.py`.
 
 Order matters: logging must load first so all log records are created with the custom factory and redaction rules.
 
@@ -264,12 +219,13 @@ pytest loads the entity fixtures and helpers.
 The `EcommerceAPI/plugins/api/` directory contains shared pytest plugins for
 the API-facing test infrastructure.
 
-There are two shared protocol-level plugins:
+The session-scoped synchronous fixtures and function-scoped async fixtures live here:
 
 ```text
 EcommerceAPI/plugins/api/
 ├── shared_api.py
-└── shared_graphql.py
+├── shared_graphql.py
+└── shared_async.py
 ```
 
 They have different responsibilities:
@@ -282,6 +238,8 @@ Shared REST infrastructure
 shared_graphql.py
     ↓
 Shared GraphQL infrastructure
+
+shared_async.py → async_api_client and async_graphql_client on the test event loop
 ```
 
 `shared_graphql.py` provides the shared GraphQL test infrastructure, including
@@ -402,20 +360,9 @@ Otherwise results will be unreliable.
 
 ---
 
-## Docker & docker-compose (matrix helper)
+## Docker execution
 
-- The repository includes a Dockerfile for a test image. By design the runtime image does **not** include Allure CLI (keeps the image small).
-- CI installs Allure at job runtime (recommended). Locally you can:
-  - Generate HTML on the host after copying results from `./reports`.
-  - Build a dev image that includes Allure if you need in-container HTML generation.
-
-- `docker-compose.matrix.yml` is a helper to run per-service containers (profiles). Best practice:
-  - Mount `./tests` and `./reports` to the container.
-  - Set `AUTO_ALLURE_REPORT` in the container env if you want the container to attempt generation (only works if `allure` is available in the container).
-  - Example: run only customers profile locally:
-    ```bash
-    docker compose -f docker-compose.matrix.yml --profile customers up --abort-on-container-exit --remove-orphans
-    ```
+The [Compose file](../../docker-compose.wp.yml) defines the application stack. The [Makefile](../../Makefile) selects the checkout's project, published ports and managed or reuse lifecycle. Host pytest uses those ports. Container pytest reaches WordPress by its service name. Use the existing runner target and pass a pytest selector to focus a run. See the [Docker infrastructure guide](../ci/README_DOCKER_INFRASTRUCTURE.md).
 
 ---
 
@@ -527,8 +474,8 @@ Quality Gate.
 
 For the full workflow dependencies, marker selection, Shared Smoke
 explanation, and branch-protection migration policy, see
-[`README_CI_ARCHITECTURE.md`](./docs/ci/README_CI_ARCHITECTURE.md) and
-[`README_GITHUB_PRODUCTION_SETTINGS.md`](./docs/ci/README_GITHUB_PRODUCTION_SETTINGS.md).
+[`README_CI_ARCHITECTURE.md`](../ci/README_CI_ARCHITECTURE.md) and
+[`README_GITHUB_PRODUCTION_SETTINGS.md`](../ci/README_GITHUB_PRODUCTION_SETTINGS.md).
 
 ---
 
@@ -608,7 +555,7 @@ get_graphql_host()
 GraphQLClient
 ```
 
-GraphQL authentication is separate from the REST authentication pipeline.
+GraphQL and REST share the authentication resolver and factory. Each service selects its own identity.
 
 Docker/CI authenticated GraphQL mutations use WordPress Application Passwords:
 
@@ -657,19 +604,19 @@ The framework enforces reliability and correctness through **three complementary
 
 | Layer | Responsibility |
 |------|----------------|
-| 🚪 Env Gate (`api_client` fixture) | Validate environment once (fail fast before any test runs) |
-| 🔁 APIClient | Retry transient issues (5xx, 429) |
+| 🚪 Env Gate (`api_client` fixture) | Check administrator capability when the functional fixture first runs in each worker |
+| RetryPolicy and transport | Decide whether another send is eligible and execute it |
 | 📦 Pagination | Ensure **data integrity + fail-fast correctness** |
 
 ---
 
 ## 🚪 1. Environment Gate (Session-Level)
 
-- Runs **once per pytest session**
+- Runs on first use of the session fixture in each worker
 - Calls `system_status`
 - Aborts execution using `pytest.exit()` if:
   - credentials are missing
-  - authentication fails (401)
+  - the readiness route returns any status other than 200
   - API is unreachable
 
 👉 Prevents:
@@ -679,21 +626,20 @@ The framework enforces reliability and correctness through **three complementary
 
 ---
 
-## 🔁 2. APIClient (Retry Layer)
+## 2. Retry decisions and execution
 
-Handles **transient failures only**:
+The REST client supplies a policy. The transport applies it after each eligible attempt:
 
 - Retries:
   - `429` (rate limiting)
-  - `5xx` (server errors)
+  - `500`, `502`, `503`, `504`
   - connection issues
 
 - Does **NOT**:
   - raise on 4xx
   - enforce business correctness
 
-👉 Responsibility:
-"Try again if it *might* succeed."
+Only GET, HEAD, OPTIONS, PUT and DELETE are eligible. GraphQL POST is sent once. See the [API client guide](README_API_CLIENT.md#lifecycle-retries-and-identity) for delay, timeout and ownership semantics.
 
 ---
 
@@ -727,8 +673,8 @@ Each layer handles a different failure moment:
 
 | When | Who handles it |
 |------|----------------|
-| Before tests start | 🚪 Env Gate |
-| During request (transient) | 🔁 APIClient |
+| At functional fixture setup | WooCommerce readiness check |
+| During a transient failure | RetryPolicy and transport |
 | During data aggregation | 📦 Pagination |
 
 This avoids:
@@ -750,11 +696,11 @@ reports/
 └── logs/
     └── customers/
         └── test/
-            └── test_debug_structured_YYYYMMDD_HHMMSS.jsonl
+            └── test_debug_structured_<RUN_ID>_<PROCESS_ID>.jsonl
 ```
 
-- The logging plugin writes structured JSONL logs to `LOG_DIR` (default: `EcommerceAPI/tests/api/logs`).
-- `reporting.py` will attach the latest structured JSONL file to failed tests in Allure (if present).
+- The logging plugin writes structured JSONL logs to `LOG_DIR` (default: `reports/logs`).
+- `reporting.py` attaches the worker’s structured JSONL file on a failed test call when the file exists and redaction is enabled.
 
 ---
 
@@ -823,9 +769,9 @@ tests/shared/contracts/graphql/
   allure generate reports/customers/allure-results -o reports/customers/allure-report --clean
   ```
 
-- Run a single-service container locally (docker-compose matrix):
+- Run the customer suite in the Docker test runner:
   ```bash
-  docker compose -f docker-compose.matrix.yml --profile customers up --abort-on-container-exit --remove-orphans
+  make test-docker PYTEST_ARGS='tests/customers/api'
   ```
 
 ---
@@ -840,8 +786,7 @@ tests/shared/contracts/graphql/
 ---
 ## 🔗 REST and GraphQL — Architecture Summary
 
-REST and GraphQL use the same low-level HTTP transport but have separate
-protocol clients:
+REST and GraphQL share a sending contract for each execution mode. The diagram shows synchronous execution. Async clients use the same protocol builders and response projection with `AsyncTransport.send` and a loop-local HTTPX pool. See the [async lifecycle and concurrency example](README_API_CLIENT.md#using-async-clients).
 
 ```text
                          API TESTS
@@ -854,9 +799,11 @@ protocol clients:
                │                         │
                └────────────┬────────────┘
                             │
-                        HttpClient
+                    SyncTransport.send
                             │
-                     requests.Session
+                  HttpxSyncTransport
+                            │
+                     httpx.Client
 ```
 
 The main responsibilities are:
@@ -864,17 +811,17 @@ The main responsibilities are:
 | Component | Responsibility |
 |---|---|
 | `shared_api.py` | Shared REST pytest infrastructure |
-| `shared_graphql.py` | Shared GraphQL pytest infrastructure |
+| `shared_graphql.py` | Synchronous GraphQL fixture |
+| `shared_async.py` | Async REST and GraphQL fixtures |
+| `clients/protocols.py` | Shared request construction and protocol reporting |
 | `APIClient` | REST request orchestration |
 | `GraphQLClient` | GraphQL request orchestration |
-| `HttpClient` | Low-level HTTP transport |
+| `HttpxSyncTransport` | Low-level HTTP transport |
 | Entity plugins | Entity-specific fixtures/helpers |
 | Entity tests | Business behavior and assertions |
 | `tests/shared/contracts/` | Framework/API contract checks |
 
-GraphQL does not replace or alter the existing REST authentication pipeline.
-REST continues to use WooCommerce authentication, while authenticated
-GraphQL mutations use WordPress Application Passwords through Basic Auth.
+Both protocol fixtures use the same authentication resolver and factory. REST defaults to WooCommerce OAuth1 and GraphQL defaults to a WordPress Application Password. See the [authentication guide](../framework/README_AUTHENTICATION.md).
 
 ---
 

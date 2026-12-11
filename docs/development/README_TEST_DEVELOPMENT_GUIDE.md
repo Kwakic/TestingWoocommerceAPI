@@ -23,7 +23,7 @@ This guide explains how to build API tests using the framework's existing layers
 3. Architecture & Layer Responsibilities
 4. Writing Tests
 5. Which Interface to Use for Each HTTP Method
-6. Debugging with `request_raw()`
+6. Inspecting HTTP diagnostics
 7. Core Rules
 8. Fixtures — Test Data Lifecycle
 9. Validators
@@ -245,7 +245,7 @@ def test_get_customer_by_id(customer_helper, create_valid_customer):
     # ASSERT — transport
     assert response.status_code == 200, (
         f"Expected 200, got {response.status_code}. "
-        f"Response: {response.text}"
+        f"Elapsed {response.elapsed:.3f}s"
     )
 
     # ASSERT — response body
@@ -297,33 +297,17 @@ The principle is:
 
 ---
 
-### 🔹 Level 3 — Raw wire-level debugging
+### 🔹 Level 3 — Direct API diagnostics
 
-Use `request_raw()` only when the normal framework layers are not giving you enough information to understand a problem.
+A direct fixture such as `product_api_raw` exposes the configured `APIClient`. Its verb methods skip product provisioning and return `HttpResponse`. Inspect the status and parsed data in memory. Record only the route path, status, duration and correlation ID when sharing evidence.
 
 ```python
-resp, _ = APIClient.request_raw(
-    method="post",
-    endpoint="customers",
-    payload={"email": "invalid"},
-)
-
-print(resp.status_code)
-print(resp.text)
-print(resp.request.headers)
+response = api_client.request("GET", "customers", params={"per_page": 1})
+assert response.status_code == 200
+assert isinstance(response.json, list)
 ```
 
-This exposes the underlying raw `requests.Response`.
-
-Use it for **debugging**, for example when investigating:
-
-- unexpected transport behaviour;
-- authentication problems;
-- request/response details;
-- serialization problems;
-- something that appears wrong below the normal Helper/Validator layers.
-
-It is **not** the normal way to write an API test.
+The deprecated `request_raw()` requires an explicitly injected legacy Requests adapter. See the [migration guide](README_API_CLIENT.md#migrating-native-diagnostics).
 
 ### Quick decision table
 
@@ -334,7 +318,7 @@ It is **not** the normal way to write an API test.
 | Status code of the operation under test | **Level 2 — `return_http_response=True`** |
 | Headers / elapsed time / response text | **Level 2 — `return_http_response=True`** |
 | Error response | **Level 2 — `return_http_response=True`** |
-| Raw wire-level investigation | **Level 3 — `request_raw()`** |
+| Legacy Requests-specific inspection | **Deprecated `request_raw()`** |
 
 **Start at Level 1. Move to Level 2 when the test needs the response itself. Use Level 3 only for low-level debugging.**
 
@@ -365,7 +349,7 @@ And the framework layers have clear responsibilities:
 - ✅ Provisioners create real system state from already-prepared creation data
 - ✅ State Provisioners apply already-prepared state to existing resources
 - ✅ Fixtures provide the pytest lifecycle, validate setup, register ownership, and return clean data
-- ❌ `HttpClient` / `APIClient` / API layers do not perform business validation
+- ❌ `HttpxSyncTransport` / `APIClient` / API layers do not perform business validation
 - ✅ `HttpResponse` provides the normalized HTTP response to the layers that need it
 - ✅ Validators validate response/data contracts; they do not fetch data or own HTTP status assertions
 - ✅ Helpers orchestrate API/domain workflows; they do not generate test data or assert
@@ -424,7 +408,7 @@ implemented in the shared `api_client` fixture. This is separate from the
 `preflight` test suite: **Preflight does not call live APIs**, while this gate
 performs the live API/authentication check required before environment-dependent tests.
 
-This gate runs **once per test session** and ensures:
+This gate runs on first use of the session fixture in each worker and checks:
 
 - API is reachable
 - Authentication is valid
@@ -450,10 +434,7 @@ Without this gate:
 #### 👉 Example output
 
 ```text
-🚨 ENVIRONMENT GATE FAILED — NOT A TEST FAILURE
-
-API rejected credentials (401)
-Check WC_KEY / WC_SECRET in .env
+WooCommerce REST readiness failed (system_status HTTP 401)
 ```
 
 #### Design principle
@@ -492,8 +473,8 @@ Fixture
 | `State Builder` | Prepares partial state changes for an existing resource; no network, DB, pytest, or cleanup |
 | `Provisioner` | Takes already-prepared creation data and creates real system state through the domain Helper/API |
 | `State Provisioner` | Applies already-prepared state to an existing resource through the domain Helper/API |
-| `HttpClient` | Sends raw HTTP requests; owns transport + timeout |
-| `APIClient` | Orchestrates requests: retries, backoff, logging; returns `HttpResponse` |
+| `HttpxSyncTransport` | Prepares requests, owns its pool and timeouts, and executes eligible retries |
+| `APIClient` | Builds REST contexts, supplies the identity and retry policy, logs the result and returns `HttpResponse` |
 | `HttpResponse` | Parsed and normalized HTTP response object, including response metadata and body |
 | API layer | Endpoint mapping — thin, no business logic |
 | Helper | Calls the API layer and orchestrates workflows; does not generate test data or assert |
@@ -635,7 +616,7 @@ The state-preparation path must remain separate from the operation under test.
 If the test is specifically testing a PUT/update operation, that PUT should
 remain visible in the test rather than being hidden inside the state provisioner.
 
-*(Full internals of `HttpClient` / `APIClient` / `HttpResponse` live in `README_API_CLIENT.md`.)*
+*(Full internals of `HttpxSyncTransport` / `APIClient` / `HttpResponse` live in `README_API_CLIENT.md`.)*
 
 ### How a normal test uses the layers
 
@@ -662,7 +643,7 @@ ASSERT
    └── business assertions
 ```
 
-The test does not need to know how `HttpClient` performs retries, timeouts, authentication, or request construction. Those responsibilities belong to the framework layers below the test.
+The test does not need to know how `HttpxSyncTransport` performs retries, timeouts, authentication, or request construction. Those responsibilities belong to the framework layers below the test.
 
 ---
 
@@ -949,7 +930,7 @@ def test_get_customer_by_id(customer_helper, create_valid_customer):
     # ============================================================
     assert response.status_code == 200, (
         f"Expected 200, got {response.status_code}. "
-        f"Response: {response.text}"
+        f"Elapsed {response.elapsed:.3f}s"
     )
 
     # ASSERT — response body
@@ -1079,7 +1060,7 @@ response = customer_helper.get_customer_by_id(
 # ASSERT — transport
 assert response.status_code == 200, (
     f"Expected 200, got {response.status_code}. "
-    f"Response: {response.text}"
+    f"Elapsed {response.elapsed:.3f}s"
 )
 
 # ASSERT — response data
@@ -1143,7 +1124,7 @@ response = customer_helper.update_customer(
 # ASSERT — transport
 assert response.status_code == 400, (
     f"Expected 400, got {response.status_code}. "
-    f"Response: {response.text}"
+    f"Elapsed {response.elapsed:.3f}s"
 )
 
 # ASSERT — error contract
@@ -1221,7 +1202,7 @@ def test_get_customer_by_id_not_found(customer_helper):
     # ASSERT — transport
     assert response.status_code == 404, (
         f"Expected 404, got {response.status_code}. "
-        f"Response: {response.text}"
+        f"Elapsed {response.elapsed:.3f}s"
     )
 
     # ASSERT — error body
@@ -1253,21 +1234,15 @@ expected status + error contract
 
 ### 4.7 Level 3 — when normal test layers are not enough
 
-If a test is failing and you need to investigate the actual request/response at the lowest level, use `request_raw()`.
+A direct fixture such as `product_api_raw` exposes the configured `APIClient`. Its verb methods skip product provisioning and return `HttpResponse`. Inspect the status and parsed data in memory. Record only the route path, status, duration and correlation ID when sharing evidence.
 
 ```python
-resp, _ = APIClient.request_raw(
-    method="post",
-    endpoint="customers",
-    payload={"email": "invalid"},
-)
-
-print(resp.status_code)
-print(resp.text)
-print(resp.request.headers)
+response = api_client.request("GET", "customers", params={"per_page": 1})
+assert response.status_code == 200
+assert isinstance(response.json, list)
 ```
 
-This is a diagnostic tool, not a normal test interface.
+The deprecated `request_raw()` requires an explicitly injected legacy Requests adapter. See the [migration guide](README_API_CLIENT.md#migrating-native-diagnostics).
 
 ---
 
@@ -1294,7 +1269,7 @@ A test for GET, PUT, or DELETE may still *use* the fixture during **Arrange** to
 | **PUT — negative** | `response = customer_helper.update_customer(id, invalid_payload, return_http_response=True)` | **Inside the test** |
 | **DELETE — valid deletion** | `response = customer_helper.delete_customer(id, return_http_response=True)` | **Inside the test** |
 | **DELETE — negative** | `response = customer_helper.delete_customer(invalid_id, return_http_response=True)` | **Inside the test** |
-| **Raw debugging** | `resp, _ = APIClient.request_raw(...)` | **Inside the debugging code** |
+| **Legacy native Requests inspection** | Explicit legacy adapter with `request_raw(...)` | **Inside the debugging code** |
 
 The key rule is deliberately simple:
 
@@ -1350,7 +1325,7 @@ response = customer_helper.get_customer_by_id(
 # ASSERT — transport
 assert response.status_code == 200, (
     f"Expected 200, got {response.status_code}. "
-    f"Response: {response.text}"
+    f"Elapsed {response.elapsed:.3f}s"
 )
 
 # ASSERT — body
@@ -1496,34 +1471,9 @@ Negative operation
 
 
 
-## 6. 🔬 Debugging with `request_raw()`
+## 6. Inspecting HTTP diagnostics
 
-`request_raw()` bypasses the normal `HttpResponse` abstraction and exposes the underlying response.
-
-```python
-resp, _ = APIClient.request_raw(
-    method="post",
-    endpoint="customers",
-    payload={"email": "invalid"},
-)
-
-print(resp.status_code)
-print(resp.text)
-print(resp.request.headers)
-```
-
-⚠️ Notes:
-
-- Returns a raw `requests.Response`, not `HttpResponse`
-- JSON parsing may fail — you're responsible for handling it
-- It bypasses the normal test abstraction
-- It should not be used for normal test assertions
-
-Use it when you need to answer a debugging question such as:
-
-> "What exactly did the server receive and what exactly did it send back?"
-
----
+Use `api_client.request()` or the normal verb methods to inspect `status_code`, `elapsed`, `json`, `text` and `content`. Keep raw credential-bearing headers and bodies out of reports. The Requests-only `request_raw()` escape hatch is deprecated. See the [migration example](README_API_CLIENT.md#migrating-native-diagnostics).
 
 ## 7. ⚠️ Core Rules
 
@@ -1579,7 +1529,7 @@ The test performs the HTTP status assertion; the Validator then validates the re
 | Clean validated data | Level 1 — Helper default return |
 | Inspect status / headers / timing | Level 2 — Helper response mode |
 | Inspect an error response | Level 2 — Helper response mode |
-| Raw wire-level investigation | Level 3 — `request_raw()` |
+| Legacy Requests-specific inspection | Deprecated `request_raw()` |
 
 ### Rule 6 — Don't mix abstraction levels
 
@@ -2070,7 +2020,7 @@ for the persistence comparison and browser access.
 
 **Observability** — already included: structured logging, request duration, error logging. No need for a separate metrics system.
 
-**Retry & timeout** — `HttpClient` owns timeout; `APIClient` owns retry/backoff. Tests don't need to think about either.
+**Retry & timeout** — `APIClient` selects the policy, `RetryPolicy` computes the delay, and `HttpxSyncTransport` owns timeouts and waiting. Tests don't need to think about either.
 
 ---
 
@@ -2106,7 +2056,7 @@ State Builder        → prepare partial state for an existing resource
 Provisioner           → create real system state
 State Provisioner     → establish prerequisite state on an existing resource
 Scenario-specific     → stay in the test when not reusable
-HttpClient            → raw transport
+HttpxSyncTransport            → raw transport
 APIClient             → orchestrate transport
 HttpResponse          → normalized response
 Helper                → domain/API workflow
