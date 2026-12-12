@@ -28,6 +28,21 @@ from EcommerceAPI.src.utils.credentials_utility import MissingCredentialsError
 
 pytestmark = [pytest.mark.shared, pytest.mark.unit, pytest.mark.pr]
 URL = "https://example.test/api/"
+
+
+def test_customer_activation_key_redacted_from_db_log(monkeypatch):
+    """Mask a password-reset key even after the DAO interpolates the row into text."""
+    monkeypatch.setattr(custom_logger, "_REDACT_ENABLED", True)
+    row = {"ID": 42, "user_activation_key": "1234567890:synthetic-reset-key"}
+    record = logging.LogRecord(
+        "customers_dao", logging.DEBUG, __file__, 1, f"Found customer: {row}", (), None
+    )
+    message = json.loads(custom_logger.JSONFormatter().format(record))["message"]
+    assert row["user_activation_key"] not in message
+    assert "'user_activation_key': '***'" in message and "'ID': 42" in message
+    assert custom_logger.redact_obj([row])[0]["user_activation_key"] == "***"
+
+
 AUTH = BasicAuth("example", "dummy")
 
 

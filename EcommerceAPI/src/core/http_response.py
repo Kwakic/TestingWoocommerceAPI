@@ -46,6 +46,3 @@ class HttpResponse:
             elapsed=elapsed,
             content=response.content,
         )
-
-    # Compatibility for callers using the original response constructor.
-    from_http_requests = from_buffered

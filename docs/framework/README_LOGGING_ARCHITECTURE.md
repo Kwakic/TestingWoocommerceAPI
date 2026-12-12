@@ -131,7 +131,7 @@ These logs are intended for:
 
 The console should tell the story.
 
-The structured logs should tell everything.
+The structured logs should provide sufficient diagnostic evidence without exposing credentials or unnecessary personal data.
 
 
 ---
@@ -226,7 +226,7 @@ Set these in CI or a local `.env` file as needed.
   - When `true` the framework writes structured JSONL files for the run and each process/worker.
 - `ENABLE_JSON_PRETTY=false`
   - Compatibility setting only; machine-readable JSONL stays compact with one event per line.
-- `LOG_DIR `(optional)
+- `LOG_DIR` (optional)
   - Base directory for structured files when enabled (defaults to `<pytest root>/reports/logs`).
 - `KEEP_STRUCTURED_RUNS=1`
   - Number of complete runs to keep globally across all team/environment folders (pruning applies only when structured logging is enabled). Increase this temporarily when you need more local history for debugging. The CLI option `--keep-structured-runs COUNT` overrides the environment setting.
@@ -235,6 +235,7 @@ Set these in CI or a local `.env` file as needed.
 ### Security / payloads
 - `REDACT_SENSITIVE_FIELDS=true`
   - Automatic redaction of known sensitive keys (default: enabled). Keep enabled in CI.
+  - This includes the WordPress `user_activation_key` in customer database rows, even when the row was rendered as text. Redaction happens when the log is written. Restrict access to earlier artifacts containing an exposed value, including any report attachments copied from them.
 - `LOG_PAYLOADS=false`
   - Controls whether request/response payloads are included in structured logs (masked when redaction enabled). Use with caution in CI.
 
@@ -242,16 +243,16 @@ Set these in CI or a local `.env` file as needed.
 
 ⏳ Runtime API (programmatic toggles)
 ----------------------------------
-- `set_redaction(bool) `/ `is_redaction_enabled()`
+- `set_redaction(bool)` / `is_redaction_enabled()`
   - Toggle or query redaction at runtime.
-- `set_include_payloads (bool)` / `is_include_payloads()`
+- `set_include_payloads(bool)` / `is_include_payloads()`
   - Toggle whether payloads are included in structured output.
 
 ---
 
 ⚠️ Important behavior notes
 ------------------------
-- Early redaction: conftest installs a `LogRecord` factory that calls the redactor on the fully rendered message before any handler sees it. This prevents transient exposures from format-time rendering.
+- Early redaction: conftest installs a `LogRecord` factory that calls the redactor on the fully rendered message before any handler sees it. This reduces exposure through message rendering, but redaction is not a guarantee against arbitrary secret formats, other handlers or unredacted attachments.
 - Structured JSONL is created only when `ENABLE_STRUCTURED_LOGS` is truthy.
 - The JSON formatter attempts safe redaction and serialization; un-serializable extras fall back to string representations or a `<unserializable>` marker.
 - Console handlers are not added by the logging initializer when pytest is present; pytest provides live logging. The module will only add a console StreamHandler outside pytest contexts.
@@ -264,6 +265,33 @@ Set these in CI or a local `.env` file as needed.
   - Default base: `<pytest root>/reports/logs/`.
   - The run manifest is written beside the team folders as `run_manifest_<RUN_ID>.json`.
   - Retention counts unique run IDs globally, so all logs and the matching manifest from each retained run are kept or removed together.
+
+---
+
+## Correlating synchronous and asynchronous API tests
+
+Both execution modes use the shared protocol logging path. Concurrent async
+requests within a test can interleave and complete in a different order from
+submission. Use the run ID, worker/process ID, test node ID and correlation ID
+rather than assuming adjacent log lines belong to the same test. A test's
+correlation ID groups its request events; it is not a unique identifier for
+each concurrent request.
+
+JUnit properties `ecommerce_correlation_id` and `ecommerce_worker_id` allow
+matching a test to its worker JSONL events. Ordinary Allure captured logs may
+omit those fields. Inspect the structured artifact for machine correlation.
+When comparing separate validation runs, choose separate log directories or
+increase `KEEP_STRUCTURED_RUNS` before running them. For example, with the
+Docker environment already prepared:
+
+```bash
+API_ENV=test ENABLE_STRUCTURED_LOGS=true LOG_DIR=reports/async-check/logs python -m pytest -v -n 2 tests/shared/contracts/rest/test_async_rest.py
+```
+
+Keep redaction enabled and do not log complete response bodies, signed headers,
+cookies, proxy URLs with credentials, database rows or GraphQL variables unless
+explicitly sanitized. A formatter fix only protects subsequently written logs;
+restrict access to any previously exposed artifacts and their copies.
 
 ---
 

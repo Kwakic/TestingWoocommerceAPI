@@ -6,7 +6,6 @@ import ssl
 import time
 from datetime import datetime, timezone
 from random import uniform
-from urllib.parse import urlsplit
 
 import httpx
 
@@ -14,6 +13,7 @@ from EcommerceAPI.src.auth.base_auth import AuthStrategy
 from EcommerceAPI.src.core.http_response import HttpResponse
 from EcommerceAPI.src.core.request_context import RequestContext
 from EcommerceAPI.src.core.retry import RetryPolicy
+from ._httpx_errors import RETRYABLE_ERRORS, request_target
 
 log = logging.getLogger(__name__)
 
@@ -26,10 +26,24 @@ class HttpxSyncTransport:
     proxies and trust roots; turn it off for an isolated control.
     """
 
-    def __init__(self, timeout=(5, 30), *, trust_env=True, transport=None):
+    def __init__(
+        self,
+        timeout=(5, 30),
+        *,
+        trust_env=True,
+        transport=None,
+        follow_redirects=True,
+        proxy=None,
+        ssl_context: ssl.SSLContext | None = None,
+    ):
+        """Use an explicit proxy or TLS context for this pool when supplied.
+
+        An explicit context takes precedence over environment CA bundle paths.
+        Set follow_redirects=False to inspect redirects before sending a signed request.
+        """
         connect, read = timeout
-        verify = True
-        if trust_env:
+        verify = ssl_context if ssl_context is not None else True
+        if trust_env and ssl_context is None:
             bundle = os.getenv("REQUESTS_CA_BUNDLE") or os.getenv("CURL_CA_BUNDLE")
             if bundle:
                 # Preserve existing private CA deployments during the migration.
@@ -42,7 +56,8 @@ class HttpxSyncTransport:
                 )
         self._client = httpx.Client(
             timeout=httpx.Timeout(connect=connect, read=read, write=read, pool=connect),
-            follow_redirects=True,
+            follow_redirects=follow_redirects,
+            proxy=proxy,
             max_redirects=30,
             trust_env=trust_env,
             verify=verify,
@@ -60,14 +75,15 @@ class HttpxSyncTransport:
 
         HTTP error responses remain assertable. Terminal HTTPX failures become
         sanitized OSError instances so readiness and cleanup can handle them.
+        Only transient failures are eligible for replay under the supplied policy.
         """
         if self._client.is_closed:
             raise RuntimeError("HTTP transport is closed")
         start = time.perf_counter()
-        url = request.url_with_params()
-        route = urlsplit(url).path
+        url, route = request_target(request)
         for attempt in range(1, policy.max_attempts + 1):
             response = None
+            allow_retry = True
             try:
                 prepared = self._client.build_request(
                     request.method, url, headers=request.headers, json=request.json
@@ -82,17 +98,20 @@ class HttpxSyncTransport:
                 response = self._client.send(prepared)
             except (httpx.RequestError, httpx.InvalidURL) as exc:
                 failure = type(exc).__name__
+                allow_retry = isinstance(exc, RETRYABLE_ERRORS)
             elapsed = time.perf_counter() - start
             status = response.status_code if response is not None else None
-            delay = policy.delay(
-                request.method,
-                attempt,
-                status,
-                response.headers if response is not None else {},
-                elapsed=elapsed,
-                jitter=uniform(0, 1),
-                now=datetime.now(timezone.utc),
-            )
+            delay = None
+            if allow_retry:
+                delay = policy.delay(
+                    request.method,
+                    attempt,
+                    status,
+                    response.headers if response is not None else {},
+                    elapsed=elapsed,
+                    jitter=uniform(0, 1),
+                    now=datetime.now(timezone.utc),
+                )
             if delay is None:
                 if response is not None:
                     return HttpResponse.from_buffered(response, elapsed)

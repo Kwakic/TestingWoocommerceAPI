@@ -3,6 +3,7 @@
 A unified, multi-team API automation platform for testing Customers, Orders, Coupons, Products, and other microservices in the Ecommerce ecosystem.
 
 This README reflects the current repository layout and recent changes:
+- REST and GraphQL share HTTPX-based synchronous and asynchronous transports, protocol contracts and service authentication.
 - Reporting moved to Allure (pytest writes Allure results; CI generates HTML).
 - Plugins are modular and live under the shared framework package.
 - CI uses segmented workflows (preflight, smoke, regression, etc.)
@@ -19,7 +20,13 @@ Top-level (trimmed):
 .
 ├── EcommerceAPI/              # installable framework
 │   ├── pyproject.toml         # package and dependencies
-│   ├── src/metadata/entity_metadata.py
+│   ├── src/
+│   │   ├── auth/              # strategies, factory and resolver
+│   │   ├── clients/           # sync/async REST and GraphQL clients
+│   │   ├── core/              # request/response and transport contracts, retries
+│   │   ├── transports/        # httpx_sync.py and httpx_async.py
+│   │   ├── integrations/      # application-specific identity and readiness
+│   │   └── metadata/entity_metadata.py
 │   └── plugins/
 │       ├── config_pytest.py
 │       ├── logging_plugin.py
@@ -255,6 +262,7 @@ Entity-specific plugins remain separate:
 EcommerceAPI/plugins/api/
 ├── shared_api.py       ← shared REST infrastructure
 ├── shared_graphql.py   ← shared GraphQL infrastructure
+├── shared_async.py     ← loop-local async REST and GraphQL fixtures
 ├── customers.py       ← Customer API fixtures/helpers
 ├── products.py         ← Product API fixtures/helpers
 ├── orders.py           ← Order API fixtures/helpers
@@ -296,6 +304,33 @@ This design ensures:
 
 
 ---
+
+### Execution modes and resource ownership
+
+The normal domain helpers, builders, factories and provisioners remain
+synchronous. Async tests can reuse synchronous setup fixtures (which finish
+before the coroutine runs) and the existing ownership registry. Use the async
+client for the operations that actually need nonblocking I/O. Do not duplicate
+every domain layer solely to add `async` to its name.
+
+| Concern | Synchronous | Asynchronous |
+|---|---|---|
+| Fixture | `api_client`, `graphql_client` | `async_api_client`, `async_graphql_client` |
+| Pool | Session fixture per xdist worker | Function fixture on the test loop |
+| HTTP engine | `httpx.Client` | `httpx.AsyncClient` |
+| Waiting between retries | `time.sleep()` | `await asyncio.sleep()` |
+| Independent requests | Sequential by default | Explicit `TaskGroup` or `gather()` |
+| Resource ownership | Existing registry and teardown | Same registry; join child tasks before teardown |
+
+`pytest-xdist` provides process-level test parallelism for both modes. The async
+transport defaults to four active attempts per pool, not four across the whole
+suite. Keep independent test data isolated and account for all workers and pools
+when selecting concurrency.
+
+The shared contracts deliberately avoid native HTTPX response objects in tests.
+Application identities and readiness remain in the integration/fixture layers,
+not the transport. See [API Client Guide](README_API_CLIENT.md) for network
+settings, retries, deadlines, pool ownership and OAuth1 redirect limitations.
 
 ## 🧪 Running tests (advanced / internal)
 
@@ -786,24 +821,19 @@ tests/shared/contracts/graphql/
 ---
 ## 🔗 REST and GraphQL — Architecture Summary
 
-REST and GraphQL share a sending contract for each execution mode. The diagram shows synchronous execution. Async clients use the same protocol builders and response projection with `AsyncTransport.send` and a loop-local HTTPX pool. See the [async lifecycle and concurrency example](README_API_CLIENT.md#using-async-clients).
+REST and GraphQL share a sending contract for each execution mode. The diagram shows both execution modes. Async clients use the same protocol builders and response projection with `AsyncTransport.send` and a loop-local HTTPX pool. See the [async lifecycle and concurrency example](README_API_CLIENT.md#using-async-clients).
 
-```text
-                         API TESTS
-                            │
-               ┌────────────┴────────────┐
-               │                         │
-             REST                     GraphQL
-               │                         │
-           APIClient                GraphQLClient
-               │                         │
-               └────────────┬────────────┘
-                            │
-                    SyncTransport.send
-                            │
-                  HttpxSyncTransport
-                            │
-                     httpx.Client
+```mermaid
+flowchart TD
+    F[Pytest fixtures and service identities] --> S[APIClient / GraphQLClient]
+    F --> A[AsyncAPIClient / AsyncGraphQLClient]
+    S --> T[SyncTransport.send]
+    A --> U[await AsyncTransport.send]
+    T --> H[HttpxSyncTransport · httpx.Client]
+    U --> I[HttpxAsyncTransport · httpx.AsyncClient]
+    H --> R[Buffered HttpResponse]
+    I --> R
+    R --> V[REST assertion or GraphQL envelope projection]
 ```
 
 The main responsibilities are:
@@ -814,14 +844,16 @@ The main responsibilities are:
 | `shared_graphql.py` | Synchronous GraphQL fixture |
 | `shared_async.py` | Async REST and GraphQL fixtures |
 | `clients/protocols.py` | Shared request construction and protocol reporting |
-| `APIClient` | REST request orchestration |
-| `GraphQLClient` | GraphQL request orchestration |
-| `HttpxSyncTransport` | Low-level HTTP transport |
+| `APIClient` / `AsyncAPIClient` | REST request orchestration in each execution mode |
+| `GraphQLClient` / `AsyncGraphQLClient` | GraphQL request orchestration and envelope projection |
+| `SyncTransport` / `AsyncTransport` | Sending and closure contracts for their respective execution modes |
+| `RequestContext`, `RetryPolicy`, `HttpResponse`, `GraphQLResponse` | Shared request, retry and response semantics |
+| `HttpxSyncTransport` and `HttpxAsyncTransport` | Own their respective HTTPX pools, prepare and sign attempts, and execute the shared retry policy |
 | Entity plugins | Entity-specific fixtures/helpers |
 | Entity tests | Business behavior and assertions |
 | `tests/shared/contracts/` | Framework/API contract checks |
 
-Both protocol fixtures use the same authentication resolver and factory. REST defaults to WooCommerce OAuth1 and GraphQL defaults to a WordPress Application Password. See the [authentication guide](../framework/README_AUTHENTICATION.md).
+Both execution modes use the same authentication resolver and factory. REST defaults to WooCommerce OAuth1 and GraphQL defaults to a WordPress Application Password. See the [authentication guide](../framework/README_AUTHENTICATION.md).
 
 ---
 

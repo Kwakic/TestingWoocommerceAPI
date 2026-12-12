@@ -7,9 +7,9 @@ for every single request."""
 
 import asyncio
 import logging
+import ssl
 from datetime import datetime, timezone
 from random import uniform
-from urllib.parse import urlsplit
 
 import httpx
 
@@ -17,6 +17,7 @@ from EcommerceAPI.src.auth.base_auth import AuthStrategy
 from EcommerceAPI.src.core.http_response import HttpResponse
 from EcommerceAPI.src.core.request_context import RequestContext
 from EcommerceAPI.src.core.retry import RetryPolicy
+from ._httpx_errors import RETRYABLE_ERRORS, request_target
 
 log = logging.getLogger(__name__)
 
@@ -28,7 +29,21 @@ class HttpxAsyncTransport:
     transport allows deterministic offline tests; the pool also closes that adapter.
     """
 
-    def __init__(self, *, max_concurrency: int = 4, transport=None):
+    def __init__(
+        self,
+        *,
+        max_concurrency: int = 4,
+        transport=None,
+        trust_env=False,
+        follow_redirects=False,
+        proxy=None,
+        ssl_context: ssl.SSLContext | None = None,
+    ):
+        """Configure the loop-local pool without changing other service identities.
+
+        Async pools default to direct connections and return redirect responses.
+        An explicit SSLContext can carry enterprise CA roots or a client certificate.
+        """
         if max_concurrency < 1:
             raise ValueError("max_concurrency must be positive")
         self._loop = asyncio.get_running_loop()
@@ -40,8 +55,10 @@ class HttpxAsyncTransport:
                 max_keepalive_connections=max_concurrency,
             ),
             transport=transport,
-            trust_env=False,
-            follow_redirects=False,
+            trust_env=trust_env,
+            follow_redirects=follow_redirects,
+            proxy=proxy,
+            verify=ssl_context if ssl_context is not None else True,
         )
 
     def _check_loop(self):
@@ -56,7 +73,9 @@ class HttpxAsyncTransport:
     async def send(
         self, request: RequestContext, auth: AuthStrategy | None, policy: RetryPolicy
     ) -> HttpResponse:
-        """Buffer the final response or raise OSError for terminal I/O failures.
+        """Buffer the final response or raise a sanitized OSError for HTTPX failures.
+
+        Only transient failures are eligible for replay under the supplied policy.
 
         The concurrency slot covers one network attempt. Backoff frees the slot.
         Cancellation propagates through the semaphore, network call and retry wait.
@@ -65,10 +84,10 @@ class HttpxAsyncTransport:
         if self._client.is_closed:
             raise RuntimeError("HTTP transport is closed")
         start = self._loop.time()
-        url = request.url_with_params()
-        route = urlsplit(url).path
+        url, route = request_target(request)
         for attempt in range(1, policy.max_attempts + 1):
             response = None
+            allow_retry = True
             try:
                 async with self._slots:
                     prepared = self._client.build_request(
@@ -83,20 +102,23 @@ class HttpxAsyncTransport:
                         )
                     # send() buffers and closes the response stream before returning.
                     response = await self._client.send(prepared)
-            except httpx.TransportError as exc:
+            except (httpx.RequestError, httpx.InvalidURL) as exc:
                 failure = type(exc).__name__
+                allow_retry = isinstance(exc, RETRYABLE_ERRORS)
 
             elapsed = self._loop.time() - start
             status = response.status_code if response is not None else None
-            delay = policy.delay(
-                request.method,
-                attempt,
-                status,
-                response.headers if response is not None else {},
-                elapsed=elapsed,
-                jitter=uniform(0, 1),
-                now=datetime.now(timezone.utc),
-            )
+            delay = None
+            if allow_retry:
+                delay = policy.delay(
+                    request.method,
+                    attempt,
+                    status,
+                    response.headers if response is not None else {},
+                    elapsed=elapsed,
+                    jitter=uniform(0, 1),
+                    now=datetime.now(timezone.utc),
+                )
             if delay is None:
                 if response is None:
                     log.error(

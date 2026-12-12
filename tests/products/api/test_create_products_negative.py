@@ -49,7 +49,7 @@
 #
 #     assert isinstance(response, dict), "Response should be a dict"
 #     # If you have the status_code accessible from the response or helper, check here
-#     # For example, if response is a requests.Response object: response.status_code == expected_status_code
+#     # For example, for a framework HttpResponse: response.status_code == expected_status_code
 #     # If not, rely on expected_status_code passed and exception handling in helper
 #
 #     assert "code" in response, "Response should contain an error code"

@@ -1,10 +1,7 @@
 """Synchronous REST client. HTTP error responses remain available to assertions."""
 
-import warnings
-
 from EcommerceAPI.src.auth.auth_resolver import resolve_auth
 from EcommerceAPI.src.auth.base_auth import AuthStrategy
-from EcommerceAPI.src.core.http_client import HttpClient
 from EcommerceAPI.src.core.http_response import HttpResponse
 from EcommerceAPI.src.core.retry import RetryPolicy
 from EcommerceAPI.src.core.transport import SyncTransport
@@ -50,24 +47,6 @@ class APIClient(SyncClient):
         response = self.transport.send(ctx, self.auth_strategy, self.policy)
         log_rest_response(ctx, payload, response)
         return response
-
-    def request_raw(
-        self, method: str, endpoint: str, *, params=None, payload=None, headers=None
-    ):
-        """Deprecated: return (requests.Response, elapsed seconds) via the legacy adapter.
-        Close the native response after inspection. Injecting another transport raises
-        TypeError. Use request() for portable status, parsed JSON, bytes and timing.
-        """
-        warnings.warn(
-            "request_raw() is deprecated; use request() and HttpResponse",
-            DeprecationWarning,
-            stacklevel=2,
-        )
-        transport = self.transport
-        if not isinstance(transport, HttpClient):
-            raise TypeError("request_raw() requires the legacy Requests transport")
-        ctx = rest_request(self.base_url, method, endpoint, params, payload, headers)
-        return transport.send_raw(ctx, self.auth_strategy, self.policy)
 
     def get(
         self, endpoint: str, params: dict = None, headers: dict = None

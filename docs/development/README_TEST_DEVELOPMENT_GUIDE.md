@@ -2,7 +2,7 @@
 
 **How to write API tests in this framework — what to use, where to use it, and why.**
 
-This guide explains how to build API tests using the framework's existing layers: fixtures, Builders, Factories, Provisioners, Helpers, `HttpResponse`, Validators, and `request_raw()`. It focuses on **test development**, not on the internal implementation of the HTTP client.
+This guide explains how to build API tests using the framework's existing layers: fixtures, Builders, Factories, Provisioners, Helpers, `HttpResponse` and Validators. It focuses on **test development**, not on the internal implementation of the HTTP client.
 
 **Audience:** QA engineers, developers adding API tests, and contributors who need to understand the framework's testing patterns.
 
@@ -21,7 +21,7 @@ This guide explains how to build API tests using the framework's existing layers
 1. Quick Start — the test interfaces
 2. Core Philosophy
 3. Architecture & Layer Responsibilities
-4. Writing Tests
+4. Writing Tests (including [asynchronous API tests](#48-writing-asynchronous-api-tests))
 5. Which Interface to Use for Each HTTP Method
 6. Inspecting HTTP diagnostics
 7. Core Rules
@@ -307,7 +307,7 @@ assert response.status_code == 200
 assert isinstance(response.json, list)
 ```
 
-The deprecated `request_raw()` requires an explicitly injected legacy Requests adapter. See the [migration guide](README_API_CLIENT.md#migrating-native-diagnostics).
+See the [buffered response guide](README_API_CLIENT.md#inspecting-buffered-responses).
 
 ### Quick decision table
 
@@ -318,7 +318,6 @@ The deprecated `request_raw()` requires an explicitly injected legacy Requests a
 | Status code of the operation under test | **Level 2 — `return_http_response=True`** |
 | Headers / elapsed time / response text | **Level 2 — `return_http_response=True`** |
 | Error response | **Level 2 — `return_http_response=True`** |
-| Legacy Requests-specific inspection | **Deprecated `request_raw()`** |
 
 **Start at Level 1. Move to Level 2 when the test needs the response itself. Use Level 3 only for low-level debugging.**
 
@@ -1242,7 +1241,170 @@ assert response.status_code == 200
 assert isinstance(response.json, list)
 ```
 
-The deprecated `request_raw()` requires an explicitly injected legacy Requests adapter. See the [migration guide](README_API_CLIENT.md#migrating-native-diagnostics).
+See the [buffered response guide](README_API_CLIENT.md#inspecting-buffered-responses).
+
+---
+
+### 4.8 Writing asynchronous API tests
+
+#### When to use async
+
+The framework supports HTTPX in both synchronous and asynchronous modes. The
+existing three test levels still describe how much of the domain abstraction a
+test needs. Async is an execution choice, not a fourth test level.
+
+| Scenario | Approach |
+|---|---|
+| One CRUD operation or a sequence of dependent operations | Prefer the existing synchronous test unless async behavior is the subject |
+| Several independent network reads in one scenario | Consider concurrent async requests |
+| Simultaneous updates, duplicate creation or other race conditions | Concurrent requests when required by the business behavior |
+| Validate async authentication, cancellation, retries or write lifecycle | Async client even if the operations are sequential |
+| Generate payloads or validate Python data | Keep normal synchronous factories, builders and validators |
+| Execute many separate tests | Use pytest-xdist; async alone does not parallelize pytest tests |
+
+Do not convert existing tests merely because `httpx.AsyncClient` is available.
+Start with a scenario that benefits from overlapping I/O or exercising a
+concurrency-related behavior.
+
+#### Understand `async def`, `await` and `TaskGroup`
+
+`async def` defines a coroutine function. Calling it creates a coroutine; it does
+not execute the function body immediately. `await` runs or waits for an
+awaitable and allows the event loop to schedule other ready tasks during
+nonblocking I/O. The `pytest.mark.asyncio` marker enables pytest-asyncio to run
+an async test on its event loop.
+
+```python
+import pytest
+
+
+@pytest.mark.asyncio
+async def test_read_products(async_api_client):
+    response = await async_api_client.get("products", {"per_page": 1})
+    assert response.status_code == 200
+    assert isinstance(response.json, list)
+```
+
+This is asynchronous but not concurrent. The operation must finish before the
+assertions. Two consecutive `await` calls also execute sequentially unless other
+tasks have already been scheduled.
+
+#### Example: retrieve owned customers concurrently
+
+This proposed domain test uses the existing synchronous provisioning path for
+setup. The operation under test is concurrent customer retrieval, not customer
+creation. The setup fixture executes before the async test begins.
+
+```python
+import asyncio
+import pytest
+
+
+pytestmark = [pytest.mark.customers, pytest.mark.integration, pytest.mark.regression]
+
+
+@pytest.fixture
+def owned_customers(create_valid_customer):
+    return [create_valid_customer() for _ in range(3)]
+
+
+@pytest.mark.asyncio
+async def test_retrieve_customers_concurrently(async_api_client, owned_customers):
+    # ACT: schedule independent reads and join all tasks.
+    async with asyncio.TaskGroup() as group:
+        tasks = [
+            group.create_task(async_api_client.get(f"customers/{customer['id']}"))
+            for customer in owned_customers
+        ]
+
+    # ASSERT: no response may be mixed up with another customer.
+    for customer, task in zip(owned_customers, tasks):
+        response = task.result()
+        assert response.status_code == 200
+        assert response.json["id"] == customer["id"]
+        assert response.json["email"] == customer["email"]
+```
+
+`TaskGroup` waits for its tasks before leaving the block. If a task raises an
+exception, it cancels remaining tasks and waits for them to finish before
+propagating the failure. Keep assertions after the reads when practical.
+Existing teardown owns the three customers, including when a test fails.
+
+The example is illustrative, not an additional test file shipped by this guide.
+It uses the lower-level async client deliberately; synchronous domain helpers
+are not awaitable. Do not call blocking provisioning or DAO methods inside a
+concurrent task and expect them to become nonblocking.
+
+#### Async writes and dependent operations
+
+A create followed by a read or delete depends on the returned resource ID.
+Those operations must be awaited in order. The existing
+[`test_async_product_lifecycle.py`](../../tests/products/api/test_async_product_lifecycle.py)
+checks async creation, explicit deletion and ownership handling, not parallel
+request speed. Register every newly created resource with
+`shared_api_resources["register_resource"]` as soon as its ID is available,
+before further assertions that could fail. After verifying explicit deletion,
+call `mark_resource_deleted` using the existing ownership interface.
+
+For concurrent writes, prepare unique payloads with the existing data layer,
+register successful IDs inside each creation task, and join all tasks before
+teardown. Never rely on a response being returned after cancellation. A lost
+create response before registration or a killed worker remains a cleanup limit.
+Only introduce reusable async domain provisioners when multiple scenarios
+justify them. Keep POST retries disabled by default; do not blindly repeat a
+potentially successful mutation.
+
+For concurrency behavior, such as duplicate-email creation, use deliberate
+shared scenario data and verify the application's documented invariant (for
+example, at most one account for that email). Do not assume the precise order
+of responses or that client-side concurrency guarantees overlapping execution
+at the server. Strong race-condition reproduction may require server-side
+coordination. Do not impose arbitrary timing assertions on functional tests.
+
+#### Async GraphQL
+
+```python
+import pytest
+
+
+@pytest.mark.asyncio
+async def test_async_viewer_identity(async_graphql_client):
+    result = await async_graphql_client.execute(
+        "query Identity { viewer { databaseId } }"
+    )
+    assert result.status_code == 200
+    assert not result.errors
+    assert result.data["viewer"]["databaseId"] > 0
+```
+
+The GraphQL envelope can contain errors even when HTTP status is 200. Assert
+both the envelope and the required data. GraphQL uses its independently
+resolved identity and one POST attempt by default.
+
+#### Concurrency, lifecycle and execution
+
+Async client fixtures own a pool on the current test's event loop. Do not reuse
+that pool across loops or identities, and do not close a fixture-owned client
+from the test. The transport limits active attempts to four per pool by
+default. With two workers each executing one such pool, up to eight async
+attempts can overlap; additional pools or sync operations can increase total
+load. The queue before a pool slot is available is outside the HTTPX pool
+timeout. Use `asyncio.timeout()` when a scenario needs a separate overall
+deadline; cancellation does not guarantee rollback on the server.
+
+With the Docker environment provisioned and the development environment active:
+
+```bash
+API_ENV=test python -m pytest -v tests/shared/contracts/rest/test_async_rest.py tests/shared/contracts/graphql/test_async_graphql.py tests/products/api/test_async_product_lifecycle.py
+```
+
+Add `-n 2` to check two-worker execution. The asyncio marker does not replace
+business-domain, suite, tier or PR-selection markers. Follow the established
+marker strategy rather than automatically adding new tests to every PR gate.
+For offline transport validation, run `tests/shared/unit_tests/test_async_transport.py`.
+See the [API client guide](README_API_CLIENT.md) for pool injection, retry,
+proxy and TLS policies, and the [Logging Guide](../framework/README_LOGGING_ARCHITECTURE.md)
+for worker/test correlation and log retention.
 
 ---
 
@@ -1269,7 +1431,6 @@ A test for GET, PUT, or DELETE may still *use* the fixture during **Arrange** to
 | **PUT — negative** | `response = customer_helper.update_customer(id, invalid_payload, return_http_response=True)` | **Inside the test** |
 | **DELETE — valid deletion** | `response = customer_helper.delete_customer(id, return_http_response=True)` | **Inside the test** |
 | **DELETE — negative** | `response = customer_helper.delete_customer(invalid_id, return_http_response=True)` | **Inside the test** |
-| **Legacy native Requests inspection** | Explicit legacy adapter with `request_raw(...)` | **Inside the debugging code** |
 
 The key rule is deliberately simple:
 
@@ -1473,7 +1634,7 @@ Negative operation
 
 ## 6. Inspecting HTTP diagnostics
 
-Use `api_client.request()` or the normal verb methods to inspect `status_code`, `elapsed`, `json`, `text` and `content`. Keep raw credential-bearing headers and bodies out of reports. The Requests-only `request_raw()` escape hatch is deprecated. See the [migration example](README_API_CLIENT.md#migrating-native-diagnostics).
+Use `api_client.request()` or the normal verb methods to inspect `status_code`, `elapsed`, `json`, `text` and `content`. Keep raw credential-bearing headers and bodies out of reports. See the [buffered response example](README_API_CLIENT.md#inspecting-buffered-responses).
 
 ## 7. ⚠️ Core Rules
 
@@ -1529,7 +1690,6 @@ The test performs the HTTP status assertion; the Validator then validates the re
 | Clean validated data | Level 1 — Helper default return |
 | Inspect status / headers / timing | Level 2 — Helper response mode |
 | Inspect an error response | Level 2 — Helper response mode |
-| Legacy Requests-specific inspection | Deprecated `request_raw()` |
 
 ### Rule 6 — Don't mix abstraction levels
 
@@ -1573,7 +1733,6 @@ customer_model = assert_customer_retrieved_successfully(response)
 - Validators validate data; they do not fetch it.
 - Fixtures connect the test-data and provisioning layers, validate setup, register ownership, and return clean data.
 - Tests verify behaviour and business outcomes.
-- `request_raw()` is for low-level debugging, not normal test design.
 
 ---
 
@@ -2020,7 +2179,7 @@ for the persistence comparison and browser access.
 
 **Observability** — already included: structured logging, request duration, error logging. No need for a separate metrics system.
 
-**Retry & timeout** — `APIClient` selects the policy, `RetryPolicy` computes the delay, and `HttpxSyncTransport` owns timeouts and waiting. Tests don't need to think about either.
+**Retry & timeout** — The REST clients select the policy, `RetryPolicy` computes the delay, and the HTTPX transports own network timeouts and waiting. Async waits are cancellable and release their attempt slot before backoff. GraphQL uses one POST attempt by default. Per-operation timeouts are not a whole-test deadline; see the API client guide when testing latency or cancellation.
 
 ---
 
@@ -2056,8 +2215,8 @@ State Builder        → prepare partial state for an existing resource
 Provisioner           → create real system state
 State Provisioner     → establish prerequisite state on an existing resource
 Scenario-specific     → stay in the test when not reusable
-HttpxSyncTransport            → raw transport
-APIClient             → orchestrate transport
+HTTPX sync/async transport → network I/O and pool lifecycle
+Protocol clients      → orchestrate REST/GraphQL requests
 HttpResponse          → normalized response
 Helper                → domain/API workflow
 Validator             → checks

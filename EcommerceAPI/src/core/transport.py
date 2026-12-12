@@ -19,7 +19,8 @@ class SyncTransport(Protocol):
     ) -> HttpResponse:
         """Execute a request with the supplied identity and replay policy.
         Return a fully buffered HttpResponse even for 4xx or 5xx statuses.
-        Raise OSError on a failed network exchange. Callers can inspect a
+        Raise a sanitized OSError when the URL, exchange or content decoding
+        prevents a buffered response. Callers can inspect a
         returned response after the transport has closed.
         """
         ...
@@ -35,7 +36,10 @@ class AsyncTransport(Protocol):
     async def send(
         self, request: RequestContext, auth: AuthStrategy | None, policy: RetryPolicy
     ) -> HttpResponse:
-        """Return the buffered exchange or propagate cancellation or an I/O failure."""
+        """Return the buffered result or raise the same sanitized OSError as sync send.
+
+        Cancellation propagates to the awaiting caller without replay.
+        """
         ...
 
     async def aclose(self) -> None:

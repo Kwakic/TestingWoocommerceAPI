@@ -281,7 +281,7 @@ def customer_api_raw(api_client):
         * low-level API interaction
 
     Returns:
-        HttpResponse (NOT requests.Response)
+        HttpResponse with buffered status, headers and body
 
     Notes:
         - ⚠️ Not truly "raw" — still returns HttpResponse.

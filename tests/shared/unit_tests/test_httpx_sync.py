@@ -1,4 +1,4 @@
-"""Compare the transitional Requests sender and HTTPX against a local HTTP peer."""
+"""Regression coverage for the synchronous HTTPX sender using a loopback peer."""
 
 import json
 import os
@@ -14,7 +14,6 @@ from types import SimpleNamespace
 import pytest
 
 from EcommerceAPI.src.auth.oauth1_auth import OAuth1Auth
-from EcommerceAPI.src.core.http_client import HttpClient
 from EcommerceAPI.src.core.request_context import RequestContext
 from EcommerceAPI.src.core.retry import RetryPolicy
 from EcommerceAPI.src.transports.httpx_sync import HttpxSyncTransport
@@ -77,50 +76,50 @@ def peer(tls=None, redirect_target=None):
             thread.join()
 
 
-def test_wire_parity(monkeypatch):
+def test_signed_query_and_cookie(monkeypatch):
     """Compare final query, OAuth signature, redirect cookie and buffered results."""
     monkeypatch.setenv("NO_PROXY", "127.0.0.1")
     auth = OAuth1Auth("key", "secret")
     auth._signer.nonce = "fixed"
     auth._signer.timestamp = "1234567890"
     with peer() as url:
-        snapshots = []
-        for adapter in (HttpClient, HttpxSyncTransport):
-            with closing(adapter()) as pool:
-                ctx = RequestContext(
-                    "GET",
-                    url + "/site/items?existing=1",
-                    params={"q": ["café +", None, "x"], "force": True},
-                )
-                first = pool.send(ctx, auth, ONCE)
-                redirect = pool.send(
-                    RequestContext("GET", url + "/redirect"), None, ONCE
-                )
-                assert (
-                    redirect.url == url + "/after" and redirect.json[2] == "visit=one"
-                )
-                assert (
-                    first.headers["CONTENT-type"] == "application/json"
-                    and first.elapsed >= 0
-                )
-                snapshots.append((first.url, first.status_code, first.json))
-            with pytest.raises(RuntimeError, match="closed"):
-                pool.send(ctx, None, ONCE)
-        assert snapshots[0] == snapshots[1]
+        with closing(HttpxSyncTransport()) as pool:
+            ctx = RequestContext(
+                "GET",
+                url + "/site/items?existing=1",
+                params={"q": ["café +&", None, "x"], "force": True},
+            )
+            first = pool.send(ctx, auth, ONCE)
+            redirect = pool.send(RequestContext("GET", url + "/redirect"), None, ONCE)
+            assert redirect.url == url + "/after" and redirect.json[2] == "visit=one"
+            assert (
+                first.headers["CONTENT-type"] == "application/json"
+                and first.elapsed >= 0
+            )
+            assert first.status_code == 200
+            assert (
+                first.json[0]
+                == "/site/items?existing=1&q=caf%C3%A9+%2B%26&q=x&force=True"
+            )
+            assert first.url == url + first.json[0]
+            assert first.json[1].startswith("OAuth ")
+        with pytest.raises(RuntimeError, match="closed"):
+            pool.send(ctx, None, ONCE)
 
 
-@pytest.mark.parametrize("adapter", [HttpClient, HttpxSyncTransport])
-def test_read_timeout_and_redirect_boundary(adapter, monkeypatch):
+def test_read_timeout_and_redirect_boundary(monkeypatch):
     monkeypatch.setenv("NO_PROXY", "127.0.0.1")
     with peer() as target, peer(redirect_target=target + "/after") as origin:
-        with closing(adapter()) as pool:
+        with closing(HttpxSyncTransport()) as pool:
             r = pool.send(
                 RequestContext("GET", origin + "/redirect"),
                 OAuth1Auth("key", "secret"),
                 ONCE,
             )
             assert r.json[1] is None
-        with closing(adapter(timeout=(1, 0.1))) as pool, pytest.raises(OSError) as exc:
+        with closing(HttpxSyncTransport(timeout=(1, 0.1))) as pool, pytest.raises(
+            OSError
+        ) as exc:
             pool.send(
                 RequestContext("GET", origin + "/stall?token=private-canary"),
                 None,
@@ -129,32 +128,25 @@ def test_read_timeout_and_redirect_boundary(adapter, monkeypatch):
         assert "private-canary" not in str(exc.value)
 
 
-@pytest.mark.parametrize(
-    "adapter,module",
-    [
-        (HttpClient, "EcommerceAPI.src.core.http_client"),
-        (HttpxSyncTransport, "EcommerceAPI.src.transports.httpx_sync"),
-    ],
-)
-def test_retry_elapsed_and_single_post(adapter, module, monkeypatch):
+def test_retry_elapsed_and_single_post(monkeypatch):
     """Advance only the executor clock so elapsed includes its server-directed wait."""
     clock = [0.0]
     monkeypatch.setattr(
-        module + ".time",
+        "EcommerceAPI.src.transports.httpx_sync.time",
         SimpleNamespace(
             perf_counter=lambda: clock[0],
             sleep=lambda seconds: clock.__setitem__(0, clock[0] + seconds),
         ),
     )
     monkeypatch.setenv("NO_PROXY", "127.0.0.1")
-    with peer() as url, closing(adapter()) as pool:
+    with peer() as url, closing(HttpxSyncTransport()) as pool:
         result = pool.send(
             RequestContext("GET", url + "/transient"), None, RetryPolicy(backoff=0)
         )
         assert result.status_code == 200 and result.elapsed == 3
         result = pool.send(RequestContext("POST", url + "/graphql"), None, ONCE)
         assert result.status_code == 503 and result.elapsed == 0
-    with closing(adapter(timeout=(1, 1))) as disconnected, pytest.raises(
+    with closing(HttpxSyncTransport(timeout=(1, 1))) as disconnected, pytest.raises(
         OSError
     ) as exc:
         disconnected.send(
@@ -163,13 +155,12 @@ def test_retry_elapsed_and_single_post(adapter, module, monkeypatch):
     assert "private-canary" not in str(exc.value)
 
 
-@pytest.mark.parametrize("adapter", [HttpClient, HttpxSyncTransport])
-def test_environment_proxy(adapter, monkeypatch):
+def test_environment_proxy(monkeypatch):
     with peer() as proxy:
         for key in ("no_proxy", "NO_PROXY", "http_proxy", "HTTP_PROXY"):
             monkeypatch.delenv(key, raising=False)
         monkeypatch.setenv("http_proxy", proxy)
-        with closing(adapter()) as pool:
+        with closing(HttpxSyncTransport()) as pool:
             target = "http://parity.invalid/items"
             assert (
                 pool.send(RequestContext("GET", target), None, ONCE).json[0] == target
@@ -177,7 +168,7 @@ def test_environment_proxy(adapter, monkeypatch):
 
 
 def test_tls_verification_and_private_ca(tmp_path, monkeypatch):
-    """Both adapters reject an untrusted site and accept the configured CA."""
+    """The synchronous adapter rejects an untrusted site and accepts the configured CA."""
     openssl = shutil.which("openssl")
     if not openssl and os.name == "nt":
         exe = Path(os.environ["ProgramFiles"]) / "Git/usr/bin/openssl.exe"
@@ -212,10 +203,9 @@ def test_tls_verification_and_private_ca(tmp_path, monkeypatch):
     monkeypatch.setenv("NO_PROXY", "127.0.0.1")
     with peer(tls) as url:
         ctx = RequestContext("GET", url)
-        for adapter in (HttpClient, HttpxSyncTransport):
-            monkeypatch.delenv("REQUESTS_CA_BUNDLE", raising=False)
-            with closing(adapter()) as untrusted, pytest.raises(OSError):
-                untrusted.send(ctx, None, ONCE)
-            monkeypatch.setenv("REQUESTS_CA_BUNDLE", str(cert))
-            with closing(adapter()) as trusted:
-                assert trusted.send(ctx, None, ONCE).status_code == 200
+        monkeypatch.delenv("REQUESTS_CA_BUNDLE", raising=False)
+        with closing(HttpxSyncTransport()) as untrusted, pytest.raises(OSError):
+            untrusted.send(ctx, None, ONCE)
+        monkeypatch.setenv("REQUESTS_CA_BUNDLE", str(cert))
+        with closing(HttpxSyncTransport()) as trusted:
+            assert trusted.send(ctx, None, ONCE).status_code == 200

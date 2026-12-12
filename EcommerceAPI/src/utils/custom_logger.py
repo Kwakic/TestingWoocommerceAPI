@@ -171,6 +171,7 @@ def is_include_payloads() -> bool:
 DEFAULT_SENSITIVE_KEYS = {
     "password",
     "user_pass",
+    "user_activation_key",
     "secret",
     "token",
     "token_secret",

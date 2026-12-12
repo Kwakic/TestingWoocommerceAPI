@@ -11,7 +11,7 @@ class BasicAuth(AuthStrategy):
     """
 
     def __init__(self, username: str, password: str):
-        # Match the existing Requests Basic encoding.
+        # Preserve the framework’s Latin-1 encoding for existing Basic credentials.
         credentials = f"{username}:{password}".encode("latin-1")
         self._value = "Basic " + b64encode(credentials).decode("ascii")
 

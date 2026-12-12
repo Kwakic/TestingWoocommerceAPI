@@ -52,8 +52,3 @@ class GraphQLResponse:
             elapsed=response.elapsed,
             content=response.content,
         )
-
-    @classmethod
-    def from_http_requests(cls, response, elapsed: float) -> "GraphQLResponse":
-        """Compatibility constructor for callers migrating to from_http_response()."""
-        return cls.from_http_response(HttpResponse.from_buffered(response, elapsed))
