@@ -1,3 +1,5 @@
+"""Read application credentials from the environment selected during configuration."""
+
 import os
 
 
@@ -10,9 +12,10 @@ class MissingCredentialsError(Exception):
 
 
 def get_wc_api_keys():
+    """Read the WooCommerce consumer pair or raise MissingCredentialsError for missing input."""
     wc_key = os.environ.get("WC_KEY")
     wc_secret = os.environ.get("WC_SECRET")
-    if not wc_key or not wc_secret:
+    if not (wc_key or "").strip() or not (wc_secret or "").strip():
         raise MissingCredentialsError(
             "Set WC_KEY and WC_SECRET in environment or .env file."
         )
@@ -20,9 +23,12 @@ def get_wc_api_keys():
 
 
 def get_wp_admin_credentials():
+    """Read the WordPress user and Application Password for the selected profile.
+    Missing or whitespace-only credentials raise MissingCredentialsError.
+    """
     wp_admin_user = os.environ.get("WP_ADMIN_USER")
     wp_admin_app_password = os.environ.get("WP_ADMIN_APP_PASSWORD")
-    if not wp_admin_user or not wp_admin_app_password:
+    if not (wp_admin_user or "").strip() or not (wp_admin_app_password or "").strip():
         raise MissingCredentialsError(
             "Set WP_ADMIN_USER and WP_ADMIN_APP_PASSWORD in environment or .env file."
         )
@@ -33,6 +39,7 @@ def get_wp_admin_credentials():
 
 
 def get_db_credentials():
+    """Read the active database settings, converting the required port to an integer."""
     db_user = os.environ.get("DB_USER")
     db_password = os.environ.get("DB_PASSWORD")
     db_host = os.environ.get("DB_HOST")

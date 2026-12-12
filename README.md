@@ -11,6 +11,7 @@ Browse published API, Playwright, and shared test results. Open an Allure report
 [Getting Started](#-where-to-start) · [GitHub Actions](https://github.com/Kwakic/TestingWoocommerceAPI/actions) · [Documentation](#-documentation-hub)
 
 [![Python](https://img.shields.io/badge/python-3.13-blue?logo=python)](https://www.python.org/)
+[![HTTPX](https://img.shields.io/badge/HTTPX-sync%20%2B%20async-blue)](https://www.python-httpx.org/)
 ![License](https://img.shields.io/badge/license-MIT-lightgrey)
 
 [![PR Validation](https://github.com/Kwakic/TestingWoocommerceAPI/actions/workflows/pr-validation.yml/badge.svg)](https://github.com/Kwakic/TestingWoocommerceAPI/actions/workflows/pr-validation.yml)
@@ -35,6 +36,8 @@ The framework supports:
 
 - **🔌 REST API** testing through the WooCommerce API
 - **🔗 GraphQL API** testing through WPGraphQL / WooGraphQL
+- **HTTPX transport** for synchronous and asynchronous REST and GraphQL, with connection pooling, shared authentication, retry policies and buffered responses
+- **Asynchronous API testing** with `asyncio` and `pytest-asyncio` for concurrent requests, cancellation and resource-lifecycle scenarios
 - **🎭 UI/browser automation** with Playwright
 - **🗄️ Database verification** through MySQL / DAO checks
 - **🐳 Reproducible infrastructure** through Docker
@@ -60,10 +63,10 @@ The framework is designed around clear separation of responsibilities and busine
 |---|---|---|
 | **Infrastructure** | Reproducible application and database environment | Docker, Docker Compose, WordPress, WooCommerce, MySQL, WP-CLI |
 | **Framework** | Clients, configuration, helpers, validators, plugins and data access | Python, pytest, Pydantic, DAO |
-| **API** | REST and GraphQL communication and validation | WooCommerce API, WPGraphQL / WooGraphQL |
+| **API** | REST and GraphQL clients, shared request/response contracts and HTTP transport | HTTPX (`Client`, `AsyncClient`), OAuthLib, WooCommerce API, WPGraphQL / WooGraphQL |
 | **UI** | End-to-end browser workflows | Playwright, Chromium, Firefox, WebKit |
 | **Test Data** | Data generation, scenario customization, provisioning, ownership and cleanup | Factory, Builder, Provisioner, pytest fixtures |
-| **Tests** | Domain and framework-level quality validation | pytest |
+| **Tests** | Domain and framework-level quality validation; concurrent API operations and parallel test execution | pytest, pytest-asyncio, asyncio, pytest-xdist |
 | **Reporting** | Test evidence and public QA visibility | Allure, GitHub Pages |
 | **CI/CD** | Independent execution and artifact management | GitHub Actions |
 
@@ -118,6 +121,10 @@ for workflow dependencies, test selection, reporting, and branch-protection deta
 
 - 🧪 **Test Data Architecture** — Separates test-data generation, scenario customization, system provisioning, resource ownership, stable seed data, cleanup, and pytest lifecycle management through Factory, Builder, Provisioner, Ownership, and Fixture layers. The same data-preparation model is designed for REST, GraphQL, and Playwright UI scenarios.
 
+- **Shared HTTP Transport** — Uses HTTPX for both execution modes. Protocol clients reuse request construction, authentication, retry decisions and response models. Concrete transports manage network I/O and connection pools, independently of WooCommerce-specific logic.
+
+- **Controlled Async Concurrency** — Async fixtures own a connection pool for the test event loop. Independent HTTP operations can overlap within a test using `asyncio.TaskGroup`; existing synchronous tests and data fixtures remain supported.
+
 - ⚡ **Parallel Test Execution** — Uses `pytest-xdist[psutil]` to run tests across available physical CPU cores. CI passes `-n auto` through the shared runner; tests own mutable data and do not depend on execution order.
 
 - **Team ownership** — Domain teams maintain their tests and framework components. The QA platform maintains shared fixtures, CI and reporting. [Ownership and review rules](./docs/framework/README_ENTITY_DISCOVER_ARCHITECTURE_GUIDE.md#code-ownership-and-reviews)
@@ -156,6 +163,7 @@ The framework validates the application across multiple complementary layers rat
 | **UI / E2E** | Browser workflows and cross-browser validation with Playwright |
 | **Data consistency** | API ↔ database validation and timestamp checks |
 | **Contract** | REST and GraphQL response/connectivity contracts |
+| **Async API** | Representative concurrent REST reads, authentication, GraphQL execution, product lifecycle and transport cancellation |
 | **Security** | Authentication and security-oriented validation |
 | **Performance** | Response-time benchmarks with defined thresholds |
 
@@ -255,15 +263,17 @@ flowchart TD
     G[Pytest Framework] --> N[API Environment]
     N --> O[Entity Configuration]
 
-    O --> H[REST API Clients]
-    O --> Q[GraphQL Client]
+    O --> H[REST and GraphQL clients - sync]
+    O --> Q[REST and GraphQL clients - async]
+    H --> HT[HTTPX Client]
+    Q --> AT[HTTPX AsyncClient]
 
     G --> I[Helpers]
     G --> J[Validators]
     G --> K[DAO Layer]
 
-    H -->|REST HTTP| E
-    Q -->|GraphQL HTTP| E
+    HT -->|REST / GraphQL HTTP| E
+    AT -->|REST / GraphQL HTTP| E
     K -->|SQL| D
 
     G --> L[Test Suite]
@@ -447,6 +457,51 @@ Activate the checkout’s development virtual environment before invoking Python
 
 ---
 
+## Synchronous and asynchronous API tests
+
+HTTPX is the framework's HTTP implementation in both execution modes. Ordinary
+CRUD tests can remain synchronous. Async tests are useful when independent
+network operations can overlap or when concurrency is itself part of the behavior
+under test. `pytest-xdist` runs separate tests across worker processes; it does
+not replace `asyncio` concurrency inside a test.
+
+```python
+import asyncio
+import pytest
+
+
+@pytest.mark.asyncio
+async def test_read_collections(async_api_client):
+    async with asyncio.TaskGroup() as group:
+        products = group.create_task(
+            async_api_client.get("products", {"per_page": 1})
+        )
+        orders = group.create_task(
+            async_api_client.get("orders", {"per_page": 1})
+        )
+
+    for task in (products, orders):
+        assert task.result().status_code == 200
+```
+
+This illustrative test overlaps two independent reads. Simply using `await` on
+successive requests does not make them concurrent. The default async transport
+allows four active attempts per pool; total concurrency also depends on the
+number of active pools and xdist workers.
+
+After preparing the Docker site and activating the development environment, run
+existing async examples on the host:
+
+```bash
+API_ENV=test python -m pytest -v tests/shared/contracts/rest/test_async_rest.py tests/shared/contracts/graphql/test_async_graphql.py tests/products/api/test_async_product_lifecycle.py
+```
+
+See the [async test-development guide](./docs/development/README_TEST_DEVELOPMENT_GUIDE.md#48-writing-asynchronous-api-tests)
+and [API Client Guide](./docs/development/README_API_CLIENT.md#using-async-clients)
+for test design, fixture ownership, cleanup and network configuration.
+
+---
+
 ## 📚 Documentation Hub
 
 This README is the **landing page**. Detailed implementation and operational guidance lives under [`docs/`](./docs).
@@ -458,7 +513,7 @@ This README is the **landing page**. Detailed implementation and operational gui
 | | [Test Execution Guide](./docs/getting-started/README_TEST_EXECUTION_GUIDE.md) ⭐ | Canonical guide for running tests locally, in Docker and in GitHub Actions; markers, parallel execution and reports |
 | | [Architecture Quick Start](./docs/getting-started/README_ARCHITECTURE_QUICK_START.md) | Fast architecture primer |
 | **Development** | [Test Development Guide](./docs/development/README_TEST_DEVELOPMENT_GUIDE.md) ⭐ | Canonical guide for writing tests |
-| | [API Client Guide](./docs/development/README_API_CLIENT.md) | API client design and usage |
+| | [API Client Guide](./docs/development/README_API_CLIENT.md) | HTTPX sync/async clients, authentication, connection pools, retry and network policies |
 | | [UI Testing Guide](./docs/development/README_UI_TESTING_GUIDE.md) | Playwright architecture, fixtures, Page Objects, roles, and browser execution |
 | | [Test Data Architecture](./docs/development/README_TEST_DATA_ARCHITECTURE.md) ⭐ | Factory, Builder, Provisioner, Ownership, Seeds, and cleanup |
 | | [Architecture Guide](./docs/development/README_ARCHITECTURE.md) | Framework internals |
@@ -533,7 +588,7 @@ The intent is to keep **business-domain validation** separate from **framework-l
 | REST API | WooCommerce OAuth1 with API keys |
 | GraphQL API | HTTP Basic Auth using WordPress Application Password |
 
-REST and GraphQL authentication are intentionally independent from endpoint/environment configuration.
+REST and GraphQL authentication are intentionally independent from endpoint/environment configuration. These are the default service identities in both execution modes; OAuthLib signs OAuth1 requests after HTTPX prepares them. Use canonical endpoints for signed traffic because automatic redirects are not re-signed.
 
 📚 [Authentication Guide](./docs/framework/README_AUTHENTICATION.md)
 

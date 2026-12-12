@@ -93,3 +93,18 @@
 - Do not create additional branches or worktrees unless requested or necessary and agreed upon.
 - Do not commit, push or merge automatically unless explicitly requested.
 - Do not bypass pre-commit hooks, branch protection or mandatory quality checks.
+
+## Source-code documentation and knowledge preservation
+
+- Treat documentation, docstrings and meaningful comments as part of the implementation, not as optional additions.
+- When refactoring, preserve useful explanations, examples, design decisions and implementation rationale. Update them to reflect the new behavior rather than removing them.
+- Provide meaningful module, class, public method and fixture docstrings explaining purpose, responsibilities, parameters, return values, exceptions, lifecycle and usage where applicable.
+- Explain non-obvious implementation decisions, particularly around authentication, retries, concurrency, resource ownership, cleanup, configuration and security.
+- Use inline comments to explain why something is implemented in a particular way, not merely what the Python statement does.
+- Write documentation that allows a junior engineer unfamiliar with the framework to understand, use, debug and extend it independently.
+- Maintain practical, accurate examples, including normal usage, negative scenarios, debugging and configuration changes.
+- When moving documentation to its authoritative location, preserve discoverability through clear references and working links.
+- Do not interpret avoiding duplication or keeping responses concise as permission to remove valuable technical documentation.
+- Avoid excessive comments, decorative boilerplate and explanations of trivial code. Prioritize educational value, accuracy and maintainability.
+- Clearly distinguish currently implemented functionality, transitional compatibility and planned functionality.
+- During review, compare affected source and guides with their previous Git versions. Verify examples against the actual fixture signatures, return types and configuration defaults, and use placeholders for credentials.

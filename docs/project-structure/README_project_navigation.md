@@ -42,7 +42,8 @@ Your **single source of truth** for learning the framework.
 |----------|-----------|
 | [Framework Overview](../getting-started/README_FRAMEWORK_OVERVIEW.md) | You're new to the project |
 | [Test Development Guide](../development/README_TEST_DEVELOPMENT_GUIDE.md) ⭐ | Writing tests (canonical reference) |
-| [API Client Guide](../development/README_API_CLIENT.md) | Using the HTTP client |
+| [API Client Guide](../development/README_API_CLIENT.md) | HTTPX sync/async REST and GraphQL, pool ownership, retries and network settings |
+| [Authentication Guide](../framework/README_AUTHENTICATION.md) | Service identities, supported strategies, fixtures and negative controls |
 | [Plugins Reference](../framework/README_PLUGINS_REFERENCE.md) | Understanding fixtures & plugin system |
 | [CI Architecture](../ci/README_CI_ARCHITECTURE.md) | Understanding workflows & pipelines |
 | [Test Execution Guide](../getting-started/README_TEST_EXECUTION_GUIDE.md) | Local, Docker and CI test commands |
@@ -60,8 +61,8 @@ Your **single source of truth** for learning the framework.
 
 ### What It Does
 - Provides reusable **pytest fixtures** (one per domain: customers, products, orders, coupons)
-- Implements **HTTP transport layer** (requests wrapper with auth)
-- Defines **API clients** for each business domain
+- Implements **shared HTTP transport contracts** with pooled synchronous and asynchronous HTTPX adapters
+- Defines shared sync/async REST and GraphQL clients and entity-specific API operations
 - Supplies **data validators** & Pydantic models
 - Offers **shared utilities** (logging, DB ops, credentials, etc.)
 - Manages **configuration & environment resolution**
@@ -71,7 +72,7 @@ Your **single source of truth** for learning the framework.
 ```text
 EcommerceAPI/
 ├── plugins/                   ← pytest integration and domain fixtures
-│   ├── api/                   ← Domain and shared REST/GraphQL fixtures
+│   ├── api/                   ← Domain and shared sync/async REST/GraphQL fixtures
 │   ├── allure_autogen.py      ← Local Allure HTML generation
 │   ├── cleanup_reporting.py   ← Cleanup reporting
 │   ├── config_pytest.py       ← pytest configuration/hooks
@@ -82,14 +83,16 @@ EcommerceAPI/
 │   └── test_execution_lock.py ← Test execution locking
 ├── src/
 │   ├── auth/                 ← Authentication strategies
-│   ├── clients/              ← REST and GraphQL client orchestration
+│   ├── clients/              ← Sync/async REST and GraphQL client orchestration
 │   ├── configs/              ← Environment and runtime configuration
-│   ├── core/                 ← Transport and response models
+│   ├── core/                 ← Transport contract, retry policy and responses
+│   ├── integrations/         ← Application-specific identity and readiness
 │   ├── entities/             ← Customers, products, orders, coupons
 │   ├── manual_cleanup_scripts/ ← Manual cleanup utilities
 │   ├── metadata/             ← Entity ownership and discovery metadata
 │   ├── shared/               ← Shared APIs, assertions and helpers
 │   ├── test_data/            ← Builders, factories, ownership, provisioning, seeds
+│   ├── transports/           ← Concrete synchronous and asynchronous HTTPX adapters
 │   └── utils/                ← Reusable utilities
 ├── README.md
 └── pyproject.toml            ← Package metadata & dependencies
@@ -102,6 +105,9 @@ See the [full project tree](#-full-project-tree) for the individual files visibl
 - **Add new domain?** → Create `src/entities/{domain}/` with DAOs, APIs, validators, models
 - **Add shared utility?** → Add to `src/utils/`
 - **Add new auth scheme?** → Add to `src/auth/`
+- **Change HTTP execution or connection settings?** → Review `src/transports/`; keep shared request, response and retry contracts in `src/core/`.
+- **Change REST or GraphQL request construction?** → Review `src/clients/`, including `protocols.py`.
+- **Change async client fixtures?** → Review `plugins/api/shared_async.py`.
 - **Add new fixture?** → Add to `plugins/api/{domain}.py` or `plugins/*_fixtures.py`
 
 ### 📖 Read Also
@@ -127,9 +133,13 @@ tests/
 ├── shared/
 │   ├── contracts/            ← REST and GraphQL contracts
 │   ├── preflight/            ← Framework readiness
-│   ├── security/             ← Authentication and shared Smoke
+│   ├── security/             ← Authentication and permission checks
 │   └── unit_tests/           ← Isolated framework and CI logic
 │       ├── test_data_infrastructure/
+│       ├── test_async_transport.py
+│       ├── test_httpx_network_policy.py
+│       ├── test_httpx_sync.py
+│       ├── test_sync_transport_contracts.py
 │       ├── test_execution_lock.py
 │       ├── test_execution_reporting.py
 │       ├── test_manual_entity_selection.py
@@ -149,7 +159,7 @@ tests/
 └── README.md
 ```
 
-The full tree below lists the files visible at depth four. Deeper UI and contract test files are not expanded in that snapshot.
+The full tree below lists the files visible at depth four (excluding generated build output). Deeper UI and contract test files are not expanded in that snapshot; see the async navigation table for known deeper contract tests.
 
 ### 📋 Test Types per Domain
 
@@ -380,6 +390,26 @@ Project-level configuration and orchestration.
    └── make run                                  ← Full setup & execution
 ```
 
+### Writing or locating asynchronous API tests
+
+| Location | Responsibility |
+|---|---|
+| `EcommerceAPI/plugins/api/shared_async.py` | Function-scoped async REST and GraphQL fixtures |
+| `EcommerceAPI/src/clients/async_client.py` | Async protocol clients and pool lifecycle |
+| `EcommerceAPI/src/clients/protocols.py` | Shared request building and protocol logging |
+| `EcommerceAPI/src/core/` | Shared transport contracts, request/response models and retry decisions |
+| `EcommerceAPI/src/transports/httpx_sync.py` / `httpx_async.py` | Concrete HTTPX adapters and network policies |
+| `tests/shared/unit_tests/test_async_transport.py` | Offline async transport behavior |
+| `tests/shared/unit_tests/test_httpx_sync.py` / `test_httpx_network_policy.py` | HTTPX sync regression and network settings |
+| `tests/shared/contracts/rest/test_async_rest.py` | Live async REST contracts |
+| `tests/shared/contracts/graphql/test_async_graphql.py` | Live async GraphQL contracts |
+| `tests/products/api/test_async_product_lifecycle.py` | Async product writes and ownership lifecycle |
+
+Keep new entity-specific async scenarios in the corresponding domain's API or
+GraphQL directory. Shared transport tests remain under `tests/shared/`. See
+[Writing asynchronous API tests](../development/README_TEST_DEVELOPMENT_GUIDE.md#48-writing-asynchronous-api-tests)
+for examples and selection guidance.
+
 ### 🛠️ Framework Maintainer — Extending Framework
 
 ```
@@ -431,7 +461,7 @@ Project-level configuration and orchestration.
 
 ## 🗂️ Full Project Tree
 
-Snapshot supplied on 7 December 2026 (`tree -a --dirsfirst -L 4`). The tree is depth-limited and excludes generated directories such as `.venv/`, `reports/`, `wp-data/`, caches and `.git/`. It includes local files visible in the checkout (for example `.env`, `.env.wamp` and IDE settings); presence here does not mean they are tracked or should be committed.
+Snapshot supplied on 12 December 2026 (`tree -a --dirsfirst -L 4`). This is a depth-limited checkout snapshot, not an exhaustive Git-tracked file inventory. Generated directories such as `.venv/`, `reports/`, `wp-data/`, caches and `.git/` are excluded by the supplied command; the generated `EcommerceAPI/build/` subtree is also omitted from this guide. Local profiles (`.env`, `.env.wamp`) and IDE settings may appear, but their presence does not mean they are tracked or should be committed. Contract test files at depth five are listed separately in the async navigation table above.
 
 ```text
 TestEcommerceAPI
@@ -497,6 +527,7 @@ TestEcommerceAPI
 │   │   │   ├── orders.py
 │   │   │   ├── products.py
 │   │   │   ├── shared_api.py
+│   │   │   ├── shared_async.py
 │   │   │   └── shared_graphql.py
 │   │   ├── README_plugins.md
 │   │   ├── __init__.py
@@ -521,7 +552,10 @@ TestEcommerceAPI
 │   │   ├── clients
 │   │   │   ├── __init__.py
 │   │   │   ├── api_client.py
-│   │   │   └── graphql_client.py
+│   │   │   ├── async_client.py
+│   │   │   ├── graphql_client.py
+│   │   │   ├── protocols.py
+│   │   │   └── sync_client.py
 │   │   ├── configs
 │   │   │   ├── __init__.py
 │   │   │   ├── config_graphql.py
@@ -531,15 +565,19 @@ TestEcommerceAPI
 │   │   ├── core
 │   │   │   ├── __init__.py
 │   │   │   ├── graphql_response.py
-│   │   │   ├── http_client.py
 │   │   │   ├── http_response.py
-│   │   │   └── request_context.py
+│   │   │   ├── request_context.py
+│   │   │   ├── retry.py
+│   │   │   └── transport.py
 │   │   ├── entities
 │   │   │   ├── coupons
 │   │   │   ├── customers
 │   │   │   ├── orders
 │   │   │   ├── products
 │   │   │   └── __init__.py
+│   │   ├── integrations
+│   │   │   ├── __init__.py
+│   │   │   └── woocommerce.py
 │   │   ├── manual_cleanup_scripts
 │   │   │   ├── __init__.py
 │   │   │   ├── coupons_cleaner.py
@@ -560,6 +598,10 @@ TestEcommerceAPI
 │   │   │   ├── provisioning
 │   │   │   ├── seeds
 │   │   │   └── __init__.py
+│   │   ├── transports
+│   │   │   ├── __init__.py
+│   │   │   ├── httpx_async.py
+│   │   │   └── httpx_sync.py
 │   │   ├── utils
 │   │   │   ├── __init__.py
 │   │   │   ├── bulk_ops.py
@@ -698,6 +740,7 @@ TestEcommerceAPI
 │   ├── products
 │   │   ├── api
 │   │   │   ├── __init__.py
+│   │   │   ├── test_async_product_lifecycle.py
 │   │   │   ├── test_create_products.py
 │   │   │   ├── test_create_products_negative.py
 │   │   │   ├── test_get_products.py
@@ -741,13 +784,17 @@ TestEcommerceAPI
 │   │   │   ├── test_data_infrastructure
 │   │   │   ├── __init__.py
 │   │   │   ├── test_api_client_retries.py
+│   │   │   ├── test_async_transport.py
 │   │   │   ├── test_environment_profiles.py
 │   │   │   ├── test_execution_lock.py
 │   │   │   ├── test_execution_reporting.py
+│   │   │   ├── test_httpx_network_policy.py
+│   │   │   ├── test_httpx_sync.py
 │   │   │   ├── test_manual_entity_selection.py
 │   │   │   ├── test_portal_publication.py
 │   │   │   ├── test_pr_impact.py
 │   │   │   ├── test_pr_quality_gate.py
+│   │   │   ├── test_sync_transport_contracts.py
 │   │   │   ├── test_team_ownership.py
 │   │   │   └── test_wordpress_url_recovery.py
 │   │   └── __init__.py
@@ -809,10 +856,9 @@ TestEcommerceAPI
 ├── docker-compose.otel-logs.yml
 ├── docker-compose.wp.yml
 └── pytest.ini
-
 ```
 
-Snapshot totals: 100 directories, 275 files.
+Original command totals: 106 directories, 290 files (including generated build output). The displayed tree omits the generated build subtree; the command totals are not the displayed-tree counts.
 
 ## 💡 Key Design Principles
 
@@ -824,6 +870,8 @@ Snapshot totals: 100 directories, 275 files.
 | **Reusable Utilities** | `src/utils/` & `src/shared/` prevent duplication |
 | **Scalability** | Easy to add new domains without affecting existing ones |
 | **CI Separation** | Central PR validation, independent operational suites and serialized publication |
+| **Transport Independence** | Shared contracts and response models keep HTTPX execution separate from business-domain code |
+| **Controlled Concurrency** | Async tasks overlap independent I/O within a test; pytest-xdist distributes tests across worker processes |
 
 ---
 

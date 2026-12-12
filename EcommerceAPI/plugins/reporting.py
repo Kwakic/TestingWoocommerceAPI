@@ -238,11 +238,14 @@ def pytest_runtest_makereport(item, call):
     # ------------------------------------------------------------------
     try:
         import allure
-        from EcommerceAPI.src.utils.custom_logger import LAST_STRUCTURED_LOG
+        from EcommerceAPI.src.utils.custom_logger import (
+            LAST_STRUCTURED_LOG,
+            is_redaction_enabled,
+        )
     except ImportError:
         return
 
-    if not LAST_STRUCTURED_LOG:
+    if not LAST_STRUCTURED_LOG or not is_redaction_enabled():
         return
 
     jsonl_path = Path(LAST_STRUCTURED_LOG)

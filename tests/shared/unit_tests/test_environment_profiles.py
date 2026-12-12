@@ -43,7 +43,7 @@ EXPECTED_GRAPHQL_HOSTS = {
 def restore_profile_environment_after_test():
     """Keep profile-loader mutations local to each environment test."""
     profile_prefixes = ("DB_", "WC_", "WP_ADMIN_", "UI_")
-    profile_names = {"API_ENV", "GRAPHQL_URL"}
+    profile_names = {"API_ENV", "GRAPHQL_URL", "AUTH_TYPE", "GRAPHQL_AUTH_TYPE"}
     original_environment = {
         name: value
         for name, value in os.environ.items()
@@ -146,6 +146,8 @@ def test_local_profile_overrides_inherited_docker_credentials(tmp_path, monkeypa
     monkeypatch.setenv("WP_ADMIN_APP_PASSWORD", "docker-graphql-password")
     monkeypatch.setenv("UI_ADMIN_PASSWORD", "docker-ui-password")
     monkeypatch.setenv("GRAPHQL_URL", "http://docker/graphql")
+    monkeypatch.setenv("AUTH_TYPE", "basic")
+    monkeypatch.setenv("GRAPHQL_AUTH_TYPE", "oauth1")
 
     assert load_profile_dotenv(project_root=tmp_path) == tmp_path / ".env.wamp"
     assert os.environ["DB_HOST"] == "wamp-db"
@@ -157,6 +159,8 @@ def test_local_profile_overrides_inherited_docker_credentials(tmp_path, monkeypa
     assert "WP_ADMIN_APP_PASSWORD" not in os.environ
     assert "UI_ADMIN_PASSWORD" not in os.environ
     assert "GRAPHQL_URL" not in os.environ
+    assert "AUTH_TYPE" not in os.environ
+    assert "GRAPHQL_AUTH_TYPE" not in os.environ
 
 
 @pytest.mark.unit

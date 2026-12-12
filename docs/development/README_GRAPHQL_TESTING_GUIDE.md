@@ -73,32 +73,16 @@ tests/shared/contracts/graphql/
 
 ## 2. 🏛️ Current GraphQL Architecture
 
-The current request flow is:
+For async tests, await `async_graphql_client.execute(document, variables)`. The `shared_async.py` fixture injects the GraphQL identity and owns its HTTPX pool for the test loop. Both clients use `clients/protocols.py` to build the POST and project data and errors.
+
+The fixture resolves the endpoint from the active profile and asks `resolve_auth("graphql")` for its identity. `GRAPHQL_AUTH_TYPE=basic` selects the WordPress user and Application Password. `AUTH_TYPE` selects the REST identity independently. Changing a selector requires a fresh test process. See the [authentication guide](../framework/README_AUTHENTICATION.md#configure-a-checkout).
 
 ```text
-pytest test
-    ↓
-graphql_client fixture
-    ↓
-credentials
-    ↓
-BasicAuth
-    ↓
-HttpClient
-    ↓
-GraphQLClient
-    ↓
-WordPress Application Password
-    ↓
-/graphql
-    ↓
-WPGraphQL
-    ↓
-WPGraphQL for WooCommerce
-    ↓
-createProduct
-    ↓
-real database record
+graphql_client fixture → GraphQLClient(endpoint, strategy)
+test → execute(document, variables) → RequestContext (JSON POST)
+     → SyncTransport.send → HTTPX prepares and authenticates the attempt
+     → /graphql → WPGraphQL resolver → HTTP response
+     → buffered HttpResponse → GraphQLResponse(data, errors) → test assertions
 ```
 
 >This chain was verified during the initial GraphQL implementation using the Product createProduct mutation.
@@ -316,15 +300,7 @@ WP_ADMIN_APP_PASSWORD
 
 through HTTP Basic Auth.
 
-The `requests` transport receives:
-
-```python
-auth=(username, application_password)
-```
-
-which is handled by the existing `BasicAuth` authentication strategy.
-
-The GraphQL authentication flow is intentionally separate from the REST `AUTH_TYPE/OAuth1` pipeline.
+The GraphQL fixture selects its own identity using the shared resolver and factory. The Basic strategy supplies the header at request preparation. See the [authentication guide](../framework/README_AUTHENTICATION.md).
 
 ### 4.3 🐋 Docker requirement
 
@@ -382,7 +358,7 @@ This uses the existing Docker WordPress installation and its database, rather th
 After regeneration, verify that the variables are available without printing the secret:
 
 ```bash
-python -c "import os; from dotenv import load_dotenv; load_dotenv(); print('WP_ADMIN_USER:', os.getenv('WP_ADMIN_USER')); print('WP_ADMIN_APP_PASSWORD:', '<set>' if os.getenv('WP_ADMIN_APP_PASSWORD') else '<missing>')"
+python -c "import os; from dotenv import load_dotenv; load_dotenv(); print('WP_ADMIN_USER:', '<set>' if os.getenv('WP_ADMIN_USER') else '<missing>'); print('WP_ADMIN_APP_PASSWORD:', '<set>' if os.getenv('WP_ADMIN_APP_PASSWORD') else '<missing>')"
 ```
 
 Then run the GraphQL tests:
@@ -391,7 +367,7 @@ Then run the GraphQL tests:
 pytest -m graphql -v
 ```
 
-> **Important:** `WP_ADMIN_APP_PASSWORD` is a WordPress Application Password, not a WooCommerce REST API credential. GraphQL uses `WP_ADMIN_USER` / `WP_ADMIN_APP_PASSWORD` with HTTP Basic Auth, while the REST API uses `WC_KEY` / `WC_SECRET` with the configured REST authentication strategy.
+The default GraphQL identity uses a WordPress Application Password. The default REST identity uses a WooCommerce key pair. Selecting `AUTH_TYPE=basic` for REST exercises the WordPress user's permissions on that endpoint.
 
 For CI, credentials are supplied by the CI environment/secrets rather than committed to the repository.
 
@@ -410,7 +386,7 @@ Its responsibilities are intentionally narrow:
 - accept the GraphQL endpoint;
 - accept an optional authentication strategy;
 - execute GraphQL queries and mutations;
-- delegate HTTP transport to `HttpClient`;
+- delegate sending to the injected transport or the default HTTPX adapter;
 - convert the HTTP response into `GraphQLResponse`.
 
 It does not contain:
@@ -429,7 +405,7 @@ Conceptually:
 GraphQLClient(base_url)
 ```
 
-can be used for anonymous operations, while:
+omits an explicit strategy. For a strict anonymous control, use a fresh transport with cookies and ambient credentials excluded as shown in the [authentication guide](../framework/README_AUTHENTICATION.md#test-a-particular-identity). An explicit override looks like this:
 
 ```python
 GraphQLClient(
@@ -438,7 +414,7 @@ GraphQLClient(
 )
 ```
 
-is used by the authenticated test fixture.
+The authenticated fixture obtains its strategy from `resolve_auth("graphql")`.
 
 ---
 
@@ -451,18 +427,8 @@ The shared GraphQL fixture creates a session-scoped authenticated client.
 Conceptually:
 
 ```python
-graphql_base_url = get_graphql_host()
-credentials = get_wp_admin_credentials()
-
-auth_strategy = BasicAuth(
-    username=credentials["wp_admin_user"],
-    password=credentials["wp_admin_app_password"],
-)
-
-return GraphQLClient(
-    base_url=graphql_base_url,
-    auth_strategy=auth_strategy,
-)
+with GraphQLClient(get_graphql_host(), resolve_auth("graphql")) as client:
+    yield client
 ```
 
 Tests therefore consume:
