@@ -152,6 +152,25 @@
           "requires_source_record": true
         }
       ]
+    },
+    {
+      "commit": "95c710cdfe414f95ef260cded5ad4af4f15d5df6",
+      "source_run_id": "49130005747",
+      "run_number": 219,
+      "source_attempt": 1,
+      "published_at": "2026-12-13T15:53:29+00:00",
+      "artifacts": [
+        {
+          "id": 16682698536,
+          "name": "coupons-regression-allure-results",
+          "digest": "sha256:18bfbf66dceb0858809df196876c88f634ca8cf5e2144378a93ac87825007ce6",
+          "created_at": "2026-12-13T15:52:03Z",
+          "expired": false,
+          "job_id": 151130820469,
+          "source_attempt": 1,
+          "requires_source_record": true
+        }
+      ]
     }
   ]
 }
