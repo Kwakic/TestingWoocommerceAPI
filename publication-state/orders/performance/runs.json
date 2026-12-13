@@ -19,6 +19,25 @@
           "requires_source_record": true
         }
       ]
+    },
+    {
+      "commit": "95c710cdfe414f95ef260cded5ad4af4f15d5df6",
+      "source_run_id": "49149471139",
+      "run_number": 37,
+      "source_attempt": 1,
+      "published_at": "2026-12-13T18:56:12+00:00",
+      "artifacts": [
+        {
+          "id": 16691495736,
+          "name": "orders-performance-allure-results",
+          "digest": "sha256:82053d087614dc726f36743bee44e8d5a001d7d4d76970c21021b591d436f543",
+          "created_at": "2026-12-13T18:55:31Z",
+          "expired": false,
+          "job_id": 151192964580,
+          "source_attempt": 1,
+          "requires_source_record": true
+        }
+      ]
     }
   ]
 }

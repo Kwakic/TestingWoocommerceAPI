@@ -2,6 +2,7 @@
   "ENV": "ci",
   "MACHINE": "machine1",
   "AUTH_TYPE": "oauth1",
+  "GRAPHQL_AUTH_TYPE": "basic",
   "STRICT_ENTITY_DISCOVERY": true,
   "ENABLE_STRUCTURED_LOGS": true,
   "ENABLE_JSON_PRETTY": false,
@@ -15,5 +16,5 @@
   "AUTO_ALLURE_REPORT": false,
   "PLAYWRIGHT_TRACE_ARTIFACT_ENABLED": true,
   "REQUIRE_ENV": true,
-  "SESSION_ID": "47651910490"
+  "SESSION_ID": "49149471139"
 }

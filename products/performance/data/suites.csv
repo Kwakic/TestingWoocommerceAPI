@@ -1,5 +1,5 @@
 "Status","Start Time","Stop Time","Duration in ms","Parent Suite","Suite","Sub Suite","Test Class","Test Method","Name","Description"
-"passed","Sun Dec 06 12:58:21 UTC 2026","Sun Dec 06 12:58:25 UTC 2026","3221","tests.products.performance","test_product_performance","","","","test_product_response_times","
+"passed","Sun Dec 13 18:54:55 UTC 2026","Sun Dec 13 18:54:57 UTC 2026","2610","tests.products.performance","test_product_performance","","","","test_product_response_times","
 Benchmark the Products endpoint.
 
 The benchmark sends excluded warm-up requests, then measures sequential

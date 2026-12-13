@@ -1,0 +1,111 @@
+INFO     EcommerceAPI.src.clients.protocols:protocols.py:39 GET /wp-json/wc/v3/system_status → HTTP 200 (0.513s)
+INFO     EcommerceAPI.plugins.allure_autogen:allure_autogen.py:539 📎 Framework configuration attached to Allure
+INFO     tests.orders.performance.test_order_performance:test_order_performance.py:59 Warming up Orders endpoint (3 requests; excluded)
+INFO     EcommerceAPI.src.clients.protocols:protocols.py:39 GET /wp-json/wc/v3/orders → HTTP 200 (0.091s)
+INFO     EcommerceAPI.src.utils.performance_utils:performance_utils.py:106 📡 GET orders?status=processing&per_page=100 → 0.092s
+DEBUG    tests.orders.performance.test_order_performance:test_order_performance.py:71 Warm-up 01 -> 0.092s (excluded)
+INFO     EcommerceAPI.src.clients.protocols:protocols.py:39 GET /wp-json/wc/v3/orders → HTTP 200 (0.087s)
+INFO     EcommerceAPI.src.utils.performance_utils:performance_utils.py:106 📡 GET orders?status=processing&per_page=100 → 0.087s
+DEBUG    tests.orders.performance.test_order_performance:test_order_performance.py:71 Warm-up 02 -> 0.087s (excluded)
+INFO     EcommerceAPI.src.clients.protocols:protocols.py:39 GET /wp-json/wc/v3/orders → HTTP 200 (0.156s)
+INFO     EcommerceAPI.src.utils.performance_utils:performance_utils.py:106 📡 GET orders?status=processing&per_page=100 → 0.157s
+DEBUG    tests.orders.performance.test_order_performance:test_order_performance.py:71 Warm-up 03 -> 0.157s (excluded)
+INFO     tests.orders.performance.test_order_performance:test_order_performance.py:75 Orders benchmark (30 measured requests)
+INFO     EcommerceAPI.src.clients.protocols:protocols.py:39 GET /wp-json/wc/v3/orders → HTTP 200 (0.085s)
+INFO     EcommerceAPI.src.utils.performance_utils:performance_utils.py:106 📡 GET orders?status=processing&per_page=100 → 0.085s
+DEBUG    tests.orders.performance.test_order_performance:test_order_performance.py:88 Run 01 -> 0.085s
+INFO     EcommerceAPI.src.clients.protocols:protocols.py:39 GET /wp-json/wc/v3/orders → HTTP 200 (0.081s)
+INFO     EcommerceAPI.src.utils.performance_utils:performance_utils.py:106 📡 GET orders?status=processing&per_page=100 → 0.082s
+DEBUG    tests.orders.performance.test_order_performance:test_order_performance.py:88 Run 02 -> 0.082s
+INFO     EcommerceAPI.src.clients.protocols:protocols.py:39 GET /wp-json/wc/v3/orders → HTTP 200 (0.081s)
+INFO     EcommerceAPI.src.utils.performance_utils:performance_utils.py:106 📡 GET orders?status=processing&per_page=100 → 0.082s
+DEBUG    tests.orders.performance.test_order_performance:test_order_performance.py:88 Run 03 -> 0.082s
+INFO     EcommerceAPI.src.clients.protocols:protocols.py:39 GET /wp-json/wc/v3/orders → HTTP 200 (0.077s)
+INFO     EcommerceAPI.src.utils.performance_utils:performance_utils.py:106 📡 GET orders?status=processing&per_page=100 → 0.078s
+DEBUG    tests.orders.performance.test_order_performance:test_order_performance.py:88 Run 04 -> 0.078s
+INFO     EcommerceAPI.src.clients.protocols:protocols.py:39 GET /wp-json/wc/v3/orders → HTTP 200 (0.077s)
+INFO     EcommerceAPI.src.utils.performance_utils:performance_utils.py:106 📡 GET orders?status=processing&per_page=100 → 0.078s
+DEBUG    tests.orders.performance.test_order_performance:test_order_performance.py:88 Run 05 -> 0.078s
+INFO     EcommerceAPI.src.clients.protocols:protocols.py:39 GET /wp-json/wc/v3/orders → HTTP 200 (0.087s)
+INFO     EcommerceAPI.src.utils.performance_utils:performance_utils.py:106 📡 GET orders?status=processing&per_page=100 → 0.088s
+DEBUG    tests.orders.performance.test_order_performance:test_order_performance.py:88 Run 06 -> 0.088s
+INFO     EcommerceAPI.src.clients.protocols:protocols.py:39 GET /wp-json/wc/v3/orders → HTTP 200 (0.095s)
+INFO     EcommerceAPI.src.utils.performance_utils:performance_utils.py:106 📡 GET orders?status=processing&per_page=100 → 0.096s
+DEBUG    tests.orders.performance.test_order_performance:test_order_performance.py:88 Run 07 -> 0.096s
+INFO     EcommerceAPI.src.clients.protocols:protocols.py:39 GET /wp-json/wc/v3/orders → HTTP 200 (0.085s)
+INFO     EcommerceAPI.src.utils.performance_utils:performance_utils.py:106 📡 GET orders?status=processing&per_page=100 → 0.085s
+DEBUG    tests.orders.performance.test_order_performance:test_order_performance.py:88 Run 08 -> 0.085s
+INFO     EcommerceAPI.src.clients.protocols:protocols.py:39 GET /wp-json/wc/v3/orders → HTTP 200 (0.085s)
+INFO     EcommerceAPI.src.utils.performance_utils:performance_utils.py:106 📡 GET orders?status=processing&per_page=100 → 0.086s
+DEBUG    tests.orders.performance.test_order_performance:test_order_performance.py:88 Run 09 -> 0.086s
+INFO     EcommerceAPI.src.clients.protocols:protocols.py:39 GET /wp-json/wc/v3/orders → HTTP 200 (0.077s)
+INFO     EcommerceAPI.src.utils.performance_utils:performance_utils.py:106 📡 GET orders?status=processing&per_page=100 → 0.078s
+DEBUG    tests.orders.performance.test_order_performance:test_order_performance.py:88 Run 10 -> 0.078s
+INFO     EcommerceAPI.src.clients.protocols:protocols.py:39 GET /wp-json/wc/v3/orders → HTTP 200 (0.080s)
+INFO     EcommerceAPI.src.utils.performance_utils:performance_utils.py:106 📡 GET orders?status=processing&per_page=100 → 0.080s
+DEBUG    tests.orders.performance.test_order_performance:test_order_performance.py:88 Run 11 -> 0.080s
+INFO     EcommerceAPI.src.clients.protocols:protocols.py:39 GET /wp-json/wc/v3/orders → HTTP 200 (0.079s)
+INFO     EcommerceAPI.src.utils.performance_utils:performance_utils.py:106 📡 GET orders?status=processing&per_page=100 → 0.079s
+DEBUG    tests.orders.performance.test_order_performance:test_order_performance.py:88 Run 12 -> 0.079s
+INFO     EcommerceAPI.src.clients.protocols:protocols.py:39 GET /wp-json/wc/v3/orders → HTTP 200 (0.080s)
+INFO     EcommerceAPI.src.utils.performance_utils:performance_utils.py:106 📡 GET orders?status=processing&per_page=100 → 0.081s
+DEBUG    tests.orders.performance.test_order_performance:test_order_performance.py:88 Run 13 -> 0.081s
+INFO     EcommerceAPI.src.clients.protocols:protocols.py:39 GET /wp-json/wc/v3/orders → HTTP 200 (0.084s)
+INFO     EcommerceAPI.src.utils.performance_utils:performance_utils.py:106 📡 GET orders?status=processing&per_page=100 → 0.084s
+DEBUG    tests.orders.performance.test_order_performance:test_order_performance.py:88 Run 14 -> 0.084s
+INFO     EcommerceAPI.src.clients.protocols:protocols.py:39 GET /wp-json/wc/v3/orders → HTTP 200 (0.106s)
+INFO     EcommerceAPI.src.utils.performance_utils:performance_utils.py:106 📡 GET orders?status=processing&per_page=100 → 0.107s
+DEBUG    tests.orders.performance.test_order_performance:test_order_performance.py:88 Run 15 -> 0.107s
+INFO     EcommerceAPI.src.clients.protocols:protocols.py:39 GET /wp-json/wc/v3/orders → HTTP 200 (0.083s)
+INFO     EcommerceAPI.src.utils.performance_utils:performance_utils.py:106 📡 GET orders?status=processing&per_page=100 → 0.083s
+DEBUG    tests.orders.performance.test_order_performance:test_order_performance.py:88 Run 16 -> 0.083s
+INFO     EcommerceAPI.src.clients.protocols:protocols.py:39 GET /wp-json/wc/v3/orders → HTTP 200 (0.089s)
+INFO     EcommerceAPI.src.utils.performance_utils:performance_utils.py:106 📡 GET orders?status=processing&per_page=100 → 0.090s
+DEBUG    tests.orders.performance.test_order_performance:test_order_performance.py:88 Run 17 -> 0.090s
+INFO     EcommerceAPI.src.clients.protocols:protocols.py:39 GET /wp-json/wc/v3/orders → HTTP 200 (0.092s)
+INFO     EcommerceAPI.src.utils.performance_utils:performance_utils.py:106 📡 GET orders?status=processing&per_page=100 → 0.092s
+DEBUG    tests.orders.performance.test_order_performance:test_order_performance.py:88 Run 18 -> 0.092s
+INFO     EcommerceAPI.src.clients.protocols:protocols.py:39 GET /wp-json/wc/v3/orders → HTTP 200 (0.083s)
+INFO     EcommerceAPI.src.utils.performance_utils:performance_utils.py:106 📡 GET orders?status=processing&per_page=100 → 0.083s
+DEBUG    tests.orders.performance.test_order_performance:test_order_performance.py:88 Run 19 -> 0.083s
+INFO     EcommerceAPI.src.clients.protocols:protocols.py:39 GET /wp-json/wc/v3/orders → HTTP 200 (0.078s)
+INFO     EcommerceAPI.src.utils.performance_utils:performance_utils.py:106 📡 GET orders?status=processing&per_page=100 → 0.079s
+DEBUG    tests.orders.performance.test_order_performance:test_order_performance.py:88 Run 20 -> 0.079s
+INFO     EcommerceAPI.src.clients.protocols:protocols.py:39 GET /wp-json/wc/v3/orders → HTTP 200 (0.082s)
+INFO     EcommerceAPI.src.utils.performance_utils:performance_utils.py:106 📡 GET orders?status=processing&per_page=100 → 0.082s
+DEBUG    tests.orders.performance.test_order_performance:test_order_performance.py:88 Run 21 -> 0.082s
+INFO     EcommerceAPI.src.clients.protocols:protocols.py:39 GET /wp-json/wc/v3/orders → HTTP 200 (0.078s)
+INFO     EcommerceAPI.src.utils.performance_utils:performance_utils.py:106 📡 GET orders?status=processing&per_page=100 → 0.079s
+DEBUG    tests.orders.performance.test_order_performance:test_order_performance.py:88 Run 22 -> 0.079s
+INFO     EcommerceAPI.src.clients.protocols:protocols.py:39 GET /wp-json/wc/v3/orders → HTTP 200 (0.081s)
+INFO     EcommerceAPI.src.utils.performance_utils:performance_utils.py:106 📡 GET orders?status=processing&per_page=100 → 0.081s
+DEBUG    tests.orders.performance.test_order_performance:test_order_performance.py:88 Run 23 -> 0.081s
+INFO     EcommerceAPI.src.clients.protocols:protocols.py:39 GET /wp-json/wc/v3/orders → HTTP 200 (0.081s)
+INFO     EcommerceAPI.src.utils.performance_utils:performance_utils.py:106 📡 GET orders?status=processing&per_page=100 → 0.081s
+DEBUG    tests.orders.performance.test_order_performance:test_order_performance.py:88 Run 24 -> 0.081s
+INFO     EcommerceAPI.src.clients.protocols:protocols.py:39 GET /wp-json/wc/v3/orders → HTTP 200 (0.082s)
+INFO     EcommerceAPI.src.utils.performance_utils:performance_utils.py:106 📡 GET orders?status=processing&per_page=100 → 0.083s
+DEBUG    tests.orders.performance.test_order_performance:test_order_performance.py:88 Run 25 -> 0.083s
+INFO     EcommerceAPI.src.clients.protocols:protocols.py:39 GET /wp-json/wc/v3/orders → HTTP 200 (0.083s)
+INFO     EcommerceAPI.src.utils.performance_utils:performance_utils.py:106 📡 GET orders?status=processing&per_page=100 → 0.084s
+DEBUG    tests.orders.performance.test_order_performance:test_order_performance.py:88 Run 26 -> 0.084s
+INFO     EcommerceAPI.src.clients.protocols:protocols.py:39 GET /wp-json/wc/v3/orders → HTTP 200 (0.090s)
+INFO     EcommerceAPI.src.utils.performance_utils:performance_utils.py:106 📡 GET orders?status=processing&per_page=100 → 0.090s
+DEBUG    tests.orders.performance.test_order_performance:test_order_performance.py:88 Run 27 -> 0.090s
+INFO     EcommerceAPI.src.clients.protocols:protocols.py:39 GET /wp-json/wc/v3/orders → HTTP 200 (0.095s)
+INFO     EcommerceAPI.src.utils.performance_utils:performance_utils.py:106 📡 GET orders?status=processing&per_page=100 → 0.095s
+DEBUG    tests.orders.performance.test_order_performance:test_order_performance.py:88 Run 28 -> 0.095s
+INFO     EcommerceAPI.src.clients.protocols:protocols.py:39 GET /wp-json/wc/v3/orders → HTTP 200 (0.113s)
+INFO     EcommerceAPI.src.utils.performance_utils:performance_utils.py:106 📡 GET orders?status=processing&per_page=100 → 0.113s
+DEBUG    tests.orders.performance.test_order_performance:test_order_performance.py:88 Run 29 -> 0.113s
+INFO     EcommerceAPI.src.clients.protocols:protocols.py:39 GET /wp-json/wc/v3/orders → HTTP 200 (0.105s)
+INFO     EcommerceAPI.src.utils.performance_utils:performance_utils.py:106 📡 GET orders?status=processing&per_page=100 → 0.105s
+DEBUG    tests.orders.performance.test_order_performance:test_order_performance.py:88 Run 30 -> 0.105s
+INFO     tests.orders.performance.test_order_performance:test_order_performance.py:117 ========================================================================
+INFO     tests.orders.performance.test_order_performance:test_order_performance.py:118 ORDERS PERFORMANCE SUMMARY | environment=CI
+INFO     tests.orders.performance.test_order_performance:test_order_performance.py:120 CI: github_actions (49149471139)
+INFO     tests.orders.performance.test_order_performance:test_order_performance.py:122 Git: 95c710c (main)
+INFO     tests.orders.performance.test_order_performance:test_order_performance.py:123 Average: 0.086s | P95: 0.106s
+INFO     tests.orders.performance.test_order_performance:test_order_performance.py:124 Samples: 30 measured; 3 warm-ups excluded
+INFO     tests.orders.performance.test_order_performance:test_order_performance.py:127 Minimum: 0.078s | Maximum: 0.113s
+INFO     tests.orders.performance.test_order_performance:test_order_performance.py:128 ========================================================================
