@@ -1,6 +1,0 @@
-DEBUG    EcommerceAPI.src.entities.coupons.helpers.coupons_helper:coupons_helper.py:174 ⚙️ Creating coupon with payload keys: ['code', 'discount_type', 'amount']
-DEBUG    EcommerceAPI.src.entities.coupons.api.coupons_api:coupons_api.py:69 📡 POST /coupons payload_keys=['code', 'discount_type', 'amount']
-INFO     EcommerceAPI.src.clients.protocols:protocols.py:39 POST /wp-json/wc/v3/coupons → HTTP 201 (0.130s)
-INFO     EcommerceAPI.src.entities.coupons.validators.coupon_validators:coupon_validators.py:46 ✅ Coupon structure valid: id=36 code=test-mzjemmaona
-DEBUG    EcommerceAPI.plugins.api.coupons:coupons.py:333 ℹ️ Registered coupon with ID: 36 for cleanup.
-INFO     EcommerceAPI.src.clients.protocols:protocols.py:39 POST /wp-json/wc/v3/coupons → HTTP 400 (0.081s)

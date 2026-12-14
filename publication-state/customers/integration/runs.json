@@ -57,6 +57,25 @@
           "requires_source_record": true
         }
       ]
+    },
+    {
+      "commit": "7b7ff531d9322fb4ef671ab3f934875d53e5a575",
+      "source_run_id": "49407180209",
+      "run_number": 275,
+      "source_attempt": 1,
+      "published_at": "2026-12-14T22:24:09+00:00",
+      "artifacts": [
+        {
+          "id": 16815918632,
+          "name": "customers-integration-allure-results",
+          "digest": "sha256:423a77dcae92faf239b70750eedc9936585936ebb3d21139ae5cd50423e0db90",
+          "created_at": "2026-12-14T22:22:33Z",
+          "expired": false,
+          "job_id": 152072665930,
+          "source_attempt": 1,
+          "requires_source_record": true
+        }
+      ]
     }
   ]
 }
