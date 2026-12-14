@@ -278,6 +278,7 @@ Automation, workflows, and GitHub-specific configuration.
 ├── scripts/
 │   ├── generate_codeowners.py          ← Ownership rules
 │   ├── generate_matrix.py              ← Entity matrix
+│   ├── ci_static_checks.py             ← Run repository hooks on a clean CI checkout
 │   ├── pr_impact.py                    ← PR change-impact selection
 │   ├── pr_quality_gate.py              ← Required PR check aggregation
 │   └── summarize_execution.py          ← Execution summaries
@@ -356,7 +357,7 @@ Project-level configuration and orchestration.
 | **.gitignore**                | Git ignore rules                                                |
 | **CHANGELOG.md**              | Project changelog                                               |
 | **pyproject.toml**            | Python project metadata (in EcommerceAPI/)                      |
-| **.pre-commit-config.yaml**    | Mandatory local quality checks |
+| **.pre-commit-config.yaml**    | Staged file, formatting, lint and private key checks reused by PR validation |
 | **.gitattributes**            | Git file attributes and line endings |
 | **docker-compose.otel-logs.yml** | Optional OpenTelemetry log collector |
 | **.gitlab-ci.yml**            | Legacy CI configuration; not active |
@@ -488,6 +489,7 @@ TestEcommerceAPI
 │   │   ├── __init__.py
 │   │   ├── generate_codeowners.py
 │   │   ├── generate_matrix.py
+│   │   ├── ci_static_checks.py
 │   │   ├── pr_impact.py
 │   │   ├── pr_quality_gate.py
 │   │   └── summarize_execution.py

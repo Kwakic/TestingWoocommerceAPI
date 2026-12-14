@@ -1,25 +1,9 @@
-# .pre-commit-config.yaml
-
-# 🧠 What happens now
-#On every commit:
-#1. Fix trailing whitespace automatically ✅
-#2. Fix EOF newline automatically ✅
-#3. Format code with black ✅
-#4. Run flake8 ✅
-#5. Run shared unit tests ✅
-#6. Run preflight tests ✅
-#7. Block commit if anything fails ❌
-
-
-# When you change hooks, always do:
-  # git add .pre-commit-config.yaml
-  # pre-commit run -a
-  # git commit -m "chore: update hooks"
-# Note: another way to run pre-commit is: git hook run pre-commit
-
+# Keep commits independent of pytest and application infrastructure.
+# PR validation runs these hooks again and enforces the test suites.
+default_stages: [pre-commit]
 
 repos:
-  # 🔹 Basic formatting & whitespace (fix your current warnings)
+  # File integrity and private key detection
   - repo: https://github.com/pre-commit/pre-commit-hooks
     rev: v4.6.0
     hooks:
@@ -31,19 +15,13 @@ repos:
       - id: check-merge-conflict
       - id: detect-private-key
 
-  # 🔹 Python formatting (Black = automatic code formatter)
+  # Python formatting
   - repo: https://github.com/psf/black
     rev: 24.4.2
     hooks:
       - id: black
 
-  # 🔹 Linting (optional but recommended. Flake8 = code quality checker (linter))
-  # What it checks:
-  # - unused imports
-  # - undefined variables
-  # - bad practices
-  # - style violations
-  # - default is [--max-line-length=88]
+  # Python linting
   - repo: https://github.com/pycqa/flake8
     rev: 7.0.0
     hooks:
@@ -51,17 +29,3 @@ repos:
         args:
           - --max-line-length=88
           - --extend-ignore=E203,W503,E501  # E501 is the line length check
-
-  # 🔹 Your TEST gate (important for QA)
-  - repo: local
-    hooks:
-      - id: pytest-unit
-        name: pytest shared unit tests
-        entry: python -m pytest tests/shared/unit_tests -m unit -q
-        language: system
-        pass_filenames: false
-      - id: pytest-preflight
-        name: pytest preflight tests
-        entry: python -m pytest -m preflight -q
-        language: system
-        pass_filenames: false

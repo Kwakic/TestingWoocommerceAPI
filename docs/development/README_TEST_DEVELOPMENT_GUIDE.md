@@ -1973,6 +1973,7 @@ The current PR selectors are:
 |---|---|
 | Unit | `unit and pr` |
 | Preflight | `preflight and pr` |
+| Shared Contract | `contract and pr` |
 | Smoke | `smoke and pr` |
 | Curated Integration | `integration and pr and not smoke` |
 
@@ -2023,8 +2024,7 @@ Only workflows whose filters include `pr` use this marker. For example, the
 Contract workflow selects `contract`; adding `pr` to a Contract test does not
 change that workflow's selection. GitHub branch protection decides which
 workflow status is required. In this repository, the target policy is one
-central `PR Quality Gate` requiring Unit, Preflight, Smoke, and the curated
-Integration subset; Contract and UI remain informational.
+central `PR Quality Gate` requiring impact analysis, static checks, Unit, Preflight, Smoke, focused shared Contract and curated Integration. Full Contract and UI workflows remain informational.
 
 For the newcomer checklist and fuller examples, see
 [`tests/README.md`](../../tests/README.md). Marker names and descriptions are
@@ -2041,14 +2041,15 @@ independently; neither waits for the other:
 | PR lane | Command / marker expression |
 |---|---|
 | Unit | `pytest tests/shared/unit_tests -m "unit and pr"` |
-| Preflight | `pytest -m "preflight and pr"` |
+| Preflight | `pytest tests/shared -m "preflight and pr"` |
+| Shared Contract | `pytest tests/shared -m "contract and pr"` |
 | Smoke | `pytest -m "smoke and pr"` |
-| Curated Integration | `pytest -m "integration and pr and not smoke"` |
+| Curated Integration | `pytest tests/orders -m "integration and pr and not smoke"` (Orders example) |
 
 The workflow scopes entity suites to the discovered domain and shared suites
 to `tests/shared/`. The Smoke lane includes both the entity Smoke matrix and a
 separate Shared Smoke job. The Integration PR lane is entity-scoped and uses the
-curated `integration and pr and not smoke` selection. Contract and UI run in
+curated `integration and pr and not smoke` selection. Full Contract and UI run in
 separate informational workflows. The broader Integration workflow continues
 to provide the full entity Integration selection on its configured non-PR
 triggers. See §14 for the shared-suite responsibilities.
@@ -2079,7 +2080,7 @@ The PR workflow separates test collection from test classification:
 
 The central PR workflow runs Unit and Preflight independently, runs entity
 Smoke through a matrix, runs Shared Smoke once, and runs the curated entity
-Integration matrix. Contract and UI remain separate informational workflows.
+Integration matrix. Shared Smoke also unlocks the focused shared Contract job. Full Contract and UI remain separate informational workflows.
 
 ```
 tests/shared/
@@ -2154,7 +2155,7 @@ while GraphQL business behavior remains under the corresponding entity's
 |---|---|---|:---:|
 | [Manual Entity Tests](../ci/README_CI_ARCHITECTURE.md#run-an-entity-suite-on-demand) | Entity | Selected suite for one or all business entities | Actions artifacts only |
 | Unit + Preflight | Shared | Framework (independent PR jobs; both required by PR Quality Gate) | ❌ |
-| Contract | Shared | Framework | ❌ |
+| Contract | Shared | Focused PR subset required, full workflow informational | ❌ |
 | Security | Shared | Framework | ❌ |
 | Smoke | Entity + Shared | Entity matrix plus one Shared Smoke job | Entity reports; Shared Smoke report policy is workflow-specific |
 | Integration | Entity | Customers / Orders / ... | ✅ |

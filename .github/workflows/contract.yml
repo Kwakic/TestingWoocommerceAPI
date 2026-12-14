@@ -78,23 +78,8 @@ jobs:
   # 🚦 JOB 2 — CONTRACT QUALITY GATE
   # ==================================================
   #
-  # Provides a stable PR status check.
-  #
-  # Branch protection should require:
-  #   Contract Quality Gate
-  #
-  # The implementation of the contract suite can evolve
-  # without changing the protected status check.
-
-  # GitHub branch protection only cares about Contract Quality Gate, not the individual entities.
-  # So you'll get for Contract Tests
-  # Contract Tests
-  # ├── Test • customers
-  # │
-  # └── Contract Quality Gate
-
-  # Even though there is only one underlying test job today
-  # ==================================================
+  # This full shared suite is informational on PRs. Branch protection
+  # uses PR Quality Gate, which includes the focused contract and pr subset.
 
   contract-gate:
 

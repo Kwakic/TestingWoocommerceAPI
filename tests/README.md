@@ -97,11 +97,12 @@ CI combines it with a test-type marker to select a particular lane:
 | PR lane | Marker expression | Selection |
 | --- | --- | --- |
 | Unit | `unit and pr` | Unit tests opted into PR validation |
-| Preflight | `preflight and pr` | Framework/environment checks opted into PR validation |
+| Preflight | `preflight and pr` | Offline framework checks opted into PR validation |
 | Smoke | `smoke and pr` | Critical API/UI health cases opted into PR validation |
 | Integration | `integration and pr and not smoke` | Curated API/database cases not already selected as smoke tests |
 | UI (informational) | `ui and pr` | UI cases run on trusted PRs, outside the required gate |
-| Contract (informational) | `contract` | Contract workflow selects this marker; it does not use `pr` |
+| Shared Contract | `contract and pr` | Required REST response format and GraphQL connectivity checks in `tests/shared` |
+| Full shared Contract (informational) | `contract` | Contract workflow selects this marker; it does not use `pr` |
 
 Marking a test `pr` does **not** create a GitHub check or make the test a merge
 blocker by itself. It only makes the test eligible for a workflow whose pytest

@@ -4,7 +4,12 @@ import pytest
 
 from EcommerceAPI.src.metadata.entity_metadata import discover_framework_entities
 
-pytestmark = [pytest.mark.shared, pytest.mark.contract, pytest.mark.integration]
+pytestmark = [
+    pytest.mark.pr,
+    pytest.mark.shared,
+    pytest.mark.contract,
+    pytest.mark.integration,
+]
 
 # ---------------------------------------------------------------------
 # Business entities officially supported by the framework.

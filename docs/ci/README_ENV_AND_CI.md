@@ -222,20 +222,22 @@ quality-gate results block a merge.
 
 | PR validation | Test selection | Gate policy |
 | --- | --- | --- |
+| Static checks | All tracked files via `ci_static_checks.py` | Mandatory input to `PR Quality Gate` |
+| Shared Contract | Shared tests marked `contract and pr` | Mandatory after Shared Smoke |
 | Unit | Shared tests marked `unit and pr`; no WooCommerce setup | Mandatory input to `PR Quality Gate` |
 | Preflight | Shared tests marked `preflight and pr`; no WooCommerce setup; runs independently of Unit | Mandatory input to `PR Quality Gate` |
 | Smoke | Entity and shared tests marked `smoke and pr` | Mandatory input to `PR Quality Gate` |
 | Integration | Per-entity tests marked `integration and pr and not smoke` | Mandatory curated PR subset; full integration runs on pushes to `main` and manual runs |
 | UI | Tests marked `ui and pr`; Chromium on trusted PRs | Informational |
-| Contract | Shared tests marked `contract` | Informational |
+| Full Contract workflow | Shared tests marked `contract` | Informational |
 
 `Pull Request Validation` is the central PR workflow. Its **PR Quality Gate**
-requires successful change-impact analysis, Unit, Preflight and Shared Smoke on every PR.
+requires successful change-impact analysis, static checks, Unit, Preflight, Shared Smoke and focused shared Contract on every PR.
 Entity Smoke and curated Integration run for each selected entity. Documentation-only
 changes skip the entity jobs. Shared, infrastructure and unknown changes select
 the full registry. [PR change-impact selection](README_CI_ARCHITECTURE.md#pr-change-impact-selection)
 
-Unit and Preflight run independently. Allure report jobs
+Unit and offline Preflight run independently alongside static checks. All three must pass before the central workflow provisions live stacks. Each stack checks service readiness during setup. Allure report jobs
 are separate from the gate and run after their test matrix finishes, including
 when tests fail.
 
@@ -245,12 +247,42 @@ execution; they retain their configured post-merge and manual runs. The
 standalone Unit + Preflight workflow is manual, while Unit and Preflight both
 run as independent jobs in the central PR workflow.
 
-GitHub branch protection currently requires **PR Quality Gate**. Contract and
+The documented branch protection policy requires **PR Quality Gate**. Standalone Contract and
 UI workflows still run separately on eligible PRs as informational checks and
 are not dependencies of the required gate. Keep them off the required status
 check list unless the merge policy changes. Workflow files do not change
 GitHub's branch-protection settings. Passing the gate does not replace any
 required human or code-owner approvals.
+
+### Reproduce a failed static check or inspect the PR gate
+
+Static checks run automatically on every triggered PR validation, using
+`.github/scripts/ci_static_checks.py`. Editing `.pre-commit-config.yaml` does
+not require reinstalling an existing local hook or manually triggering CI.
+For early feedback or to reproduce a CI static failure, activate the project
+virtual environment and run from the repository root:
+
+```bash
+python -m pre_commit validate-config
+python .github/scripts/ci_static_checks.py
+git diff
+```
+
+The wrapper uses the same hook configuration with CI-only file-size and
+merge-conflict flags. Auto-fixing hooks can modify files; review and stage
+intended fixes, then rerun and push. No live application is required.
+
+If `PR Quality Gate` fails, open the gate job in the PR workflow run and inspect
+the expected/actual table. Check upstream failures, impact selection and the
+`Run pre-commit` or `Run pytest` steps. A green job with a skipped required
+step is not sufficient. For local policy testing (not a live gate run):
+
+```bash
+python -m pytest tests/shared/unit_tests/test_pr_quality_gate.py -q
+```
+
+See the CI Architecture Guide for [static-check internals](README_CI_ARCHITECTURE.md#how-ci_static_checkspy-works)
+and [gate policy and troubleshooting](README_CI_ARCHITECTURE.md#how-pr_quality_gatepy-works).
 
 ### What exactly is Shared Smoke?
 

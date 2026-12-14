@@ -226,7 +226,14 @@ and the repository Git pre-commit hook.
 
 The hook installation is a **local developer setup step**. It does not configure
 Git hooks inside GitHub Actions; CI runs its validation directly through the
-workflow commands.
+workflow commands. In the central PR workflow, `ci_static_checks.py` reuses
+`.pre-commit-config.yaml` without starting Docker. Unit and offline Preflight
+also run without WooCommerce. Each subsequent live job provisions its own
+stack and checks readiness. The final `pr_quality_gate.py` evaluates job and
+execution-step results after the mandatory jobs; it does not provision or
+clean up infrastructure. See [CI static checks](README_CI_ARCHITECTURE.md#how-ci_static_checkspy-works)
+and [the PR gate](README_CI_ARCHITECTURE.md#how-pr_quality_gatepy-works) for
+script responsibilities.
 
 ---
 
@@ -900,20 +907,25 @@ The project's reusable workflows and composite actions coordinate common setup, 
 ```mermaid
 flowchart TD
     A["Pull Request"] --> B["pr-validation.yml"]
-    B --> U["Shared Unit"]
-    B --> P["Shared Preflight"]
-    B --> D["Discover entities"]
-    D --> S["Entity Smoke matrix"]
-    B --> SS["Shared Smoke"]
-    D --> I["Curated Entity Integration matrix"]
-    U --> G["PR Quality Gate"]
-    P --> G
+    B --> F["Static checks + Unit + offline Preflight"]
+    B --> D["Analyze change impact"]
+    D --> S["Selected entity Smoke"]
+    F --> S
+    F --> SS["Shared Smoke"]
+    S --> I["Selected entity Integration"]
+    SS --> I
+    SS --> K["Focused shared Contract"]
+    D --> G["PR Quality Gate"]
+    F --> G
     S --> G
     SS --> G
+    K --> G
     I --> G
-    G --> M["Required automated check"]
-    A --> C["Separate informational Contract and UI workflows"]
 ```
+
+Each live job gets its own stack. Setup checks MySQL, REST and GraphQL
+readiness before pytest. Independent full Contract and eligible UI workflows
+may provision their own stacks concurrently.
 
 The gate aggregates the mandatory job results; it does not replace required
 human reviews or other branch-protection conditions. See the

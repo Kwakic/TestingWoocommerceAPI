@@ -172,8 +172,6 @@ git show --stat
 # See just the file names (without line counts or code)
 git show --name-only
 ```
-💡 If pre-commit modifies files → run `git add . `again
-
 Stage any other intended files individually. If configured hooks modify files, inspect and stage those changes before retrying the commit (Section 13).
 
 ### Step 5 — Integrate the latest main, if needed
@@ -824,7 +822,7 @@ Merge into main -> configured post-merge tests / deployment / scheduled validati
 
 Triggers and test selections are defined by the repository's workflow files, not by Git. A push to a branch with an open PR may trigger PR synchronization checks; it does not necessarily trigger all workflows.
 
-Typical QA/SDET strategy: quick unit, preflight, smoke and targeted integration checks on PRs; broader regression, cross-browser, security or performance suites on merge or a schedule according to risk. A green gate means configured checks passed, not that all defects are impossible.
+The [PR workflow](README_CI_ARCHITECTURE.md) requires static checks, impact analysis, Unit, offline Preflight, shared Smoke and focused shared Contract, plus Smoke and curated Integration for selected entities. Check reviewer approvals separately. A green gate means configured checks passed, not that all defects are impossible.
 
 Example GitHub Actions workflow for a simple Python project (adapt dependency installation, infrastructure and test selection to the repository; action major tags are illustrative, pin verified SHAs under company policy):
 
@@ -882,14 +880,37 @@ Python accesses configuration with `os.getenv("WC_CONSUMER_KEY")` or a centraliz
 
 ### Pre-commit hooks
 
-The versioned `.pre-commit-config.yaml` file declares shared hooks, versions and options. When a project provides it, install hooks in your active environment:
+`make install` installs the hook in a primary checkout. For manual setup with
+the project development dependencies installed, use the active environment.
 
 ```bash
-python -m pip install pre-commit
-pre-commit install
-pre-commit run              # normally staged files
-pre-commit run --all-files  # full tracked-file check, useful after config changes
+python -m pre_commit install
+python -m pre_commit run              # staged files
+python -m pre_commit run --all-files  # tracked files
 ```
+
+The hook checks formatting, lint, file integrity and private keys. Keeping
+pytest on demand avoids repeated test collection during small commits.
+There is no required pre-push hook. See [local checks and CI](README_CI_ARCHITECTURE.md#local-pre-commit-validation)
+for offline commands and the CI file checks.
+
+When you change `.pre-commit-config.yaml`, an installed hook normally reads
+the updated configuration automatically; reinstalling is not necessary.
+For early feedback, validate the configuration and run the full local checks:
+
+```bash
+python -m pre_commit validate-config
+python -m pre_commit run --all-files
+```
+
+These are recommended manual checks, not mandatory extra steps before every
+commit. On opening/updating a PR, GitHub Actions automatically runs
+`python .github/scripts/ci_static_checks.py` on applicable tracked files,
+with two extra CI-only flags. It uses the same hook rules, even if the local
+Git hook was bypassed. See [how CI static checks work](README_CI_ARCHITECTURE.md#how-ci_static_checkspy-works).
+The final [PR Quality Gate](README_CI_ARCHITECTURE.md#how-pr_quality_gatepy-works)
+evaluates the mandatory CI results; it is not a Git hook and does not replace
+required code review.
 
 Installed hooks run during `git commit`. If a formatter changes files, review the changes, stage the intended fixes, then retry your commit. A second attempt is not guaranteed to pass if other checks still fail.
 

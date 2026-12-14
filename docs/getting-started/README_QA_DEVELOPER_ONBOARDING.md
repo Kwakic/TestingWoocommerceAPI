@@ -108,6 +108,19 @@ python -I -c "import EcommerceAPI; print(EcommerceAPI.__file__)"
 
 The printed path should be inside the current checkout. An editable installation refers to a source directory, so reinstalling a different checkout into a shared environment can redirect imports for both branches. Use one environment per worktree for local development. Linked worktrees share the Git hooks installed by the primary checkout. Run `python -m pre_commit run` in the active worktree to check staged changes with its Python.
 
+The commit hook checks formatting, lint, file integrity and private keys.
+It skips pytest so that a small commit needs no application setup or test
+collection. With the environment active, run either offline check on demand.
+
+```bash
+python -m pytest tests/shared/unit_tests -m unit -q
+python -m pytest tests/shared/preflight -m preflight -q
+```
+
+After pushing, open or update a PR to `main`. Check **Pull Request Validation →
+PR Quality Gate** for automated results and the PR review panel for approvals.
+See [PR selections](README_TEST_EXECUTION_GUIDE.md#pull-request-selections).
+
 For Docker-only execution you can skip Python installation. To run two suites at once, give each checkout its own WordPress and MySQL instance. Follow the [concurrent stacks walkthrough](../ci/README_DOCKER_INFRASTRUCTURE.md#concurrent-worktrees-on-one-machine).
 
 ### 🧑‍💻 Manual virtual-environment activation — optional
@@ -496,8 +509,7 @@ also includes a Unit dependency before its Preflight job.
 
 Preflight tests
 ---------------
-Verify the test environment and framework configuration before executing
-the full test suite.
+Verify offline framework configuration. Live jobs check service readiness after starting their own stack.
 
 Examples:
 - logging configuration
