@@ -20,66 +20,43 @@ The PR path is coordinated by `pr-validation.yml`. It runs the focused
 validation set, then exposes one result — **PR Quality Gate** — for GitHub
 branch protection.
 
-```text
-
-Developer
-    │
-    │ git commit
-    ▼
-pre-commit
-Local fast checks
-    │
-    ├── #1. Fix trailing whitespace
-    ├── #2. Fix EOF newline
-    ├── #3. Format code with Black
-    ├── #4. Run Flake8
-    ├── #5. Run Shared Unit tests
-    ├── #6. Run Preflight tests
-    └── #7. Block commit if anything fails
-    │
-    ▼
-Push branch / Open Pull Request
-    │
-    ▼
-Pull Request → main
-    │
-    ▼
-pr-validation.yml
-    │
-    ▼
-    ├── PR change impact ─────────────────┐
-    │                                     │
-    ├── Unit Tests (shared) ──────────────┤
-    │                                     │
-    ├── Preflight (shared) ───────────────┤
-    │                                     │
-    ├── Entity Smoke matrix ──────────────┤
-    │                                     ├── PR Quality Gate
-    ├── Shared Smoke (once) ──────────────┤       │
-    │                                     │       ├── FAIL → merge blocked
-    └── Curated Entity Integration ───────┘       └── PASS → eligible to merge
-    │
-    ├── Separate informational PR workflows:
-    │       ├── Contract
-    │       └── UI (Chromium on eligible/trusted PRs)
-    │
-    ▼
-Branch Protection
-    │
-    ▼
-main
-    │
-    ├── Smoke, full Integration, Contract and UI (push to main)
-    │
-    └── Scheduled workflows
-            ├── Regression
-            ├── Performance
-            └── Security
-
-Allure report generation is separate from the PR Quality Gate:
-test results → report generation → report artifacts / QA Portal
-
+```mermaid
+flowchart TD
+    A[Pre-commit on staged files] --> B[Commit to feature branch] --> C[Push]
+    C --> D[Open or update PR targeting main]
+    D --> E[Checkout, set up Python and install dependencies per job]
+    E --> F[Static checks + Unit + offline Preflight]
+    E --> I[Analyze change impact]
+    F --> S[Shared Smoke]
+    F --> T[Selected entity Smoke]
+    I --> T
+    S --> K[Focused shared Contract]
+    S --> L[Selected entity Integration]
+    T --> L
+    I --> G[PR Quality Gate]
+    F --> G
+    S --> G
+    T --> G
+    K --> G
+    L --> G
+    D --> R[Code review]
+    R --> M[Meet branch rules and merge to main]
+    G --> M
+    M --> P[Post-merge Smoke, full Integration, shared Contract and UI]
 ```
+
+**Inside each live job** the runner provisions a temporary Docker stack, checks
+MySQL, WooCommerce REST and GraphQL readiness, runs pytest, uploads diagnostics
+and attempts cleanup even on failure. The authenticated REST client also checks
+access on first use in each worker. This is the environment preflight. There is
+no separate live `preflight` marker or shared deployment across runners.
+
+The diagram shows dependencies in the central workflow. Setup is repeated per
+job. Shared Contract can start while entity Smoke is still running. Integration
+waits for both Smoke jobs. Only selected entities enter the matrices. Independent
+full Contract and eligible UI workflows can start earlier and are informational.
+Regression, Performance and Security have separate scheduled runs. PR artifacts
+remain separate from published operational history.
 
 ## Run an entity suite on demand
 
@@ -258,77 +235,110 @@ PR checks. For other local and remote execution modes, see the
 
 ## Local Pre-Commit Validation
 
-Before a commit is created, the repository's pre-commit hooks run local quality checks. They help catch formatting, file-integrity, security, and test issues before code is pushed to GitHub.
+The installed hook checks staged files at `git commit`. It trims trailing
+whitespace, fixes final newlines, checks YAML, JSON, added file sizes, merge
+conflicts and private keys, formats Python with Black and runs Flake8. Review
+and stage any fixes before retrying. There is no mandatory pre-push hook.
 
-```mermaid
-flowchart TD
-    A[Developer runs git commit] --> B[Pre-commit hooks]
-
-    B --> C[File and security checks]
-    C --> C1[Remove trailing whitespace]
-    C1 --> C2[Ensure newline at end of file]
-    C2 --> C3[Validate YAML and JSON]
-    C3 --> C4[Check for large files]
-    C4 --> C5[Check for merge-conflict markers]
-    C5 --> C6[Detect private keys]
-
-    C6 --> D[Code quality checks]
-    D --> D1[Format Python code with Black]
-    D1 --> D2[Lint Python code with Flake8]
-
-    D2 --> E[Run Shared Unit tests]
-    E --> F[Run Preflight tests]
-
-    F --> G{Did every hook pass?}
-    G -- No --> H[Commit is blocked]
-    G -- Yes --> I[Commit is created]
-    I --> J[Push branch and open Pull Request]
-```
-
-### Checks performed
-
-| Stage | Checks |
-|---|---|
-| File and security checks | Trailing whitespace, final newline, YAML/JSON validity, large files, merge-conflict markers, private keys |
-| Code quality | Black formatting and Flake8 linting |
-| Tests | Shared Unit tests and Preflight tests |
-
-The test hooks run these commands:
+Starting pytest on each commit adds collection time and couples small edits to
+the framework environment. Run either offline suite when useful from the
+repository root with the project environment active.
 
 ```bash
 python -m pytest tests/shared/unit_tests -m unit -q
-python -m pytest -m preflight -q
+python -m pytest tests/shared/preflight -m preflight -q
 ```
-
-If a hook fails, the commit is blocked. Fix the reported issue and run `git commit` again.
 
 ### Local validation vs. CI validation
 
-The same Shared Unit and Preflight test categories are also executed by the central GitHub Actions PR validation workflow. Locally, pre-commit runs its hooks sequentially as part of the commit process. In CI, Unit and Preflight are separate jobs and can run in parallel with the other PR validation jobs.
+The same `.pre-commit-config.yaml` is the source of truth for both local
+and CI static checks. Local Git hooks are a developer convenience; CI is the
+mandatory enforcement mechanism. Local hooks can be bypassed, so a successful
+local commit cannot replace CI validation.
 
-```mermaid
-flowchart LR
-    A[Local: git commit] --> B[Pre-commit hooks]
-    B --> C[Shared Unit tests]
-    C --> D[Preflight tests]
-    D --> E[Commit allowed]
+| Action | What runs | Scope |
+|---|---|---|
+| `git commit` | Installed pre-commit hook | Staged files, subject to hook filters |
+| `python -m pre_commit run` | Manual pre-commit | Staged files |
+| `python -m pre_commit run --all-files` | Manual pre-commit | Applicable tracked files |
+| `python -m pre_commit validate-config` | Configuration syntax/structure validation | Hook configuration |
+| `python .github/scripts/ci_static_checks.py` | CI-equivalent static checks | Applicable tracked files with CI-specific flags |
 
-    F[Pull Request] --> G[GitHub Actions: pr-validation.yml]
-    G --> H[Unit job]
-    G --> I[Preflight job]
-    G --> J[Smoke and Integration jobs]
-    H --> K[PR Quality Gate]
-    I --> K
-    J --> K
+When you edit `.pre-commit-config.yaml`, validate it and run all hooks locally
+before pushing if practical. This provides early feedback; it is not a separate
+mandatory Git step. You normally do not need to reinstall an existing hook after
+editing the configuration. If an auto-fixing hook changes files, review and stage
+the fixes, then rerun the checks or retry the commit.
+
+### How ci_static_checks.py works
+
+**File:** [`.github/scripts/ci_static_checks.py`](../../.github/scripts/ci_static_checks.py)
+
+**Trigger:** The `Static checks` job in `pr-validation.yml` executes the script
+on each triggered PR run, even if the hook configuration has not changed.
+A local commit does not trigger GitHub Actions; push the branch and open or
+update a PR targeting `main`.
+
+```yaml
+- name: Run pre-commit
+  run: python .github/scripts/ci_static_checks.py
 ```
 
+This wrapper is needed because a clean CI checkout has no staged additions or
+merge in progress. Two hooks otherwise may not perform their intended checks:
 
+| Hook | CI-only argument | Why |
+|---|---|---|
+| `check-added-large-files` | `--enforce-all` | Include existing tracked files, not only staged additions |
+| `check-merge-conflict` | `--assume-in-merge` | Check for conflict markers even outside an active merge |
+
+```mermaid
+flowchart TD
+    A[Read .pre-commit-config.yaml] --> B[Append two CI-only flags in memory]
+    B --> C[Write temporary ci-hooks.yaml]
+    C --> D[Run pre-commit against all applicable tracked files]
+    D --> E[Return exit code and remove temporary configuration]
+    E --> F[Static checks job result]
+    F --> G[PR Quality Gate]
+```
+
+The wrapper preserves hook versions and existing arguments. PyYAML loads and
+writes the configuration; `TemporaryDirectory` removes the temporary file;
+`sys.executable` runs pre-commit using the current Python interpreter.
+It invokes `python -m pre_commit run --all-files --config <temporary-config>`.
+The original YAML is not rewritten. No Docker stack, pytest or Git hook
+installation is required in CI. The Python environment needs PyYAML and
+pre-commit installed, and hook setup may need network access.
+
+**Results:** exit code 0 means the configured checks succeeded. A nonzero exit
+code or an unhandled setup error fails the job. Auto-fixing hooks can change
+files and fail validation; CI does not commit or push those changes. The
+PR Quality Gate also checks that the `Run pre-commit` step actually succeeded.
+Private-key detection is a basic check, not comprehensive secret scanning.
+
+**Reproduce a CI failure locally** from the repository root, with the project
+virtual environment activated:
+
+```bash
+python -m pre_commit validate-config
+python .github/scripts/ci_static_checks.py
+git diff
+```
+
+Review the hook output and any changes before staging fixes. Rerun the script,
+commit the intended changes and push to update the PR. Ordinary
+`pre-commit run --all-files` is useful, but it does not add the two CI-only flags.
+
+Unit and configuration-only Preflight run independently alongside static checks.
+All three must succeed before the central workflow starts its live tests.
 
 ### What each part means
 
 | Component | Responsibility |
 |---|---|
 | **PR change impact** | Filters the discovered entity matrix using changed paths and test dependencies. |
+| **Static checks** | Rechecks tracked files on the runner regardless of local hook installation. |
+| **Shared Contract** | Checks REST collection response formats and GraphQL connectivity and service identity. |
 | **Unit** | Runs isolated shared framework tests. |
 | **Preflight** | Checks framework/test-harness readiness without starting the WooCommerce stack. |
 | **Entity Smoke** | Runs critical tests for each selected entity. |
@@ -344,7 +354,7 @@ results; branch protection decides whether that gate blocks a merge.
 
 The repository's documented branch-protection policy requires the single
 **PR Quality Gate** check rather than individual Smoke and Integration jobs.
-Contract and UI are informational under this policy. Human review is a separate
+The separate full Contract and UI workflows are informational under this policy. Human review is a separate
 requirement, explained in the next section.
 
 ---
@@ -443,8 +453,8 @@ Your pipelines should answer **one specific question each**:
 
 | Workflow | Question | Purpose |
 |----------|----------|---------|
-| **pr-validation.yml** | Is this PR safe to merge? | Coordinates Unit, Preflight, entity/shared Smoke, and curated Integration; exposes PR Quality Gate |
-| **preflight.yml** | Is the test harness healthy? | Standalone preflight workflow where configured; the central PR workflow also runs Preflight |
+| **pr-validation.yml** | Is this PR safe to merge? | Coordinates static checks, Unit, Preflight, entity/shared Smoke, focused Contract and curated Integration and exposes PR Quality Gate |
+| **preflight.yml** | Is the test harness healthy? | Manual Unit then Preflight workflow. The central PR workflow also runs Preflight |
 | **smoke.yml** | Are critical API paths healthy? | Smoke suite for entity and shared framework checks on its configured triggers |
 | **contract.yml** | Did the REST/GraphQL API contract or schema change? | Contract validation; diagnostics |
 | **integration.yml** | Do entity integration scenarios work? | Broader entity-scoped Integration suite on its configured triggers; PR uses a curated subset in `pr-validation.yml` |
@@ -567,6 +577,7 @@ Splitting pipelines by intent because:
 │   ├── __init__.py
 │   ├── generate_codeowners.py
 │   ├── generate_matrix.py
+│   ├── ci_static_checks.py
 │   ├── pr_impact.py
 │   ├── pr_quality_gate.py
 │   └── summarize_execution.py
@@ -1060,10 +1071,9 @@ pytest tests/shared/unit_tests -m unit -v
 Ultra-fast validation before expensive infrastructure tests (it checks framework sanity).
 
 #### What It Tests
-- Framework imports & boot
-- Environment loading & configuration
-- Fixture sanity checks
-- Pytest configuration and framework logging
+- Playwright trace flag defaults and parsing
+- Global report metadata
+- Structured logging when enabled
 
 #### Typical Runtime
 **1–3 minutes**
@@ -1071,7 +1081,7 @@ Ultra-fast validation before expensive infrastructure tests (it checks framework
 #### Pytest Command
 ```bash
  pytest \
-   -m "preflight" \
+   tests/shared -m "preflight and pr" \
    -ra \
    -v \
    --maxfail=1 \
@@ -1339,7 +1349,7 @@ REST and GraphQL contract tests run through the same shared `contract.yml` workf
 
 ### Pytest Command
 ```bash
-pytest \
+pytest tests/shared \
  -m "contract" \
  -ra \
  --durations=10 \
@@ -1373,10 +1383,11 @@ Contract tests run on both pull requests and pushes to main.
   * Maintain post-merge confidence
   * Preserve diagnostic artifacts for troubleshooting
 
-Contract validation should be configured as a **required PR check.**
-
-A contract failure may indicate an incompatible API change and should be investigated. Contract is informational in this repository; it is not an input to the required PR Quality Gate.
-
+The central workflow requires `pytest tests/shared -m "contract and pr"`.
+This small subset checks JSON collection responses for every registered entity,
+GraphQL availability and the authenticated viewer. The broader `contract.yml`
+runs all shared contracts, including these cases, for independent diagnostics.
+Its `Contract Quality Gate` stays outside branch protection under this policy.
 
 ### Allure Report?
 ⚠️ **Artifact only** — Contract validation is artifact-only and is intentionally not published to GitHub Pages.
@@ -1914,33 +1925,129 @@ fixtures report cleanup separately. [Read the execution summaries](../getting-st
 
 ### The PR Quality Gate used by this repository
 
-The central workflow always requires a valid impact decision and successful Unit, Preflight and Shared Smoke jobs.
+Every PR requires valid impact analysis, static checks, Unit, offline Preflight,
+Shared Smoke and focused Shared Contract. Both entity matrices and their
+reports use the same selection. A validated documentation-only change skips
+those matrices. Unselected entities have no matrix job.
 
-```text
-Pull Request
-     │
-     ▼
-     ├── PR change impact ───────────┐
-     ├── Unit ───────────────────────┤
-     ├── Preflight ──────────────────┤
-     ├── Entity Smoke matrix ────────┤
-     ├── Shared Smoke ───────────────┤
-     └── Curated Integration matrix ─┤
-                                     ▼
-                              PR Quality Gate
-                                 │       │
-                               FAIL     PASS
-                                 │       │
-                             Block PR  Eligible to merge
+### How pr_quality_gate.py works
+
+**File:** [`.github/scripts/pr_quality_gate.py`](../../.github/scripts/pr_quality_gate.py)
+
+**Trigger:** the final `PR Quality Gate` job in `pr-validation.yml`. It declares
+all mandatory jobs as `needs` and uses `if: always()` so failed or skipped
+upstream jobs can be evaluated. It does not execute tests again or start Docker.
+
+The workflow passes the dependency results and the workflow token:
+
+```yaml
+- name: Verify required checks and test executions
+  env:
+    PR_NEEDS: ${{ toJSON(needs) }}
+    GH_TOKEN: ${{ github.token }}
+  shell: bash
+  run: python3 .github/scripts/pr_quality_gate.py
 ```
 
-Unit, Preflight and Shared Smoke run independently of impact analysis. Both entity matrices and their reports use the same selection. A valid documentation-only decision skips those matrices before expansion. Other unselected entities have no matrix job.
+The job grants `contents: read` and `actions: read`. The GitHub CLI (`gh`)
+uses the token to retrieve job records from the current workflow run.
 
-The gate checks the matrix results and verifies a successful `Run pytest` step for every required shared and entity job using this run's GitHub Actions job records. On a partial rerun it uses the latest execution of each job in that run. A missing, skipped, cancelled or failed required check blocks merging. Only a validated documentation-only selection permits skipped matrices. The gate summary lists expected and actual results and identifies intentionally unselected entities.
+#### Why both dependency results and job records are needed
+
+| Input | Meaning |
+|---|---|
+| `PR_NEEDS` | JSON of direct dependency job IDs, aggregate results and discovery outputs |
+| Framework entity registry | Known entities against which the selected matrix is validated |
+| GitHub Actions job records | Displayed job names, job conclusions, attempt numbers and individual step conclusions |
+
+A successful aggregate job result is not sufficient if a required execution
+step was skipped. The script checks the exact `Run pre-commit` or `Run pytest`
+step in each expected job. For a matrix, it also verifies each selected entity.
+It does not inspect individual assertions or test counts; those remain the
+responsibility of pytest and the reusable test runner.
+
+```mermaid
+flowchart TD
+    A[PR_NEEDS: results and selection] --> D[Evaluate required checks]
+    B[Framework entity registry] --> D
+    C[GitHub job records: latest attempt per job] --> D
+    D --> E[Compare expected and actual statuses]
+    E --> F[PASS or FAIL plus Markdown summary]
+    F --> G[GitHub required status check and branch rules]
+```
+
+#### Function responsibilities
+
+| Function | What it does |
+|---|---|
+| `selected_entities()` | Decodes and validates the discovery matrix against the registry; rejects duplicate/unknown entities and inconsistent selection modes |
+| `test_executions()` | Queries the GitHub Actions jobs API for this run, including all attempts and pages |
+| `latest_executions()` | Keeps the highest `run_attempt` for each displayed job name |
+| `execution_result()` | Requires a successful job and exactly one successful expected execution step |
+| `evaluate()` | Applies the gate policy to the inputs and creates the expected/actual result table; does not make API calls |
+| `main()` | Retrieves records, invokes the policy, prints and writes the summary, returns exit code 0 or 1 |
+
+The impact-analysis job decides which entities are affected. The gate validates
+that decision's structure and consistency; it does not independently compute
+the Git diff. `full` requires the entire registry, `affected` requires a
+nonempty known selection, and `docs` requires an empty selection.
+
+#### Practical examples
+
+For an affected PR selecting `orders`, the gate requires successful impact
+analysis, static checks, Unit, offline Preflight, Shared Smoke, focused Shared
+Contract, both entity matrix results, and the individual Orders Smoke and
+Integration job executions. The other entities are intentionally unselected.
+
+For a validated docs-only PR, both entity matrices must be skipped, but all
+shared checks and static checks still have to pass.
+
+| Scenario | Gate decision |
+|---|---|
+| All required jobs and execution steps succeed | PASS |
+| Static job succeeds but `Run pre-commit` is skipped | FAIL |
+| Orders matrix succeeds but its `Run pytest` step is missing | FAIL |
+| Required job fails or is cancelled | FAIL |
+| A valid docs-only PR skips both entity matrices; shared checks pass | PASS |
+| Entity matrix is skipped for an affected PR | FAIL |
+| GitHub job records cannot be retrieved | FAIL (required executions cannot be verified) |
+
+On a partial rerun, GitHub may reuse successful jobs from an earlier attempt.
+For example, Smoke may have passed in attempt 1 and Integration passed in
+attempt 2. The gate uses the most recent record for each job, not only records
+from the most recent attempt overall.
+
+#### Where to inspect results and how to maintain the gate
+
+Open GitHub Actions → **Pull Request Validation** → the relevant run →
+**PR Quality Gate**. The job summary/logs show a table of required checks,
+expected and actual statuses, and intentionally unselected entities where known.
+The script writes to `GITHUB_STEP_SUMMARY` and returns 0 for PASS or 1 for FAIL.
+
+If a gate fails while another job appears green, check the exact expected
+execution step and the job records. Job display names (including reusable
+workflow prefixes) and step names are part of the gate's contract. When
+renaming a job/step, adding a mandatory lane or changing matrix policy, update
+`pr-validation.yml`, the gate script and its unit tests together.
+
+To validate the policy locally, activate the project virtual environment and
+run its unit tests without Docker or live GitHub API calls:
+
+```bash
+python -m pytest tests/shared/unit_tests/test_pr_quality_gate.py -q
+```
+
+The script itself normally runs only in Actions: it needs the `PR_NEEDS`,
+`GITHUB_REPOSITORY`, `GITHUB_RUN_ID`, `GITHUB_STEP_SUMMARY` and authenticated
+CLI context. Do not add it to local pre-commit.
 
 Allure report jobs are intentionally outside the gate dependency list:
 they can generate diagnostic artifacts after a test failure, but a report
-generation problem does not change the test gate's result.
+problem does not change the test gate's result. The full standalone Contract
+and eligible UI workflows are informational for PRs. Human reviewer approvals
+and whether the gate blocks merging are determined separately by branch
+protection. A passing gate is evidence of configured checks, not a guarantee
+of defect-free code or a security boundary against edits to the CI policy.
 
 ### What Shared Smoke means
 
@@ -1974,11 +2081,11 @@ collected tests are selected.**
 
 ### Why there is no separate Shared Integration PR job
 
-The two shared REST checks in `tests/shared/contracts/rest/` carry
+The two synchronous shared REST checks in `tests/shared/contracts/rest/` carry
 `shared`, `contract`, and `integration` markers because they exercise a live
 API while validating endpoint availability and response format. They are
 executed by the Contract workflow, which selects the shared scope using the
-`contract` marker.
+`contract` marker. The response format check also carries `pr` and runs in the mandatory shared Contract job.
 
 The `integration` marker describes a test characteristic/requirement; it
 does not route the test to `integration.yml`. That workflow's scope and
@@ -2006,12 +2113,13 @@ or a repository ruleset selects it as a required status check.
 
 | CI component | Role in target PR policy |
 |---|---|
+| Static checks and impact analysis | Mandatory inputs to PR Quality Gate |
 | Unit | Mandatory input to PR Quality Gate |
 | Preflight | Mandatory input to PR Quality Gate |
 | Entity Smoke | Mandatory for every selected entity |
 | Shared Smoke | Mandatory input to PR Quality Gate |
 | Curated Integration matrix | Mandatory for every selected entity |
-| Contract | Runs separately; informational |
+| Shared Contract | Focused `contract and pr` required. Separate full workflow informational |
 | UI | Runs separately on eligible/trusted PRs; informational |
 | Allure report generation | Diagnostic/reporting output; not a gate dependency |
 
@@ -2022,29 +2130,9 @@ Human/code-owner approvals are a separate policy; see
 
 ### Why Preflight remains on pull requests
 
-`preflight.yml` remains a pull-request workflow even though the same general
-checks may also run locally through `pre-commit`. The two layers have different
-roles:
-
-```text
-git commit
-   ↓
-pre-commit
-   ↓
-fast local feedback
-
-Pull Request
-   ↓
-preflight.yml
-   ↓
-clean CI-runner validation
-```
-
-Local hooks improve developer feedback, but they are not the authoritative CI
-check because they can be bypassed or depend on the developer's local
-environment. The CI preflight is intentionally lightweight: it does not start
-Docker, WooCommerce, or MySQL, and is designed to fail fast before the
-infrastructure-dependent suites.
+`pr-validation.yml` verifies the test harness on a clean runner even when
+developers have already run local checks. The separate `preflight.yml` workflow
+is manual and runs Unit first, then Preflight.
 
 ### Heavy suites
 
@@ -2553,7 +2641,7 @@ on:
 **A:** Allure history controls what the report displays. The publisher keeps up to 20 run records per path, while reconstruction requires the relevant 14-day raw artifacts. [Replay limits](README_ALLURE.md#replay-limits)
 
 ### Q: What if contract tests fail?
-**A:** Check artifacts in GitHub Actions. Contract is informational for the current PR merge policy; investigate failures before release decisions.
+**A:** Check artifacts in GitHub Actions. The focused shared Contract job blocks the gate on failure. Investigate broader `contract.yml` failures separately.
 
 ### Q: Should performance tests run nightly?
 **A:** Recommend weekly (Sunday) to balance cost vs. trend data. Nightly if budget allows.

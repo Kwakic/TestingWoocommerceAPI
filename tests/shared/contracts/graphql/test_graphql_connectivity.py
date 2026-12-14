@@ -1,6 +1,6 @@
 import pytest
 
-pytestmark = [pytest.mark.shared]
+pytestmark = [pytest.mark.pr, pytest.mark.shared]
 
 
 @pytest.mark.contract

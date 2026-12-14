@@ -44,7 +44,7 @@ The framework supports:
 - **📊 Automated reporting** with Allure and GitHub Pages
 - **🧪 Enterprise-style test data architecture** with Factory, Builder, Provisioner, Ownership, Seeds, and pytest lifecycle integration
 - **⚡ Parallel-ready execution** with `pytest-xdist`, physical-core worker detection, and test-owned resources
-- **🔁 Segmented CI/CD** through GitHub Actions, with a central pull-request workflow coordinating Unit, Preflight, Smoke, and curated Integration checks
+- **🔁 Segmented CI/CD** through GitHub Actions, with a central pull-request workflow coordinating static checks, Unit, Preflight, Smoke, focused Contract and curated Integration
 - **⚙️ Flexible local bootstrap** (`make install`, `make up`, `make setup`) with an optional one-command workflow (`make run`)
 
 Playwright is intentionally integrated into the same pytest architecture rather than maintained as a separate UI automation project.
@@ -76,31 +76,38 @@ The framework is designed around clear separation of responsibilities and busine
 
 When a pull request targets `main`, the central
 [`pr-validation.yml`](./.github/workflows/pr-validation.yml) workflow coordinates
-the mandatory checks. Unit and Preflight run independently, while Smoke and
-Integration validate the relevant entity-level scenarios.
+the mandatory checks. Local pre-commit checks staged files for formatting,
+lint, file problems and private keys. Keeping pytest on demand avoids collecting
+tests on every commit and keeps commits independent of application services.
 
 ```mermaid
 flowchart TD
-    PR["Pull Request targeting main"] --> PV["pr-validation.yml"]
-
-    PV --> UNIT["Unit Tests<br/>Shared framework tests"]
-    PV --> PREFLIGHT["Preflight<br/>Framework health checks"]
-    PV --> SMOKE["Entity Smoke<br/>Per-entity critical tests"]
-    PV --> SHARED["Shared Smoke<br/>Cross-entity authentication"]
-    PV --> INTEGRATION["Entity Integration<br/>Curated PR integration tests"]
-
-    UNIT --> GATE["PR Quality Gate<br/>All mandatory checks must succeed"]
-    PREFLIGHT --> GATE
-    SMOKE --> GATE
-    SHARED --> GATE
-    INTEGRATION --> GATE
-
-    GATE --> RESULT["PR validation result"]
+    A[Pre-commit checks] --> B[Commit to feature branch] --> C[Push] --> D[Open or update PR]
+    D --> E[Python and dependency setup per job]
+    E --> F[Static checks, Unit and offline Preflight]
+    E --> I[Change impact]
+    F --> S[Shared Smoke]
+    F --> T[Selected entity Smoke]
+    I --> T
+    S --> K[Shared Contract subset]
+    S --> L[Selected Integration]
+    T --> L
+    I --> G[PR Quality Gate]
+    F --> G
+    S --> G
+    T --> G
+    K --> G
+    L --> G
+    D --> R[Code review]
+    G --> M[Merge to main once GitHub requirements are met]
+    R --> M
 ```
 
-The PR Quality Gate succeeds only when every mandatory check succeeds. Allure
-report generation is handled separately and does not determine the gate result.
-Contract and UI workflows remain separate informational PR checks.
+Each live job provisions its own temporary WooCommerce stack and checks readiness
+before testing. Documentation-only changes skip both entity matrices after impact
+analysis. The full shared Contract workflow, eligible UI runs and Allure report
+generation remain outside the gate. GitHub enforces required checks and approvals
+through repository settings.
 
 📚 See the [CI/CD Architecture Guide](./docs/ci/README_CI_ARCHITECTURE.md)
 for workflow dependencies, test selection, reporting, and branch-protection details.
@@ -129,7 +136,7 @@ for workflow dependencies, test selection, reporting, and branch-protection deta
 
 - **Team ownership** — Domain teams maintain their tests and framework components. The QA platform maintains shared fixtures, CI and reporting. [Ownership and review rules](./docs/framework/README_ENTITY_DISCOVER_ARCHITECTURE_GUIDE.md#code-ownership-and-reviews)
 
-- 🔄 **Segmented CI/CD Pipelines** — A central GitHub Actions pull-request workflow coordinates independent Unit and Preflight checks, entity-level Smoke and curated Integration tests, and Shared Smoke behind one PR Quality Gate. Dedicated workflows also cover Regression, Performance, Contract, Security, and UI validation.
+- 🔄 **Segmented CI/CD Pipelines** — A central GitHub Actions pull-request workflow coordinates static checks, Unit, Preflight, shared and selected Smoke, focused shared Contract and curated Integration behind one PR Quality Gate. Dedicated workflows also cover Regression, Performance, Contract, Security, and UI validation.
 
 - 🤖 **Automated Action Updates** — Dependabot checks pinned GitHub Actions weekly and opens update PRs for review. Secret-backed UI tests are skipped on Dependabot PRs and run on trusted pushes to `main`. See the [CI guide](./docs/ci/README_CI_ARCHITECTURE.md#github-actions-dependency-updates).
 

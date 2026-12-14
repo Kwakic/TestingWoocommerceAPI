@@ -491,7 +491,9 @@ This design provides:
 
 ```text
 Pull Request
-   ├── Unit + Preflight
+   ├── Impact analysis + static checks
+   ├── Unit + offline Preflight
+   ├── Focused shared Contract
    ├── Entity Smoke matrix
    ├── Shared Smoke (one shared job)
    └── Curated Integration matrix
@@ -503,7 +505,7 @@ Pull Request
 Shared Smoke is a framework-level check from `tests/shared/`. The current
 test validates the authenticated GET path across every discovered entity.
 It is separate from entity Smoke, which validates entity-owned critical
-behavior. Contract and UI run as separate informational PR workflows.
+behavior. Full Contract and UI run as separate informational PR workflows.
 Allure report generation is diagnostic and is not an input to the PR
 Quality Gate.
 

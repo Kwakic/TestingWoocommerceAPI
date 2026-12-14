@@ -9,8 +9,8 @@ who may already know similar concepts from GitLab, Bitbucket, Jenkins,
 or another CI/CD platform but are new to GitHub Actions.
 
 > **Project CI policy:** The target required CI check for this repository is
-> **PR Quality Gate**, aggregating Unit, Preflight, Smoke, and the
-> curated Integration PR subset. Contract and UI remain informational. If migrating
+> **PR Quality Gate**, aggregating impact analysis, static checks, Unit, Preflight, Smoke, focused shared Contract and the
+> curated Integration PR subset. The standalone Contract and UI workflows remain informational. If migrating
 > from legacy required Smoke and Integration checks, retain them until the new gate
 > has been verified. Examples below that name `Smoke Quality
 > Gate` or `Integration Quality Gate` illustrate the general per-suite pattern;
@@ -41,14 +41,16 @@ feature/my-change
    │  push
    ▼
 GitHub Pull Request → main
-   ├── Unit ───────────────┐
+   ├── Impact + static ────┐
+   ├── Unit ───────────────┤
+   ├── Shared Contract ────┤
    ├── Preflight ──────────┤
    ├── Smoke ──────────────┼── PR Quality Gate
    └── Curated Integration┘          │
                                       ├── FAIL → Block PR
                                       └── PASS → CI requirement satisfied
 
-Contract and UI run separately as informational checks.
+The standalone Contract and UI workflows run separately as informational checks.
 ```
 
 The important distinction is:
@@ -551,13 +553,15 @@ status check for branch protection:
 
 ``` text
 Pull Request Validation
-   ├── Unit ───────────────┐
+   ├── Impact + static ────┐
+   ├── Unit ───────────────┤
+   ├── Shared Contract ────┤
    ├── Preflight ──────────┤
    ├── Smoke matrix ───────┤
    ├── Shared Smoke ───────┼── PR Quality Gate (required after migration)
    └── Curated Integration┘
 
-Contract and UI remain separate informational workflows.
+The standalone Contract and UI workflows remain informational.
 ```
 
 The gate does not run tests itself. It checks that every mandatory test job
@@ -568,8 +572,29 @@ gate result.
 
 Keep `PR Quality Gate` as the required check. Its summary verifies each selected
 entity's Smoke and curated Integration jobs. Documentation-only PRs can skip
-both entity matrices once impact analysis confirms the selection. Unit,
-Preflight and Shared Smoke must still succeed. [PR change-impact selection](README_CI_ARCHITECTURE.md#pr-change-impact-selection)
+both entity matrices once impact analysis confirms the selection. Static checks, Unit,
+Preflight, Shared Smoke and focused shared Contract must still succeed. [PR change-impact selection](README_CI_ARCHITECTURE.md#pr-change-impact-selection)
+
+### How the automated gate produces the required status
+
+The `PR Quality Gate` job executes `.github/scripts/pr_quality_gate.py`.
+It compares mandatory dependency results (`needs`) and the current run's
+GitHub Actions job records, verifying exact execution steps as well as job
+conclusions. The selection is checked against the entity registry; only a
+valid docs-only selection can skip the entity matrices.
+
+The static lane executes `.github/scripts/ci_static_checks.py`, which reuses
+the local hook configuration with CI-specific flags. It is required even if
+a developer skipped local hooks. Missing or failed mandatory checks fail the
+gate. The script prints a Markdown expected/actual table to the job summary
+and exits with 0 (PASS) or 1 (FAIL).
+
+The script itself does not change branch protection or approve/merge PRs.
+GitHub enforces the named required status check and any reviewer requirements
+separately. For team governance, protect changes to workflow definitions,
+CI scripts and hook configuration through appropriate code-owner review and
+branch rules; the gate policy is code in the repository, not an independent
+security boundary. See [the gate implementation and examples](README_CI_ARCHITECTURE.md#how-pr_quality_gatepy-works).
 
 ### Why Shared Smoke is a separate job
 
@@ -615,11 +640,11 @@ Required:
     ✓ PR Quality Gate
 
 Informational PR workflows:
-    • Contract
+    • Full shared Contract workflow
     • UI
 ```
 
-The PR Quality Gate requires Unit, Preflight, Smoke, and the curated Integration
+The PR Quality Gate requires impact analysis, static checks, Unit, Preflight, Smoke, focused shared Contract and the curated Integration
 subset. Local `pre-commit` checks provide fast developer feedback, but local
 hooks can be bypassed and depend on the developer's environment. They are not a
 replacement for CI validation.
@@ -629,10 +654,10 @@ slice on pull requests. The full integration suite continues to run after
 pushes to `main` and on manual runs, keeping broad API/database coverage while
 limiting PR wait time.
 
-Contract tests also run on pull requests, but the Contract Quality Gate is not
+The central workflow requires `contract and pr` from `tests/shared`. The broader `contract.yml` also runs on PRs, but its Contract Quality Gate is not
 a required branch-protection check in the current policy.
 
-Contract and UI continue to run for diagnostics but are not included in the
+The standalone Contract and UI workflows continue to run for diagnostics but are not included in the
 required gate. The gate is a stable branch-protection interface; suite jobs
 remain visible to show which validation failed.
 
@@ -1033,7 +1058,7 @@ verify that they have been saved and are active in GitHub before relying on them
 | Allow force pushes | Disabled | Protect shared history |
 | Allow deletions | Disabled | Protect `main` from deletion |
 
-Contract and UI remain informational checks. The review requirements do not
+The standalone Contract and UI workflows remain informational checks. The review requirements do not
 replace the PR Quality Gate. See Section 6 for approval scenarios and
 [Domain ownership and code reviews](README_CI_ARCHITECTURE.md#domain-ownership-and-code-reviews)
 for the logical teams and CODEOWNERS architecture.
@@ -1322,9 +1347,9 @@ Do not confuse these two purposes.
 ``` text
 PR → main
 
-Preflight       (required gate)
+Impact, static, Unit and Preflight (required inputs)
 Smoke           (required gate)
-Contract        (informational)
+Contract        (focused shared subset required, full suite informational)
 Integration     (required, curated `pr` slice)
 
         ↓
@@ -1537,7 +1562,9 @@ For this project, the target PR validation state is:
 
 ``` text
 Pull Request → main
-  ├── Unit + Preflight ────────────┐
+  ├── Impact + static checks ──────┐
+  ├── Unit + Preflight ────────────┤
+  ├── Shared Contract subset ──────┤
   ├── Smoke (entity + shared) ─────┼── PR Quality Gate → fail or satisfy CI requirement
   └── Curated Integration subset ──┘
   ├── Contract Quality Gate            Informational
@@ -1551,7 +1578,7 @@ require only this stable check:
 PR Quality Gate
 ```
 
-Contract and UI remain informational CI workflows. During the migration,
+The standalone Contract and UI workflows remain informational CI workflows. During the migration,
 retain the currently required Smoke and Integration checks until the new gate
 has passed and branch protection has been updated. The new gate is not
 automatically required merely because it exists in the workflow.

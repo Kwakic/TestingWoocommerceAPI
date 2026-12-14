@@ -42,10 +42,9 @@ Those checks belong to **Contract** and **Environment Verification** stages.
 
 ## 🧪 Local Execution
 
-In CI, the shared unit suite runs first; preflight follows only after unit
-tests pass. Run the unit suite with `pytest tests/shared/unit_tests -m unit -v`.
+In `pr-validation.yml`, Unit and offline Preflight run independently alongside static checks. All three must pass before live Smoke jobs start. Each temporary stack checks service readiness during setup. Only the manual `preflight.yml` workflow runs Unit first and waits for it to pass. Run the unit suite with `pytest tests/shared/unit_tests -m unit -v`.
 
 Run preflight checks locally to validate your framework setup:
 
 ```bash
-pytest -m preflight -v
+python -m pytest tests/shared/preflight -m preflight -v

@@ -28,11 +28,14 @@ def run_results(mode="affected", entities=("orders",)):
             "result": "success",
             "outputs": {"mode": mode, "matrix": json.dumps({"include": rows})},
         },
+        "static": {"result": "success"},
+        "shared-contract": {"result": "success"},
         "unit": {"result": "success"},
         "preflight": {"result": "success"},
         "shared-smoke": {"result": "success"},
     }
     names = [
+        "Shared Contract / Shared • contract",
         "Unit tests / Shared • unit",
         "Preflight checks / Shared • preflight",
         "Shared Smoke / Shared • smoke",
@@ -46,6 +49,10 @@ def run_results(mode="affected", entities=("orders",)):
             "steps": [{"name": "Run pytest", "conclusion": "success"}],
         }
         for name in names
+    }
+    jobs["Static checks"] = {
+        "conclusion": "success",
+        "steps": [{"name": "Run pre-commit", "conclusion": "success"}],
     }
     return needs, jobs
 
@@ -64,7 +71,7 @@ def test_only_planned_checks_required(gate, mode, entities):
 
 @pytest.mark.parametrize(
     "job",
-    ["discover-entities", "unit", "preflight", "shared-smoke", "smoke", "integration"],
+    list(run_results()[0]),
 )
 @pytest.mark.parametrize("status", ["failure", "skipped", "cancelled", "missing"])
 def test_any_unsuccessful_required_job_blocks(gate, job, status):
@@ -78,7 +85,9 @@ def test_any_unsuccessful_required_job_blocks(gate, job, status):
     assert status in report
 
 
-@pytest.mark.parametrize("job", ["unit", "shared-smoke", "preflight"])
+@pytest.mark.parametrize(
+    "job", ["static", "unit", "shared-smoke", "preflight", "shared-contract"]
+)
 def test_documentation_still_requires_all_shared_jobs(gate, job):
     needs, jobs = run_results("docs", [])
     needs[job]["result"] = "skipped"
@@ -157,12 +166,41 @@ def test_workflow_requires_shared_jobs_and_guards_empty_matrices():
     required = jobs["pr-quality-gate"]
     assert required["name"] == "PR Quality Gate" and required["if"] == "always()"
     assert set(required["needs"]) == set(run_results()[0])
-    for name in ("unit", "preflight", "shared-smoke"):
+    early = {"static", "unit", "preflight"}
+    assert set(jobs["shared-smoke"]["needs"]) == early
+    assert set(jobs["smoke"]["needs"]) == early | {"discover-entities"}
+    assert jobs["shared-contract"]["needs"] == "shared-smoke"
+    assert jobs["shared-contract"]["with"]["pytest_markers"] == "contract and pr"
+    assert set(jobs["integration"]["needs"]) == {
+        "discover-entities",
+        "smoke",
+        "shared-smoke",
+    }
+    for name in ("unit", "preflight"):
+        assert jobs[name]["with"]["setup_woocommerce"] == "false"
+    for name in early:
         assert "if" not in jobs[name] and "needs" not in jobs[name]
     for name in ("smoke", "integration", "smoke-report", "integration-report"):
         assert "outputs.mode == 'affected'" in jobs[name]["if"]
         assert "outputs.mode == 'full'" in jobs[name]["if"]
         assert "outputs.matrix" in jobs[name]["strategy"]["matrix"]
         assert jobs[name]["strategy"]["fail-fast"] == "false"
-    for name in ("unit", "preflight", "shared-smoke", "smoke", "integration"):
+    for name in (
+        "unit",
+        "preflight",
+        "shared-smoke",
+        "shared-contract",
+        "smoke",
+        "integration",
+    ):
         assert jobs[name]["with"]["fail_on_empty"] == "true"
+
+
+@pytest.mark.parametrize(
+    "name", ["Static checks", "Shared Contract / Shared • contract"]
+)
+def test_required_step_cannot_be_skipped(gate, name):
+    """A successful wrapper job alone does not prove that the check ran."""
+    needs, jobs = run_results("docs", [])
+    jobs[name]["steps"][0]["conclusion"] = "skipped"
+    assert not gate.evaluate(needs, REGISTERED, jobs)[0]

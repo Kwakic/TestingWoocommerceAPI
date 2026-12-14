@@ -523,42 +523,47 @@ Optional explicit branch: add `--ref <branch>` with the actual branch name. Shar
 
 ### Pull-request selections
 
-Open/update a PR targeting `main` to trigger the configured workflows. The following commands reproduce **marker selections locally**, not the full CI orchestration, matrices, credentials, artifacts or quality gate. Prepare the required local environment before running application-dependent lanes.
+Open/update a PR targeting `main` to trigger the configured workflows. These commands reproduce static checks and pytest selections locally. CI also manages matrices, credentials, artifacts and the gate. Prepare the required local environment before running application-dependent lanes.
 
-| Lane | Local pytest selection | PR gate |
+| Lane | Local command | PR gate |
 |---|---|---|
-| Unit | `pytest tests/shared/unit_tests -m "unit and pr" -v` | Mandatory |
-| Preflight | `pytest -m "preflight and pr" -v` | Mandatory |
+| Static checks | `python .github/scripts/ci_static_checks.py` (can reformat files) | Mandatory |
+| Unit | `pytest tests/shared -m "unit and pr" -v` | Mandatory |
+| Preflight | `pytest tests/shared -m "preflight and pr" -v` | Mandatory |
 | Entity Smoke (example Orders) | `pytest tests/orders -m "smoke and pr" -n 2` | Mandatory for each selected entity |
 | Shared Smoke | `pytest tests/shared -m "smoke and pr" -v` | Mandatory, shared |
 | Curated Integration (example Orders) | `pytest tests/orders -m "integration and pr and not smoke" -n 2` | Mandatory for each selected entity |
-| Contract | `pytest -m contract -v` | Informational |
+| Shared Contract | `pytest tests/shared -m "contract and pr" -v` | Mandatory, shared |
+| Full Contract workflow | `pytest tests/shared -m contract -v` | Informational |
 | UI (trusted PRs) | `pytest -m "ui and pr" --browser chromium` | Informational |
 
-Unit, Preflight and Shared Smoke run on every PR. Changes to Customers, Products or Coupons also select Orders. Shared or unknown paths select all entities. Recognized documentation alone skips both entity matrices. To preview the selection locally after fetching both PR commits, run `python .github/scripts/pr_impact.py <base-commit-sha> <head-commit-sha>` from the repository root with the project environment active. Use full commit SHAs.
+Every PR requires static checks, Unit, offline Preflight, Shared Smoke and focused shared Contract. Changes to Customers, Products or Coupons also select Orders. Shared or unknown paths select all entities. Recognized documentation alone skips both entity matrices. To preview the selection locally after fetching both PR commits, run `python .github/scripts/pr_impact.py <base-commit-sha> <head-commit-sha>` from the repository root with the project environment active. Use full commit SHAs.
 
 The **PR Quality Gate** checks that each required test job executed successfully. Its summary identifies intentionally unselected entities. [PR change-impact selection](../ci/README_CI_ARCHITECTURE.md#pr-change-impact-selection)
 
 ```mermaid
 flowchart TD
-    P[Pull request targeting main] --> U[Unit]
-    P --> F[Preflight]
+    P[Pull request targeting main] --> F[Static checks + Unit + offline Preflight]
     P --> A[PR change impact]
     A --> S[Selected entity Smoke]
-    P --> SS[Shared Smoke]
-    A --> I[Selected entity curated Integration]
-    A --> G
-    U --> G[PR Quality Gate]
+    F --> S
+    F --> SS[Shared Smoke]
+    S --> I[Selected curated Integration]
+    SS --> I
+    SS --> K[Shared Contract subset]
+    A --> G[PR Quality Gate]
     F --> G
     S --> G
     SS --> G
     I --> G
-    P --> C[Contract: informational]
-    P --> UI[UI: informational]
+    K --> G
     G --> M[GitHub evaluates merge requirements]
     P --> R[Required human reviews, when enabled]
     R --> M
 ```
+
+Each live job starts a temporary stack and checks readiness before pytest.
+The full Contract and eligible UI workflows run independently of this gate.
 
 Dedicated operational workflows run on configured push, schedule or manual triggers. See [CI Architecture](../ci/README_CI_ARCHITECTURE.md) for exact triggers and the full matrix, and [GitHub Production Settings](../ci/README_GITHUB_PRODUCTION_SETTINGS.md) for enterprise review and merge enforcement.
 
