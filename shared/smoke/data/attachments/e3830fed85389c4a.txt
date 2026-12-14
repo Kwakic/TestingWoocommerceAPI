@@ -1,0 +1,2 @@
+INFO     EcommerceAPI.plugins.allure_autogen:allure_autogen.py:539 📎 Framework configuration attached to Allure
+INFO     EcommerceAPI.src.clients.protocols:protocols.py:39 GET /wp-json/wc/v3/coupons → HTTP 200 (0.224s)
