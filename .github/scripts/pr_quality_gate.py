@@ -18,7 +18,8 @@ Policy:
     Impact analysis, static checks, Unit, offline Preflight, Shared Smoke
     and focused Shared Contract are mandatory. Entity Smoke and Integration
     are mandatory for each selected entity. Only a valid docs-only selection
-    allows both entity matrices to be skipped.
+    allows both entity matrices to be skipped. The independent application
+    decision must explicitly authorize skipping the build and readiness job.
 
     A green job alone is insufficient: the expected ``Run pre-commit`` or
     ``Run pytest`` step must also have succeeded. This guards against a job
@@ -236,7 +237,20 @@ def evaluate(needs: dict, registered: set[str], jobs: dict) -> tuple[bool, str]:
                 execution_result(jobs, f"{label} • {entity} / Test • {entity}"),
             )
 
-    # 5. Fail closed: every required result must match the policy exactly.
+    # Validate both the selector and the actual steps. A missing output makes
+    # GitHub skip an 'if' job, which must never silently authorize a merge.
+    outputs = needs.get("discover-entities", {}).get("outputs", {})
+    application = outputs.get("application")
+    if application == "true" and outputs.get("mode") == "full":
+        require("Application image", result("application"))
+        for step in ("Build application image", "Verify application readiness"):
+            require(step, execution_result(jobs, "Application image", step))
+    elif application == "false":
+        require("Application image", result("application"), "skipped")
+    else:
+        require("Application selection", "invalid or missing", "valid")
+
+    # Fail closed: every required result must match the policy exactly.
     # Allure reports and human approvals are outside this automated gate.
     passed = all(actual == expected for _, actual, expected in checks)
     lines = [

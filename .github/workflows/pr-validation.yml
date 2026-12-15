@@ -17,6 +17,7 @@ jobs:
     outputs:
       matrix: ${{ steps.discovery.outputs.matrix }}
       mode: ${{ steps.discovery.outputs.mode }}
+      application: ${{ steps.discovery.outputs.application }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -88,6 +89,24 @@ jobs:
       pytest_extra_args: "-v"
       fail_on_empty: true
       setup_woocommerce: false
+
+  application:
+    name: Application image
+    needs: [discover-entities, static, unit, preflight]
+    if: needs.discover-entities.outputs.application == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    # Unmerged code receives no registry login or package permissions.
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Build application image
+        run: docker build --platform linux/amd64 --tag "wc-pr:$GITHUB_SHA" docker/application
+      - name: Verify application readiness
+        run: python3 scripts/verify_application.py "wc-pr:$GITHUB_SHA"
 
   smoke:
     name: Smoke • ${{ matrix.entity }}
@@ -210,6 +229,7 @@ jobs:
     needs:
       - discover-entities
       - static
+      - application
       - shared-contract
       - unit
       - preflight

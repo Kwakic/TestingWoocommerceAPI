@@ -27,6 +27,9 @@ flowchart TD
     D --> E[Checkout, set up Python and install dependencies per job]
     E --> F[Static checks + Unit + offline Preflight]
     E --> I[Analyze change impact]
+    I --> A1[Application image when selected]
+    F --> A1
+    A1 --> G
     F --> S[Shared Smoke]
     F --> T[Selected entity Smoke]
     I --> T
@@ -43,9 +46,10 @@ flowchart TD
     R --> M[Meet branch rules and merge to main]
     G --> M
     M --> P[Post-merge Smoke, full Integration, shared Contract and UI]
+    M --> A2[Build and verify private WooCommerce candidate]
 ```
 
-**Inside each live job** the runner provisions a temporary Docker stack, checks
+**Inside each live pytest job** the runner provisions a temporary Docker stack, checks
 MySQL, WooCommerce REST and GraphQL readiness, runs pytest, uploads diagnostics
 and attempts cleanup even on failure. The authenticated REST client also checks
 access on first use in each worker. This is the environment preflight. There is
@@ -57,6 +61,12 @@ waits for both Smoke jobs. Only selected entities enter the matrices. Independen
 full Contract and eligible UI workflows can start earlier and are informational.
 Regression, Performance and Security have separate scheduled runs. PR artifacts
 remain separate from published operational history.
+
+The conditional **Application image** job starts the newly built shop in an
+isolated stack. Its checks exercise the package without installing replacement
+plugins. On pushes to `main`, candidate packaging runs alongside the existing
+workflows. See the [Continuous Delivery guide](README_CONTINUOUS_DELIVERY.md)
+for the selection rules, private registry setup and inspection walkthrough.
 
 ## Run an entity suite on demand
 
@@ -1963,6 +1973,9 @@ uses the token to retrieve job records from the current workflow run.
 A successful aggregate job result is not sufficient if a required execution
 step was skipped. The script checks the exact `Run pre-commit` or `Run pytest`
 step in each expected job. For a matrix, it also verifies each selected entity.
+When impact analysis selects packaging, the gate requires the **Application image**
+job and its **Build application image** and **Verify application readiness** steps.
+Only an explicit `application=false` permits this job to be skipped.
 It does not inspect individual assertions or test counts; those remain the
 responsibility of pytest and the reusable test runner.
 
@@ -2007,6 +2020,8 @@ shared checks and static checks still have to pass.
 | All required jobs and execution steps succeed | PASS |
 | Static job succeeds but `Run pre-commit` is skipped | FAIL |
 | Orders matrix succeeds but its `Run pytest` step is missing | FAIL |
+| Packaging is selected but the build or readiness step is missing | FAIL |
+| The application selection output is missing or malformed | FAIL |
 | Required job fails or is cancelled | FAIL |
 | A valid docs-only PR skips both entity matrices; shared checks pass | PASS |
 | Entity matrix is skipped for an affected PR | FAIL |
@@ -2116,6 +2131,7 @@ or a repository ruleset selects it as a required status check.
 | Static checks and impact analysis | Mandatory inputs to PR Quality Gate |
 | Unit | Mandatory input to PR Quality Gate |
 | Preflight | Mandatory input to PR Quality Gate |
+| Application image | Build and readiness are mandatory when packaging is selected |
 | Entity Smoke | Mandatory for every selected entity |
 | Shared Smoke | Mandatory input to PR Quality Gate |
 | Curated Integration matrix | Mandatory for every selected entity |
@@ -2425,6 +2441,7 @@ Contract tests cover both REST and GraphQL API contracts while remaining part of
 |----------|---------|--------|
 | **manual-entity-tests.yml** | `workflow_dispatch` | On-demand entity and suite selection with run-specific reports |
 | **pr-validation.yml** | `pull_request:` to `main` | Central PR validation and `PR Quality Gate` |
+| **continuous-delivery.yml** | Push to `main` | Build and check the WooCommerce candidate, publish privately and record its digest |
 | **contract.yml** | Pull request and its configured non-PR triggers | Shared REST/GraphQL contract diagnostics; informational for merge |
 | **smoke.yml** | `push: [main]` and manual trigger | Entity and Shared Smoke validation; PR subset is owned by `pr-validation.yml` |
 | **integration.yml** | `push: [main]` and manual trigger | Broader entity Integration; PR subset is owned by `pr-validation.yml` |

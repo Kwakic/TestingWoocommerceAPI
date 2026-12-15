@@ -86,6 +86,9 @@ flowchart TD
     D --> E[Python and dependency setup per job]
     E --> F[Static checks, Unit and offline Preflight]
     E --> I[Change impact]
+    I --> A1[Application build and readiness when selected]
+    F --> A1
+    A1 --> G
     F --> S[Shared Smoke]
     F --> T[Selected entity Smoke]
     I --> T
@@ -101,6 +104,8 @@ flowchart TD
     D --> R[Code review]
     G --> M[Merge to main once GitHub requirements are met]
     R --> M
+    M --> P[Existing post-merge suites]
+    M --> A2[Build and verify a private WooCommerce candidate]
 ```
 
 Each live job provisions its own temporary WooCommerce stack and checks readiness
@@ -111,6 +116,11 @@ through repository settings.
 
 📚 See the [CI/CD Architecture Guide](./docs/ci/README_CI_ARCHITECTURE.md)
 for workflow dependencies, test selection, reporting, and branch-protection details.
+
+The [Continuous Delivery guide](./docs/ci/README_CONTINUOUS_DELIVERY.md)
+shows how to build the shop locally, inspect the packaged plugins and find
+the exact candidate image in GitHub Container Registry. Phase 1 ends at
+packaging. A published candidate carries no deployment approval.
 
 ---
 

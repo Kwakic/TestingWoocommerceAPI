@@ -26,8 +26,13 @@ def run_results(mode="affected", entities=("orders",)):
     needs = {
         "discover-entities": {
             "result": "success",
-            "outputs": {"mode": mode, "matrix": json.dumps({"include": rows})},
+            "outputs": {
+                "mode": mode,
+                "matrix": json.dumps({"include": rows}),
+                "application": "true" if mode == "full" else "false",
+            },
         },
+        "application": {"result": "success" if mode == "full" else "skipped"},
         "static": {"result": "success"},
         "shared-contract": {"result": "success"},
         "unit": {"result": "success"},
@@ -54,6 +59,14 @@ def run_results(mode="affected", entities=("orders",)):
         "conclusion": "success",
         "steps": [{"name": "Run pre-commit", "conclusion": "success"}],
     }
+    if mode == "full":
+        jobs["Application image"] = {
+            "conclusion": "success",
+            "steps": [
+                {"name": step, "conclusion": "success"}
+                for step in ("Build application image", "Verify application readiness")
+            ],
+        }
     return needs, jobs
 
 
@@ -75,7 +88,7 @@ def test_only_planned_checks_required(gate, mode, entities):
 )
 @pytest.mark.parametrize("status", ["failure", "skipped", "cancelled", "missing"])
 def test_any_unsuccessful_required_job_blocks(gate, job, status):
-    needs, jobs = run_results()
+    needs, jobs = run_results("full", REGISTERED)
     if status == "missing":
         del needs[job]
     else:
@@ -83,6 +96,27 @@ def test_any_unsuccessful_required_job_blocks(gate, job, status):
     passed, report = gate.evaluate(needs, REGISTERED, jobs)
     assert not passed
     assert status in report
+
+
+@pytest.mark.parametrize("decision", [None, "", "maybe", "true"])
+def test_invalid_application_selection_blocks_merge(gate, decision):
+    """Reject missing, malformed or contradictory docs-only decisions."""
+    needs, jobs = run_results("docs", [])
+    needs["discover-entities"]["outputs"]["application"] = decision
+    assert not gate.evaluate(needs, REGISTERED, jobs)[0]
+
+
+@pytest.mark.parametrize("index", [0, 1])
+@pytest.mark.parametrize("status", ["missing", "skipped", "failure", "cancelled"])
+def test_application_requires_both_successful_steps(gate, index, status):
+    """Neither a green job nor a successful build proves readiness by itself."""
+    needs, jobs = run_results("full", REGISTERED)
+    steps = jobs["Application image"]["steps"]
+    if status == "missing":
+        steps.pop(index)
+    else:
+        steps[index]["conclusion"] = status
+    assert not gate.evaluate(needs, REGISTERED, jobs)[0]
 
 
 @pytest.mark.parametrize(
@@ -167,6 +201,15 @@ def test_workflow_requires_shared_jobs_and_guards_empty_matrices():
     assert required["name"] == "PR Quality Gate" and required["if"] == "always()"
     assert set(required["needs"]) == set(run_results()[0])
     early = {"static", "unit", "preflight"}
+    image = jobs["application"]
+    assert set(image["needs"]) == early | {"discover-entities"}
+    assert image["if"] == "needs.discover-entities.outputs.application == 'true'"
+    assert image["permissions"] == {"contents": "read"}
+    assert image["name"] == "Application image"
+    assert [s["name"] for s in image["steps"] if "name" in s] == [
+        "Build application image",
+        "Verify application readiness",
+    ]
     assert set(jobs["shared-smoke"]["needs"]) == early
     assert set(jobs["smoke"]["needs"]) == early | {"discover-entities"}
     assert jobs["shared-contract"]["needs"] == "shared-smoke"

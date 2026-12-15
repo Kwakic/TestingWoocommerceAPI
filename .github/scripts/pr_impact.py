@@ -83,10 +83,26 @@ def domain_for(path: PurePosixPath, entities: set[str]) -> str | None:
 
 @dataclass
 class Impact:
+    """Keep the application build decision independent of the entity matrix."""
+
     mode: str
     matrix: dict
     paths: dict[str, str]
     reasons: list[str]
+
+    @property
+    def application_required(self) -> bool:
+        """Build for packaging, bootstrap, workflow or unclassified changes.
+
+        The QA code and its root Dockerfile cannot enter the application's
+        allowlisted Docker context. An empty diff still requires verification.
+        """
+        return not self.paths or any(
+            classification == "full selection"
+            and not name.startswith(("tests/", "EcommerceAPI/"))
+            and name not in {"Dockerfile", "conftest.py", "pytest.ini"}
+            for name, classification in self.paths.items()
+        )
 
 
 def select(paths: list[str], entries: list[dict], metadata: dict) -> Impact:
@@ -151,6 +167,7 @@ def summary(impact: Impact) -> str:
         "## PR change impact",
         "",
         f"- Selection mode: {impact.mode}",
+        f"- Application build and readiness: {'required' if impact.application_required else 'unselected'}",
         f"- Selected entities: {selected}",
         f"- Full selection triggered: {'yes' if impact.mode == 'full' else 'no'}",
         *(f"- {html.escape(reason)}" for reason in impact.reasons),
@@ -189,6 +206,9 @@ def main() -> None:
     if destination := os.getenv("GITHUB_OUTPUT"):
         with open(destination, "a", encoding="utf-8") as stream:
             print(f"mode={impact.mode}", file=stream)
+            print(
+                f"application={str(impact.application_required).lower()}", file=stream
+            )
             print(f"matrix={json.dumps(impact.matrix)}", file=stream)
 
 
