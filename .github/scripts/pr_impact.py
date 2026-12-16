@@ -1,4 +1,12 @@
-"""Select PR matrix entries from a complete merge-base-to-head diff."""
+"""
+Select PR matrix entries from a complete merge-base-to-head diff.
+
+The script analyses which files have changed in the PR and determines
+which entities require validation and whether the application image must be built.
+
+
+
+"""
 
 import argparse
 import html

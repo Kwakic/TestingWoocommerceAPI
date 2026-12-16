@@ -83,19 +83,20 @@ tests on every commit and keeps commits independent of application services.
 ```mermaid
 flowchart TD
     A[Pre-commit checks] --> B[Commit to feature branch] --> C[Push] --> D[Open or update PR]
-    D --> E[Python and dependency setup per job]
+    D --> E[Checkout and Python dependency setup per applicable job]
     E --> F[Static checks, Unit and offline Preflight]
-    E --> I[Change impact]
-    I --> A1[Application build and readiness when selected]
+    E --> I[Change-impact analysis]
+    I -->|Application build selected| A1[Build temporary PR application artifact]
     F --> A1
-    A1 --> G
+    A1 --> V[Deploy isolated stack and verify application readiness]
+    V --> G[PR Quality Gate]
     F --> S[Shared Smoke]
     F --> T[Selected entity Smoke]
     I --> T
     S --> K[Shared Contract subset]
-    S --> L[Selected Integration]
+    S --> L[Curated Integration]
     T --> L
-    I --> G[PR Quality Gate]
+    I --> G
     F --> G
     S --> G
     T --> G
@@ -105,22 +106,77 @@ flowchart TD
     G --> M[Merge to main once GitHub requirements are met]
     R --> M
     M --> P[Existing post-merge suites]
-    M --> A2[Build and verify a private WooCommerce candidate]
+    M --> A2[Build release candidate application artifact]
+    A2 --> A3[Deploy isolated stack and verify application readiness]
+    A3 --> A4[Publish verified image to private GHCR]
+    A4 --> A5[Save candidate.json with immutable image digest]
 ```
 
-Each live job provisions its own temporary WooCommerce stack and checks readiness
-before testing. Documentation-only changes skip both entity matrices after impact
-analysis. The full shared Contract workflow, eligible UI runs and Allure report
-generation remain outside the gate. GitHub enforces required checks and approvals
-through repository settings.
+Each live pytest job provisions its own temporary WooCommerce stack and checks
+readiness before testing. Documentation-only changes skip both entity matrices
+after impact analysis. The full shared Contract workflow, eligible UI runs and
+Allure report generation remain outside the gate. GitHub enforces required
+checks and approvals through repository settings.
 
 📚 See the [CI/CD Architecture Guide](./docs/ci/README_CI_ARCHITECTURE.md)
 for workflow dependencies, test selection, reporting, and branch-protection details.
 
-The [Continuous Delivery guide](./docs/ci/README_CONTINUOUS_DELIVERY.md)
-shows how to build the shop locally, inspect the packaged plugins and find
-the exact candidate image in GitHub Container Registry. Phase 1 ends at
-packaging. A published candidate carries no deployment approval.
+### Application builds and release artifacts
+
+The project simulates the separation between Development, QA and DevOps
+responsibilities found in mature enterprise CI/CD pipelines. WordPress and
+WooCommerce are existing third-party application software; the project packages
+them rather than developing their source code.
+
+Two independent Dockerfiles are maintained:
+
+- **[`docker/application/Dockerfile`](./docker/application/Dockerfile) — Application image (DEV):**
+  packages PHP, Apache, WordPress, WooCommerce, GraphQL plugins and themes.
+  MySQL runs as a separate service.
+- **[`Dockerfile`](./Dockerfile) — QA runner image (QA/SDET):**
+  packages Python, pytest, HTTPX, Playwright and the automation framework
+  for optional containerized test execution. Ordinary CI pytest jobs run
+  directly on GitHub-hosted runners.
+
+The application has two distinct build stages:
+
+| Build stage | Purpose | Artifact destination |
+|---|---|---|
+| PR application build (CI) | Validate proposed application packaging changes before merging, when selected by change-impact analysis | Temporary CI runner (`wc-pr:$GITHUB_SHA`); not published |
+| Release candidate build (CD Phase 1) | Prepare a verified, versioned application image from the merged `main` revision | Private GitHub Container Registry (GHCR) |
+
+**Before merge:** the conditional **Application image** job in
+[`pr-validation.yml`](./.github/workflows/pr-validation.yml) builds a real Docker
+image after the early checks pass. The
+[`verify_application.py`](./scripts/verify_application.py) script starts it
+in an isolated Docker Compose stack with fresh MySQL state, verifies startup,
+packaged component versions and activation, REST and GraphQL readiness, and
+the integrity of the served application files. It attempts to remove the
+temporary infrastructure on success or failure.
+
+This job is not a pytest suite selected by the `pr` marker. Its build and
+readiness results are enforced through the PR Quality Gate whenever the
+application check is required. In Phase 1, the ordinary Smoke, Contract and
+Integration jobs still use their existing independently provisioned stacks;
+they do not consume the newly built PR image.
+
+**After merge:** [`continuous-delivery.yml`](./.github/workflows/continuous-delivery.yml)
+builds a separate release candidate from `main`, performs the same packaging
+and readiness verification, and publishes the verified application image to
+private GHCR. The workflow saves `candidate.json` as a GitHub Actions artifact,
+recording the source commit, component versions and immutable image digest.
+Existing post-merge suites run independently; candidate publication does not
+imply that those suites passed or that the image is approved for deployment.
+
+**Phase 1 ends at packaging and candidate publication.** Future CD phases will
+deploy the exact published digest to Staging, validate it with the QA framework,
+and promote the same artifact to simulated Production after the Release Quality
+Gate and approval, without rebuilding between environments. Production-safe
+Smoke, monitoring and rollback are also future phases.
+
+📚 See the [Continuous Delivery Guide](./docs/ci/README_CONTINUOUS_DELIVERY.md)
+for implementation details, local builds, artifact inspection and release
+candidate verification.
 
 ---
 
@@ -545,6 +601,7 @@ This README is the **landing page**. Detailed implementation and operational gui
 | | [Entity Discovery Guide](./docs/framework/README_ENTITY_DISCOVER_ARCHITECTURE_GUIDE.md) | Metadata-driven discovery |
 | **Observability** | [Optional OpenTelemetry log export](./docs/observability/README_OPENTELEMETRY_LOG_EXPORT.md) | Forward structured test logs to an OTLP/HTTP endpoint |
 | **CI/CD** | [CI/CD Architecture Guide](./docs/ci/README_CI_ARCHITECTURE.md) | Workflow design and artifact strategy |
+| | [Continuous Delivery Guide](./docs/ci/README_CONTINUOUS_DELIVERY.md) | Application packaging, immutable release candidates and artifact verification |
 | | [Allure Reporting Guide](./docs/ci/README_ALLURE.md) | Report generation and publication |
 | | [Environment & CI Guide](./docs/ci/README_ENV_AND_CI.md) | Environment-to-pipeline mapping |
 | | [Docker Infrastructure Guide](./docs/ci/README_DOCKER_INFRASTRUCTURE.md) | Local containerized runner and Docker infrastructure |

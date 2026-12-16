@@ -5,6 +5,9 @@
 # Bootstrap a local WooCommerce development instance.
 # Provisions WordPress/WooCommerce and generates credentials
 #
+# It waits for containers, fixes permissions, installs WordPress + WooCommerce,
+# generates API keys, generates WooCommerce credentials.
+#
 # Responsibilities
 # ----------------
 # • Install/configure WordPress
@@ -12,7 +15,6 @@
 # • Configure permalinks
 # • Generate fresh WooCommerce API credentials
 # • Generate a WordPress Application Password for GraphQL authentication
-
 
 # This script intentionally does NOT:
 #

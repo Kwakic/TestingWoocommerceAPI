@@ -53,7 +53,7 @@ This document describes the Docker layer of the [TestingWoocommerceAPI](https://
 
 Local runs and GitHub Actions use the same Compose service design, but separate running instances.
 
-Both environments execute the same `scripts/setup.sh` bootstrap, so WooCommerce
+Ordinary local and CI pytest stacks execute the same `scripts/setup.sh` bootstrap, so WooCommerce
 checkout configuration and local test-only WordPress policies are applied
 consistently in local development and CI.
 
@@ -158,10 +158,15 @@ Benefits:
 
 ```
 docker-compose.wp.yml    → defines db / wordpress / wpcli services
-Dockerfile               → builds a container image for running the test
-                            suite itself (used for containerized test
-                            execution), NOT for building WordPress/MySQL —
-                            those are pulled as prebuilt images
+Dockerfile               → builds the optional QA test-runner image
+                            (Python, pytest, HTTPX, Playwright and framework)
+docker/application/      → independent application packaging context
+  Dockerfile             → builds the packaged WordPress/WooCommerce image
+  versions.env           → pinned component versions and checksums
+  package.sh             → downloads, verifies and packages plugins
+  compose.yml            → isolated application verification overlay
+  .dockerignore          → restricts application build inputs
+scripts/verify_application.py → starts and checks the packaged image
 scripts/setup.sh         → waits for containers, fixes permissions,
                             installs WordPress + WooCommerce, generates
                             API keys, generates WooCommerce credentials.
@@ -174,7 +179,38 @@ Makefile                 → orchestrates the whole flow behind `make run`
                             the Dockerfile image is built
 ```
 
-**Important distinction:** this project *does* ship a `Dockerfile` and a `.dockerignore`. They aren't used to build WordPress or MySQL (those come from official prebuilt images). The Dockerfile is used when you choose containerized test execution (`API_ENV=docker`). The current GitHub Actions workflow runs pytest directly on the GitHub-hosted runner; it does not build the test-runner image. CI could be changed to use that image in the future, but CI execution does not automatically mean containerized test execution.
+**Important distinction:** the project has two independent Dockerfiles.
+The root Dockerfile packages the optional QA runner (`API_ENV=docker`);
+ordinary GitHub Actions pytest jobs run directly on the hosted runner instead.
+The new `docker/application/Dockerfile` packages the application under test.
+MySQL remains a separate service, not part of either image.
+
+### Two application infrastructure paths (Phase 1)
+
+| Path | Application source | Provisioning |
+|---|---|---|
+| Ordinary local and CI pytest | Official WordPress image | Base Compose + `scripts/setup.sh` installs/configures plugins and test credentials. |
+| Application image verification | Custom packaged WooCommerce image | Base Compose + `docker/application/compose.yml` + `scripts/verify_application.py` initializes a fresh store and activates already packaged components. |
+
+The application verification path deliberately avoids the ordinary `wp-data`
+bind mount: an old WordPress directory could hide the files in the newly built
+image. It uses project-owned storage, a separate database and temporary
+credentials. It attempts cleanup even if verification fails.
+
+```mermaid
+flowchart LR
+    A[Root Dockerfile] --> B[Optional QA runner image]
+    C[Application Dockerfile] --> D[WooCommerce application image]
+    D --> E[Base Compose plus verification overlay]
+    E --> F[Isolated application and database]
+    F --> G[Readiness and integrity verification]
+```
+
+Only the application image is intended for future Staging/Production promotion.
+Neither the QA runner nor the test database is packaged into it. See
+[Application image job](README_CI_ARCHITECTURE.md#what-is-application-image)
+and the [Continuous Delivery Guide](README_CONTINUOUS_DELIVERY.md) for registry
+publication and inspection.
 
 ---
 
@@ -509,7 +545,7 @@ baseline product images without creating duplicate baseline products.
 
 | Question | Answer |
 |---|---|
-| Does `docker compose up` build an image? | No — `db` and `wordpress` use official prebuilt images (`mysql`, `wordpress`) |
+| Does `docker compose up` build an image? | Not for the ordinary base stack — it uses official prebuilt images. The separate application verification path uses an already built custom application image. |
 | Is the `Dockerfile` required for local test runs? | No — by default, pytest runs on the host against the Dockerized WordPress instance (`API_ENV=test`) |
 | When *is* the `Dockerfile` used? | When running tests inside a container (`API_ENV=docker`). The current GitHub Actions workflow runs pytest on the hosted runner and does not build this image. |
 | Do I need `.dockerignore` for local test runs? | No — only relevant when the `Dockerfile` image is actually built |
@@ -1073,7 +1109,7 @@ The key principle is to maintain **one shared framework and one test suite**, in
 
 - **Image** — a blueprint (e.g. a versioned MySQL or WordPress image)
 - **Container** — a running instance of an image
-- **Dockerfile** — instructions for building a custom image (used here for the test-runner image, not for WordPress/MySQL)
+- **Dockerfile** — instructions for building a custom image (root: QA runner; `docker/application/Dockerfile`: packaged application; MySQL remains separate)
 - **docker-compose** — orchestrates multiple containers as one stack
 
 ---

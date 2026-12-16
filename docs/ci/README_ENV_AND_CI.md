@@ -222,7 +222,9 @@ quality-gate results block a merge.
 
 | PR validation | Test selection | Gate policy |
 | --- | --- | --- |
+| Change-impact analysis | Changed paths and entity/application selection; no pytest | Mandatory input to `PR Quality Gate` |
 | Static checks | All tracked files via `ci_static_checks.py` | Mandatory input to `PR Quality Gate` |
+| Application image | Docker build and `verify_application.py`; no pytest marker | Mandatory when packaging is selected |
 | Shared Contract | Shared tests marked `contract and pr` | Mandatory after Shared Smoke |
 | Unit | Shared tests marked `unit and pr`; no WooCommerce setup | Mandatory input to `PR Quality Gate` |
 | Preflight | Shared tests marked `preflight and pr`; no WooCommerce setup; runs independently of Unit | Mandatory input to `PR Quality Gate` |
@@ -232,7 +234,7 @@ quality-gate results block a merge.
 | Full Contract workflow | Shared tests marked `contract` | Informational |
 
 `Pull Request Validation` is the central PR workflow. Its **PR Quality Gate**
-requires successful change-impact analysis, static checks, Unit, Preflight, Shared Smoke and focused shared Contract on every PR.
+requires successful change-impact analysis, static checks, Unit, Preflight, Shared Smoke and focused shared Contract on every PR. When packaging is selected, it also requires successful application image build and readiness steps.
 Entity Smoke and curated Integration run for each selected entity. Documentation-only
 changes skip the entity jobs. Shared, infrastructure and unknown changes select
 the full registry. [PR change-impact selection](README_CI_ARCHITECTURE.md#pr-change-impact-selection)
@@ -253,6 +255,27 @@ are not dependencies of the required gate. Keep them off the required status
 check list unless the merge policy changes. Workflow files do not change
 GitHub's branch-protection settings. Passing the gate does not replace any
 required human or code-owner approvals.
+
+### Inspect the Application image job or reproduce it locally
+
+In **Actions → Pull Request Validation → Application image**, expand **Build
+application image** and **Verify application readiness**. The first packages the
+application; the second starts an isolated copy and checks its components, REST,
+GraphQL and served-file integrity. This is not a pytest suite and does not use
+`-m pr`. The temporary PR image is not published.
+
+From the repository root with Docker Desktop running (Git Bash):
+
+```bash
+docker build --platform linux/amd64 --tag wc-local:check docker/application
+python scripts/verify_application.py wc-local:check
+```
+
+This is independent of the ordinary local `make run` stack. For the actual
+post-merge candidate, do not rebuild: retrieve the exact GHCR image by digest
+as explained in the [Continuous Delivery Guide](README_CONTINUOUS_DELIVERY.md#phase-1-acceptance-checklist).
+See [What is Application image?](README_CI_ARCHITECTURE.md#what-is-application-image)
+for the job lifecycle and conditional gate policy.
 
 ### Reproduce a failed static check or inspect the PR gate
 

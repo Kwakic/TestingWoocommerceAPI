@@ -95,6 +95,8 @@ the ordinary Smoke path. The [PR gate](../../.github/scripts/pr_quality_gate.py)
 checks actual build and readiness step conclusions. A missing decision,
 failed build, cancelled check or skipped required step blocks the gate.
 The PR job has read-only repository access and never logs in to GHCR.
+For the exact workflow commands, job dependencies and gate behavior, see
+[What is Application image?](README_CI_ARCHITECTURE.md#what-is-application-image).
 
 ## Build and inspect a local example
 
@@ -196,6 +198,52 @@ Compare the `org.opencontainers.image.revision` label with `commit`. Use a
 checkout of that same revision because the readiness script reads its expected
 versions locally. Rebuilding the source may produce different image metadata.
 Always use the recorded digest to retrieve the exact bytes that passed.
+
+## Phase 1 acceptance checklist
+
+Use this checklist before starting Phase 2 (Staging). A successful PR image
+check is not evidence that registry publication has succeeded.
+
+### Before merging
+
+- [ ] The packaging changes select `Application image` in the PR workflow.
+- [ ] Both `Build application image` and `Verify application readiness` succeed.
+- [ ] The central `PR Quality Gate` passes and the required status check remains configured.
+- [ ] Required human/code-owner approvals and other branch rules are satisfied.
+- [ ] The candidate workflow is allowed to publish private GHCR packages.
+
+### After merging to main
+
+Open **Actions → Build WooCommerce candidate** for the merged commit.
+
+| Step | Expected evidence |
+|---|---|
+| Build application image | A successful build tagged `wc-candidate:<main-commit-sha>`. |
+| Verify application readiness | Successful versions, REST, GraphQL and served-file checks. |
+| Publish verified private candidate | Successful push, private visibility confirmation, pull by digest and matching image IDs. |
+| Save candidate manifest | A downloadable `woocommerce-candidate-…` artifact containing `candidate.json`. |
+
+- [ ] The complete candidate workflow succeeds for the intended `main` commit.
+- [ ] The package `<repository>-woocommerce` exists under the repository owner's Packages and its visibility is Private.
+- [ ] The manifest has `status: candidate`, the correct commit, run ID and attempt, the expected component versions and a complete `sha256` digest.
+- [ ] Its `image` field uses the GHCR reference with `@sha256:…`, not just a tag.
+- [ ] The existing post-merge Smoke, Integration, Contract and UI workflows remain operational; investigate any failures before progressing.
+- [ ] From the matching checkout, pull the exact candidate by digest, compare its revision label with the manifest, and repeat the isolated startup verification using the commands above.
+
+Do not rebuild the image for this last check: the purpose is to prove that the
+published candidate can be retrieved and started. Authenticate Docker for
+private GHCR reads first. Do not copy tokens into the repository or logs.
+
+If publication or digest verification fails, inspect the failing step and
+package permissions/visibility. Do not use an image version without a verified
+manifest. If local verification fails, first check the matching checkout,
+Docker availability and registry authentication, then investigate the error.
+
+Phase 1 is complete when this evidence is available. The image is a release
+candidate, not an approved Production release. No persistent Staging or
+Production environment has been deployed. Staging will consume this exact
+image reference in Phase 2. Keep the existing automatic post-merge coverage
+until the Staging replacement has been implemented and verified.
 
 ## What remains future work?
 

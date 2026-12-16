@@ -1,4 +1,6 @@
-"""Evaluate the mandatory PR checks and publish one merge-gate result.
+"""
+Evaluate the mandatory PR checks and publish one merge-gate result.
+Evaluates whether mandatory validation succeeded.
 
 Called by the final ``PR Quality Gate`` job in ``pr-validation.yml``. The
 workflow runs this job with ``if: always()`` so failed or skipped upstream

@@ -14,6 +14,18 @@ Your framework has evolved beyond a "simple pytest project." You now have:
 
 Your custom Allure integration implements many advanced reporting concepts.
 
+---
+
+### Concept of CI — Continuous Integration
+
+**Is the proposed change sufficiently validated to merge?**
+
+Developers integrate changes frequently, supported by automated builds and
+checks. In this project, the PR Quality Gate verifies the mandatory pre-merge
+validation; GitHub also enforces the required code reviews.
+
+---
+
 ## 🧭 End-to-End Development & CI/CD Flow
 
 The PR path is coordinated by `pr-validation.yml`. It runs the focused
@@ -348,6 +360,7 @@ All three must succeed before the central workflow starts its live tests.
 |---|---|
 | **PR change impact** | Filters the discovered entity matrix using changed paths and test dependencies. |
 | **Static checks** | Rechecks tracked files on the runner regardless of local hook installation. |
+| **Application image** | Conditionally builds and starts the packaged WooCommerce application and verifies its versions, endpoints and file integrity. See [What is Application image?](#what-is-application-image). |
 | **Shared Contract** | Checks REST collection response formats and GraphQL connectivity and service identity. |
 | **Unit** | Runs isolated shared framework tests. |
 | **Preflight** | Checks framework/test-harness readiness without starting the WooCommerce stack. |
@@ -358,6 +371,9 @@ All three must succeed before the central workflow starts its live tests.
 | **Allure reporting** | Generates diagnostic reports from uploaded results; report jobs are not inputs to the PR Quality Gate. |
 | **Branch protection** | Decides whether GitHub requires the PR Quality Gate before merging. |
 
+_**Note**: Curated Integration tests are a deliberately selected subset of your Integration tests that are considered
+important enough to run before merging a PR._
+
 **Important:** the workflow, the Quality Gate, and the required status check
 are three different things. A workflow runs tests; a gate aggregates their
 results; branch protection decides whether that gate blocks a merge.
@@ -366,6 +382,93 @@ The repository's documented branch-protection policy requires the single
 **PR Quality Gate** check rather than individual Smoke and Integration jobs.
 The separate full Contract and UI workflows are informational under this policy. Human review is a separate
 requirement, explained in the next section.
+
+---
+
+## What is Application image?
+
+**GitHub check:** `Pull Request Validation / Application image (pull_request)`.
+
+**Defined in:** [pr-validation.yml](../../.github/workflows/pr-validation.yml), job ID `application`.
+
+Introduced in Continuous Delivery Phase 1, this job simulates the Development
+team's application packaging and startup validation. It packages external
+WordPress/WooCommerce software rather than compiling application source code
+maintained by this repository. It is separate from the Python QA framework.
+
+### When does it run?
+
+Change-impact analysis emits `application=true` when packaging, bootstrap,
+infrastructure or other conservatively classified changes require verification.
+The job waits for successful impact analysis, Static checks, Unit and offline
+Preflight. It can run alongside Smoke; Smoke does not depend on it. QA-only
+and recognized documentation-only changes can legitimately skip it. See
+[Which PRs build the application?](README_CONTINUOUS_DELIVERY.md#which-prs-build-the-application)
+for the selection policy.
+
+### What does it execute?
+
+These are the two execution steps in the workflow:
+
+```yaml
+- name: Build application image
+  run: docker build --platform linux/amd64 --tag "wc-pr:$GITHUB_SHA" docker/application
+- name: Verify application readiness
+  run: python3 scripts/verify_application.py "wc-pr:$GITHUB_SHA"
+```
+
+The first command uses `docker/application/` as the build context and its
+Dockerfile as the application packaging recipe. `GITHUB_SHA` identifies the
+revision checked out for the PR workflow (normally the temporary merge commit).
+The result is a runner-local Linux AMD64 application image, not the QA runner.
+
+The second command starts that exact image using the base Compose definition
+and the application verification overlay. It initializes a disposable shop
+with fresh storage and temporary credentials, activates the packaged plugins
+without downloading replacements, verifies readiness and cleans up the stack.
+
+```mermaid
+flowchart TD
+    A[Application Dockerfile and pinned dependencies] --> B[Build temporary PR application image]
+    B --> C[Deploy isolated Compose stack: application and MySQL]
+    C --> D[Initialize shop and activate packaged plugins]
+    D --> E[Verify versions, REST, GraphQL and file checksums]
+    E --> F[Cleanup owned containers, network and volumes]
+    F --> G[Job and step conclusions]
+    G --> H[PR Quality Gate]
+```
+
+| Verification | What it proves |
+|---|---|
+| Startup | The packaged application starts and its database is ready. |
+| Component versions | WordPress, active WooCommerce/GraphQL plugins and active theme match the locked versions. |
+| REST readiness | The WooCommerce REST namespace exposes the expected product route. |
+| GraphQL readiness | A products query returns a valid list without GraphQL errors. |
+| File integrity | Checksums of the served application files match the packaged files. |
+| Isolation and cleanup | The check uses its own Compose project and attempts to remove its temporary infrastructure even after failure. |
+
+### Is it a pytest test or a required GitHub check?
+
+It is neither a pytest suite selected by `pr` nor a separately configured
+required status check. It is a conditional, mandatory input to the central
+**PR Quality Gate**. When selected, the gate requires the job and both named
+execution steps to succeed. A failed, missing or unexpectedly skipped required
+execution blocks the gate. An explicit valid `application=false` allows skipping.
+Keep only `PR Quality Gate` required in branch protection.
+
+Ordinary PR Smoke, Contract and Integration jobs still provision their own
+WooCommerce instances through the original bootstrap. They do not consume the
+newly built PR image in Phase 1. Its checks are packaging and readiness checks,
+not full business-functional validation or a security certification.
+
+### What happens to the image?
+
+The PR image is temporary, remains on the runner and is not published to GHCR.
+After merging, `continuous-delivery.yml` builds a separate candidate from the
+merged commit, verifies it, publishes it privately to GHCR and records its
+immutable digest in `candidate.json`. The main candidate is not yet a
+Production-approved release. See the [Phase 1 acceptance checklist](README_CONTINUOUS_DELIVERY.md#phase-1-acceptance-checklist)
+for the next steps.
 
 ---
 
@@ -463,7 +566,7 @@ Your pipelines should answer **one specific question each**:
 
 | Workflow | Question | Purpose |
 |----------|----------|---------|
-| **pr-validation.yml** | Is this PR safe to merge? | Coordinates static checks, Unit, Preflight, entity/shared Smoke, focused Contract and curated Integration and exposes PR Quality Gate |
+| **pr-validation.yml** | Is this PR safe to merge? | Coordinates impact analysis, static checks, Unit, Preflight, conditional application packaging, entity/shared Smoke, focused Contract and curated Integration and exposes PR Quality Gate |
 | **preflight.yml** | Is the test harness healthy? | Manual Unit then Preflight workflow. The central PR workflow also runs Preflight |
 | **smoke.yml** | Are critical API paths healthy? | Smoke suite for entity and shared framework checks on its configured triggers |
 | **contract.yml** | Did the REST/GraphQL API contract or schema change? | Contract validation; diagnostics |
@@ -1936,7 +2039,8 @@ fixtures report cleanup separately. [Read the execution summaries](../getting-st
 ### The PR Quality Gate used by this repository
 
 Every PR requires valid impact analysis, static checks, Unit, offline Preflight,
-Shared Smoke and focused Shared Contract. Both entity matrices and their
+Shared Smoke and focused Shared Contract. Application image build and readiness
+are also required when impact analysis selects packaging. Both entity matrices and their
 reports use the same selection. A validated documentation-only change skips
 those matrices. Unselected entities have no matrix job.
 
