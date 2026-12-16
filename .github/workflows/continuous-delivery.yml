@@ -8,6 +8,13 @@ on:
 
 permissions: {}
 
+# Only one run may initialize the private package. Queue subsequent main
+# commits without cancelling a publication that has already started.
+concurrency:
+  group: woocommerce-candidate-publication
+  cancel-in-progress: false
+  queue: max
+
 jobs:
   candidate:
     runs-on: ubuntu-latest

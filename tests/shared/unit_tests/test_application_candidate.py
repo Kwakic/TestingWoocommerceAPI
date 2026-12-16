@@ -104,17 +104,27 @@ def test_refuse_nonprivate_registry(monkeypatch, publisher, visibility):
         publisher.require_private("https://example.invalid", "fake", allow_new=True)
 
 
-@pytest.mark.parametrize("code", [403, 404, 500])
-def test_only_first_lookup_can_accept_absent_package(monkeypatch, publisher, code):
+@pytest.mark.parametrize(
+    "code,reason",
+    [
+        (401, "authentication"),
+        (403, "authorization"),
+        (404, "visibility"),
+        (500, "visibility"),
+    ],
+)
+def test_only_first_lookup_can_accept_absent_package(
+    monkeypatch, publisher, code, reason
+):
     url = "https://example.invalid"
     error = HTTPError(url, code, "unavailable", {}, None)
     monkeypatch.setattr(publisher, "urlopen", Mock(side_effect=error))
     if code == 404:
-        publisher.require_private(url, "fake", allow_new=True)
+        assert publisher.require_private(url, "fake", allow_new=True) is False
     else:
-        with pytest.raises(HTTPError):
+        with pytest.raises(publisher.PublicationError, match=reason):
             publisher.require_private(url, "fake", allow_new=True)
-    with pytest.raises(HTTPError):
+    with pytest.raises(publisher.PublicationError, match=reason):
         publisher.require_private(url, "fake")
 
 
@@ -122,7 +132,7 @@ def test_digest_must_come_from_one_matching_registry_receipt(publisher):
     line = f"verified: digest: {DIGEST} size: 123"
     assert publisher.pushed_digest(line, "verified") == DIGEST
     for invalid in ("", line.replace("verified", "other"), line + "\n" + line, DIGEST):
-        with pytest.raises(ValueError):
+        with pytest.raises(publisher.PublicationError):
             publisher.pushed_digest(invalid, "verified")
 
 
@@ -131,6 +141,8 @@ def test_candidate_workflow_is_main_only_and_checks_before_publishing():
     workflow = yaml.load(path.read_text(encoding="utf-8"), Loader=yaml.BaseLoader)
     assert workflow["on"] == {"push": {"branches": ["main"]}}
     assert workflow["permissions"] == {}
+    assert workflow["concurrency"]["queue"] == "max"
+    assert workflow["concurrency"]["cancel-in-progress"] == "false"
     job = workflow["jobs"]["candidate"]
     assert job["permissions"] == {"contents": "read", "packages": "write"}
     commands = [s["run"] for s in job["steps"] if "run" in s]
@@ -138,14 +150,13 @@ def test_candidate_workflow_is_main_only_and_checks_before_publishing():
     assert "docker build" in commands[0] and "docker/application" in commands[0]
     assert "verify_application.py" in commands[1]
     assert "publish_candidate.py" in commands[2]
+    assert job["steps"][-2]["env"]["GH_TOKEN"] == "${{ github.token }}"
     assert all("continue-on-error" not in step for step in job["steps"])
 
 
-@pytest.mark.parametrize("same_image", [True, False])
-def test_manifest_requires_verified_registry_identity(
-    monkeypatch, tmp_path, publisher, same_image
-):
-    """Simulate a registry receipt and readback without login or network access."""
+@pytest.fixture
+def publication(monkeypatch, tmp_path, publisher):
+    """Provide an isolated Actions workspace with no real token or Docker access."""
     monkeypatch.chdir(tmp_path)
     for key, value in {
         "GITHUB_EVENT_NAME": "push",
@@ -165,22 +176,127 @@ def test_manifest_requires_verified_registry_identity(
     versions.write_text("WORDPRESS_VERSION=1.2.3\n")
     tag = "sha-" + "b" * 40 + "-321-2"
     receipt = f"{tag}: digest: {DIGEST} size: 333"
-    ids = "abc\nabc" if same_image else "abc\ndef"
-    docker = Mock()
-    docker.check_output.side_effect = [receipt, ids]
-    monkeypatch.setattr(publisher, "subprocess", docker)
-    monkeypatch.setattr(publisher, "require_private", Mock())
+
+    def run(command, **kwargs):
+        action = command[3]
+        if action == "push" and ":bootstrap-" in command[-1]:
+            return Mock(returncode=0, stdout="bootstrap receipt", stderr="")
+        output = {"push": receipt, "image": "abc\nabc"}.get(action, "")
+        return Mock(returncode=0, stdout=output, stderr="")
+
+    docker = Mock(side_effect=run)
+    monkeypatch.setattr(publisher, "subprocess", Mock(run=docker))
+    monkeypatch.setattr(
+        publisher, "urlopen", Mock(side_effect=lambda *a, **k: private())
+    )
+    return docker, tag
+
+
+def private():
+    """Each API read consumes its own response stream."""
+    return io.StringIO('{"visibility":"private"}')
+
+
+@pytest.mark.parametrize("first_push", [True, False])
+def test_manifest_requires_verified_registry_identity(
+    tmp_path, publisher, publication, first_push
+):
+    """Require the digest of the candidate even when a marker was pushed first."""
+    docker, tag = publication
+    if first_push:
+        publisher.urlopen.side_effect = [
+            HTTPError("https://example.invalid", 404, "missing", {}, None),
+            private(),
+            private(),
+        ]
     manifest = tmp_path / "candidate.json"
-    if not same_image:
-        with pytest.raises(RuntimeError, match="differs"):
-            publisher.main()
-        assert not manifest.exists()
-        return
     publisher.main()
+    calls = [call.args[0][3:] for call in docker.call_args_list]
+    assert calls[0] == ["login", "ghcr.io", "-u", "example", "--password-stdin"]
+    assert "dummy-token" not in str(calls)
+    image = "ghcr.io/example/shop-woocommerce-candidate"
+    if first_push:
+        assert calls[1][-1] == "-"
+        assert docker.call_args_list[1].kwargs["input"].startswith("FROM scratch\n")
+        assert calls[2] == [
+            "push",
+            "--platform=linux/amd64",
+            f"{image}:bootstrap-321-2",
+        ]
+    assert calls[-3] == ["push", f"{image}:{tag}"]
+    assert calls[-2] == ["pull", f"{image}@{DIGEST}"]
     candidate = json.loads(manifest.read_text())
     assert candidate["status"] == "candidate"
-    assert candidate["image"] == f"ghcr.io/example/shop-woocommerce@{DIGEST}"
+    assert candidate["image"] == f"{image}@{DIGEST}"
     assert candidate["tag"] == tag
     assert candidate["versions"] == {"WORDPRESS_VERSION": "1.2.3"}
     assert "dummy-token" not in manifest.read_text()
-    assert publisher.require_private.call_count == 2
+    assert publisher.urlopen.call_count == (3 if first_push else 2)
+    assert publisher.urlopen.call_args.args[0].full_url == (
+        "https://api.github.com/users/example/packages/container/shop-woocommerce-candidate"
+    )
+
+
+@pytest.mark.parametrize("phase", ["existing", "initialization", "after-push"])
+def test_public_package_blocks_publication(tmp_path, publisher, publication, phase):
+    """An ambiguous 404 must never authorize an application upload."""
+    docker, tag = publication
+    public = io.StringIO('{"visibility":"public"}')
+    missing = HTTPError("https://example.invalid", 404, "missing", {}, None)
+    publisher.urlopen.side_effect = {
+        "existing": [public],
+        "initialization": [missing, public],
+        "after-push": [private(), public],
+    }[phase]
+    with pytest.raises(publisher.PublicationError, match="visibility is public"):
+        publisher.main()
+    assert not (tmp_path / "candidate.json").exists()
+    assert (tag in str(docker.call_args_list)) == (phase == "after-push")
+    if phase == "existing":
+        docker.assert_not_called()
+
+
+@pytest.mark.parametrize(
+    "action,code,output,reason",
+    [
+        ("login", 1, "unauthorized", "authentication failed"),
+        ("push", 1, "error from registry: denied", "authorization denied"),
+        ("push", 1, "layer aa403bb connection reset", "Docker exited"),
+        ("push", 0, "missing receipt", "publication unverified"),
+        ("pull", 1, "denied", "Pull candidate by digest failed"),
+        ("image", 0, "abc\ndef", "differs"),
+    ],
+)
+def test_publisher_reports_stage_without_secrets(
+    tmp_path, publisher, publication, action, code, output, reason, capsys
+):
+    docker, _ = publication
+    normal = docker.side_effect
+
+    def fail_one_stage(command, **kwargs):
+        if command[3] == action:
+            return Mock(returncode=code, stdout=output, stderr="dummy-token")
+        return normal(command, **kwargs)
+
+    docker.side_effect = fail_one_stage
+    with pytest.raises(publisher.PublicationError, match=reason) as failure:
+        publisher.main()
+    assert "dummy-token" not in str(failure.value) + capsys.readouterr().out
+    assert not (tmp_path / "candidate.json").exists()
+
+
+def test_marker_denied_stops_before_uploading_store(publication, publisher, tmp_path):
+    """A first-write denial must identify initialization and leave no candidate."""
+    docker, tag = publication
+    publisher.urlopen.side_effect = HTTPError(
+        "https://example.invalid", 404, "missing", {}, None
+    )
+    ok = Mock(returncode=0, stdout="", stderr="")
+    docker.side_effect = [ok, ok, Mock(returncode=1, stdout="", stderr="denied")]
+    with pytest.raises(
+        publisher.PublicationError,
+        match="Initialize GHCR package failed.*authorization",
+    ):
+        publisher.main()
+    assert tag not in str(docker.call_args_list)
+    assert not (tmp_path / "candidate.json").exists()
