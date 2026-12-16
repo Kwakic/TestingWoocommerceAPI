@@ -1,0 +1,42 @@
+# Layer over docker-compose.wp.yml only for disposable image checks. Compose
+# merges volumes by container target, replacing BOTH local ./wp-data mounts.
+services:
+  db:
+    image: mysql:8.0@sha256:99d774bf02a48a1bb1c599920d2571946d31e5940b854b02737d5e95c184358f
+    environment:
+      MYSQL_ROOT_PASSWORD: ${CHECK_ROOT_PASSWORD:?missing temporary root password}
+      MYSQL_PASSWORD: ${CHECK_DB_PASSWORD:?missing temporary database password}
+
+  wordpress:
+    image: ${CHECK_IMAGE:?missing local image}
+    pull_policy: never
+    environment:
+      WORDPRESS_DB_PASSWORD: ${CHECK_DB_PASSWORD}
+      WORDPRESS_CONFIG_EXTRA: |
+        define('DISALLOW_FILE_MODS', true);
+        define('WP_HTTP_BLOCK_EXTERNAL', true);
+        define('DISABLE_WP_CRON', true);
+    volumes:
+      - application:/var/www/html
+
+  wpcli:
+    image: wordpress:cli@sha256:c9ecfd0ef73102cdc6666f20ccc3a0ae16c9a170160ef70bad4e9141ae856054
+    # Match the Apache image's www-data UID on the shared Linux volume.
+    user: "33:33"
+    environment:
+      WORDPRESS_DB_PASSWORD: ${CHECK_DB_PASSWORD}
+      HTTP_HOST: localhost
+      WORDPRESS_CONFIG_EXTRA: |
+        define('DISALLOW_FILE_MODS', true);
+        define('WP_HTTP_BLOCK_EXTERNAL', true);
+        define('DISABLE_WP_CRON', true);
+    volumes:
+      - application:/var/www/html
+
+volumes:
+  application:
+
+# All HTTP probes run inside WordPress. Plugins cannot fetch replacements.
+networks:
+  default:
+    internal: true

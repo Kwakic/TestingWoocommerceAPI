@@ -89,6 +89,30 @@ def test_shared_or_unknown_path_overrides_narrow_selection(impact, path):
     assert path in plan.reasons[0]
 
 
+@pytest.mark.parametrize(
+    ("paths", "required"),
+    [
+        (["docker/application/Dockerfile"], True),
+        (["docker/application/versions.env", "README.md"], True),
+        (["docker-compose.wp.yml"], True),
+        (["scripts/setup.sh"], True),
+        (["scripts/verify_application.py"], True),
+        ([".github/workflows/continuous-delivery.yml"], True),
+        (["new-packaging-input"], True),
+        ([], True),
+        (["tests/orders/api/test_get_order.py"], False),
+        (["EcommerceAPI/src/configs/runtime_config.py"], False),
+        (["Dockerfile"], False),
+        (["README.md", "docs/ci/README_CONTINUOUS_DELIVERY.md"], False),
+    ],
+)
+def test_application_selection_is_independent_of_entity_scope(impact, paths, required):
+    """QA-only changes can require all entities without rebuilding the shop."""
+    assert (
+        impact.select(paths, ENTRIES, ENTITY_METADATA).application_required is required
+    )
+
+
 def test_dependencies_expand_transitively_and_cycles_terminate(impact):
     metadata = {**ENTITY_METADATA, "products": {"pr_dependencies": ("orders",)}}
     plan = impact.select(["tests/customers/api/a.py"], ENTRIES, metadata)
@@ -195,6 +219,7 @@ def test_cli_compares_whole_pr_and_both_sides_of_moves(impact, tmp_path, monkeyp
     )
     outputs = dict(line.split("=", 1) for line in output.read_text().splitlines())
     assert outputs["mode"] == "affected"
+    assert outputs["application"] == "false"
     assert json.loads(outputs["matrix"]) == {"include": ENTRIES}
     assert "Dockerfile" not in summary.read_text(encoding="utf-8")
     with pytest.raises(subprocess.CalledProcessError):

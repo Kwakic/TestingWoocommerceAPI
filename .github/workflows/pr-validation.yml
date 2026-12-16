@@ -1,26 +1,58 @@
 name: Pull Request Validation
 
 # This workflow is the single aggregation point for mandatory PR validation.
+# Defines which checks and tests execute, and in which order.
 
+# Trigger on PRs targeting main (opened, reopened or updated by default).
+# The required gate is enforced by GitHub branch protection, not by pytest
+# markers or by the presence of a job in this workflow.
+# Full workflow explanation: docs/ci/README_CI_ARCHITECTURE.md.
 on:
   pull_request:
     branches: [ main ]
 
+# Least privilege: jobs read repository content by default.
+# Individual jobs request extra permissions only when needed.
 permissions:
   contents: read
 
+# Execution overview:
+# 1. Impact analysis, static checks, Unit and offline Preflight run independently.
+# 2. Application packaging (when selected), entity Smoke and Shared Smoke
+#    run in separate jobs after their respective prerequisites pass.
+# 3. Shared Contract follows Shared Smoke; entity Integration waits for both
+#    Smoke paths. Neither waits for the application packaging job.
+# 4. PR Quality Gate evaluates the required jobs, including permitted skips.
+# 5. Allure report jobs run separately and are not merge requirements.
+#
+# Pytest jobs reuse reusable-test-runner.yml. The pr marker makes a test
+# eligible for a focused PR suite; it is not itself a GitHub required check.
+# Live pytest jobs provision independent temporary WooCommerce stacks.
+# In Phase 1 they do not consume the image built by the application job.
 jobs:
+  # CHANGE-IMPACT ANALYSIS — mandatory, not a pytest suite.
+  # Compare the PR base and head revisions to decide what needs validation.
+  # pr_impact.py returns three outputs used by downstream jobs:
+  #   matrix: selected entities with team and tier metadata.
+  #   mode: affected (selected entities), full (all), or docs (no entity jobs).
+  #   application: whether application packaging must be checked.
+  # Shared or unknown changes may require broader coverage; recognized
+  # documentation-only changes skip entity tests and the application build.
+  # This job selects tests; it does not start WooCommerce or execute pytest.
   discover-entities:
     name: Analyze PR change impact
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    # Expose script outputs as job outputs for needs.discover-entities.
     outputs:
       matrix: ${{ steps.discovery.outputs.matrix }}
       mode: ${{ steps.discovery.outputs.mode }}
+      application: ${{ steps.discovery.outputs.application }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          # Full Git history is needed to compare the PR revisions.
           fetch-depth: 0
           persist-credentials: false
 
@@ -43,6 +75,13 @@ jobs:
         shell: bash
         run: python .github/scripts/pr_impact.py "$BASE_SHA" "$HEAD_SHA"
 
+  # STATIC CHECKS — mandatory on every PR, no live application needed.
+  # Reuse the local pre-commit configuration through ci_static_checks.py,
+  # but check applicable tracked files across the checkout instead of only
+  # staged files. The wrapper applies CI-specific file-size and merge checks.
+  # Formatting, lint, YAML/JSON, file integrity and private-key detection
+  # must pass. CI does not commit or push automatic formatting fixes.
+  # Runs independently of impact analysis, Unit and offline Preflight.
   static:
     name: Static checks
     runs-on: ubuntu-latest
@@ -61,6 +100,11 @@ jobs:
 
   # Unit and Preflight are deliberately independent so both diagnostics are
   # available even when either suite fails.
+  # UNIT TESTS — mandatory offline validation of shared framework logic.
+  # Select unit and pr: e.g. client/retry logic, data factories, ownership
+  # and CI policy tests, without starting WordPress or MySQL.
+  # A zero-test selection fails rather than silently passing.
+  # Both Unit and Preflight must succeed before the central live jobs start.
   unit:
     name: Unit tests
     uses: ./.github/workflows/reusable-test-runner.yml
@@ -75,6 +119,12 @@ jobs:
       fail_on_empty: true
       setup_woocommerce: false
 
+  # OFFLINE PREFLIGHT — mandatory framework/configuration readiness checks.
+  # Select preflight and pr within the shared test scope. Check framework
+  # configuration and prerequisites without provisioning WooCommerce.
+  # This is different from live environment readiness (MySQL, REST, GraphQL),
+  # which the reusable runner checks during each live job.
+  # Runs independently of Unit so both sets of diagnostics are available.
   preflight:
     name: Preflight checks
     uses: ./.github/workflows/reusable-test-runner.yml
@@ -89,6 +139,49 @@ jobs:
       fail_on_empty: true
       setup_woocommerce: false
 
+  # CD Phase 1: validate the DEV application package, not the QA runner.
+  # Impact analysis selects this job when packaging needs verification.
+  # Build a runner-local image, start an isolated Compose stack, check versions,
+  # REST/GraphQL readiness and file integrity, then clean up the owned stack.
+  # This is not a pytest suite; the PR gate checks both named execution steps.
+  # No registry publication here. The main-branch candidate workflow publishes.
+  # See docs/ci/README_CI_ARCHITECTURE.md (What is Application image?).
+  # Wait for impact analysis, Static, Unit and offline Preflight to succeed.
+  # Build the actual WooCommerce application using docker/application/Dockerfile
+  # with the wc-pr:<PR merge SHA> tag, not the root QA runner Dockerfile.
+  # verify_application.py starts the packaged image with a fresh MySQL stack,
+  # activates bundled plugins without downloading replacements, verifies
+  # startup and served checksums, and attempts cleanup on ordinary failure.
+  # Runs alongside the Smoke path, not as a prerequisite for its pytest jobs.
+  # The temporary PR image is discarded with the hosted runner. After merge,
+  # continuous-delivery.yml builds a candidate from main and publishes it
+  # to private GHCR with a digest recorded in candidate.json.
+  # Mandatory when selected; a skip is accepted only when policy permits it.
+  application:
+    name: Application image
+    needs: [discover-entities, static, unit, preflight]
+    if: needs.discover-entities.outputs.application == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    # Unmerged code receives no registry login or package permissions.
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Build application image
+        run: docker build --platform linux/amd64 --tag "wc-pr:$GITHUB_SHA" docker/application
+      - name: Verify application readiness
+        run: python3 scripts/verify_application.py "wc-pr:$GITHUB_SHA"
+
+  # ENTITY SMOKE — fast, focused business-domain validation before Integration.
+  # Select smoke and pr in each entity chosen by impact analysis.
+  # The matrix starts one independent test job and WooCommerce stack per
+  # selected entity (customers, products, orders or coupons in the current registry).
+  # For docs-only PRs, entity Smoke is intentionally skipped.
+  # fail-fast: false keeps other entity jobs running if one fails.
+  # The gate requires successful execution for every selected entity.
   smoke:
     name: Smoke • ${{ matrix.entity }}
     needs: [discover-entities, static, unit, preflight]
@@ -108,6 +201,13 @@ jobs:
       team: ${{ matrix.team }}
       tier: ${{ matrix.tier }}
 
+  # SHARED SMOKE — mandatory common application/framework connectivity checks.
+  # Select smoke and pr in the shared scope, independently of entity selection.
+  # For example, verify authenticated reads of supported entity collections
+  # return HTTP 200 and JSON lists. This is not a combined entity Smoke suite.
+  # Runs even on docs-only PRs after Static, Unit and offline Preflight.
+  # Uses a separate temporary stack; success unlocks Shared Contract and is
+  # also required by the entity Integration path.
   shared-smoke:
     name: Shared Smoke
     needs: [static, unit, preflight]
@@ -122,6 +222,12 @@ jobs:
       fail_on_empty: true
 
   # Shared contracts also run on docs-only PRs, where entity Smoke is skipped.
+  # FOCUSED SHARED CONTRACT — mandatory API compatibility verification.
+  # Select contract and pr in the shared scope: representative REST response
+  # contracts and GraphQL connectivity/authentication contracts.
+  # Starts after Shared Smoke passes; it can run while entity Smoke is active.
+  # The separate full contract.yml workflow uses the broader contract selection
+  # and is informational for PRs under the current merge policy.
   shared-contract:
     name: Shared Contract
     needs: shared-smoke
@@ -133,6 +239,15 @@ jobs:
       timeout_minutes: 15
       fail_on_empty: true
 
+  # CURATED ENTITY INTEGRATION — mandatory for each selected entity.
+  # Run after both entity Smoke and Shared Smoke succeed, using the same
+  # impact-analysis matrix. Each job gets a fresh WooCommerce stack.
+  # "Curated" means a deliberately chosen subset, not a pytest marker.
+  # integration and pr and not smoke selects Integration tests explicitly
+  # marked for PR validation and excludes those already run by Smoke.
+  # Tests without pr remain eligible for broader Integration runs outside PRs.
+  # Shared Contract is an independent gate dependency, not an Integration prerequisite.
+  # Docs-only PRs skip these jobs; fail-fast: false preserves other entity results.
   integration:
     name: Integration • ${{ matrix.entity }}
     needs: [discover-entities, smoke, shared-smoke]
@@ -155,6 +270,12 @@ jobs:
 
   # Reports run after test failures as long as entity discovery succeeded.
   # They are not dependencies of the required PR Quality Gate.
+  # ENTITY SMOKE REPORT — informational; does not execute pytest again.
+  # Generate a separate Allure HTML report from available uploaded raw results
+  # for each selected entity after the Smoke matrix completes.
+  # always() allows reporting after failures; valid discovery and a non-skipped
+  # Smoke result are required. Early failures may leave no results to report.
+  # PR report artifacts are separate from published operational history.
   smoke-report:
     name: Smoke Report • ${{ matrix.entity }}
     needs:
@@ -174,6 +295,10 @@ jobs:
       team: ${{ matrix.team }}
       tier: ${{ matrix.tier }}
 
+  # SHARED SMOKE REPORT — informational, separate from the quality gate.
+  # Generate Allure HTML from available Shared Smoke results, even after
+  # a failed test job, provided the upstream job was not skipped.
+  # No pytest re-execution; a report failure does not invalidate test results.
   shared-smoke-report:
     name: Shared Smoke Report
     needs: shared-smoke
@@ -186,6 +311,11 @@ jobs:
       report_timeout_minutes: 10
       entity: shared
 
+  # ENTITY INTEGRATION REPORT — informational, separate from the quality gate.
+  # Generate per-entity Allure HTML from the curated Integration run artifacts.
+  # Use the same selected entity matrix and attempt reporting after failures
+  # when discovery succeeded and Integration was not skipped.
+  # No new tests run here; missing raw results can prevent report generation.
   integration-report:
     name: Integration Report • ${{ matrix.entity }}
     needs:
@@ -205,11 +335,23 @@ jobs:
       team: ${{ matrix.team }}
       tier: ${{ matrix.tier }}
 
+  # PR QUALITY GATE — the central merge-blocking CI status check.
+  # Wait for all nine required upstream job groups, not for Allure report jobs
+  # or standalone informational Contract/UI workflows.
+  # always() evaluates the outcome even if an upstream job fails or is skipped.
+  # pr_quality_gate.py checks the impact decision, selected entity matrix,
+  # job conclusions and expected execution-step conclusions from GitHub Actions.
+  # A missing required execution, invalid selection or failed mandatory check
+  # fails the gate. Conditional skips must match the impact decision.
+  # This job does not run pytest, deploy an application or grant code approval.
+  # GitHub branch protection requires this check; human review requirements
+  # are enforced independently through repository settings.
   pr-quality-gate:
     name: PR Quality Gate
     needs:
       - discover-entities
       - static
+      - application
       - shared-contract
       - unit
       - preflight
@@ -221,6 +363,7 @@ jobs:
     timeout-minutes: 5
     permissions:
       contents: read
+      # Read workflow job/step metadata for the gate policy.
       actions: read
     steps:
       - name: Checkout gate policy
@@ -230,7 +373,9 @@ jobs:
 
       - name: Verify required checks and test executions
         env:
+          # Pass upstream conclusions and discovery outputs to the gate.
           PR_NEEDS: ${{ toJSON(needs) }}
+          # Use the scoped workflow token to query Actions execution evidence.
           GH_TOKEN: ${{ github.token }}
         shell: bash
         run: python3 .github/scripts/pr_quality_gate.py

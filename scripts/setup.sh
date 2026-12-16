@@ -5,6 +5,9 @@
 # Bootstrap a local WooCommerce development instance.
 # Provisions WordPress/WooCommerce and generates credentials
 #
+# It waits for containers, fixes permissions, installs WordPress + WooCommerce,
+# generates API keys, generates WooCommerce credentials.
+#
 # Responsibilities
 # ----------------
 # • Install/configure WordPress
@@ -12,7 +15,6 @@
 # • Configure permalinks
 # • Generate fresh WooCommerce API credentials
 # • Generate a WordPress Application Password for GraphQL authentication
-
 
 # This script intentionally does NOT:
 #
@@ -103,9 +105,10 @@ WP_ADMIN_USER="admin"
 WP_ADMIN_PASSWORD="admin"
 WP_ADMIN_EMAIL="test@test.com"
 
-WOOCOMMERCE_VERSION="9.1.4"
-WPGRAPHQL_VERSION="2.19.0"
-WPGRAPHQL_WOOCOMMERCE_VERSION="1.0.3"
+# Local and ordinary CI stacks still install plugins on demand. The application
+# image packages these same versions at build time and uses a separate, minimal
+# readiness check so this credential-generating bootstrap never repairs it.
+source "$(dirname "${BASH_SOURCE[0]}")/../docker/application/versions.env"
 
 # ------------------------------------------------------------------
 # Stdout / stderr split - human vs machine output (Machine-readable output contract).
