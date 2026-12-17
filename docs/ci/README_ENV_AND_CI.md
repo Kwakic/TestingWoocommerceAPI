@@ -272,8 +272,12 @@ python scripts/verify_application.py wc-local:check
 ```
 
 This is independent of the ordinary local `make run` stack. For the actual
-post-merge candidate, do not rebuild: retrieve the exact GHCR image by digest
-as explained in the [Continuous Delivery Guide](README_CONTINUOUS_DELIVERY.md#phase-1-acceptance-checklist).
+post-merge candidate, retrieve the exact GHCR image by digest. This portfolio
+allows anonymous reads. Enterprise users need read access to the private package
+as described in [GHCR setup](README_CONTINUOUS_DELIVERY.md#configure-github-once).
+The [candidate publication flow](README_CONTINUOUS_DELIVERY.md#candidate-publication-flow)
+shows the independent post-merge build, visibility and digest checks.
+Follow the verification steps in the [Continuous Delivery Guide](README_CONTINUOUS_DELIVERY.md#phase-1-acceptance-checklist).
 See [What is Application image?](README_CI_ARCHITECTURE.md#what-is-application-image)
 for the job lifecycle and conditional gate policy.
 

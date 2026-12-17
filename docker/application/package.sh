@@ -31,6 +31,10 @@ install_archive "https://downloads.wordpress.org/plugin/wp-graphql.$WPGRAPHQL_VE
 install_archive "https://github.com/wp-graphql/wp-graphql-woocommerce/releases/download/v$WPGRAPHQL_WOOCOMMERCE_VERSION/wp-graphql-woocommerce.zip" \
     "$WPGRAPHQL_WOOCOMMERCE_SHA256" "$plugins/wp-graphql-woocommerce"
 
+# The upstream JWT README embeds an example RSA private key. The runtime
+# library and license stay intact, but the example must never enter a layer.
+rm "$plugins/wp-graphql-woocommerce/vendor/firebase/php-jwt/README.md"
+
 # Relative paths let the runtime check verify the actual served files, even
 # when the document root is a volume. Runtime-generated wp-config.php is absent.
 find . -type f -print0 | LC_ALL=C sort -z | xargs -0 sha256sum > /opt/application/files.sha256

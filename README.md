@@ -106,10 +106,9 @@ flowchart TD
     G --> M[Merge to main once GitHub requirements are met]
     R --> M
     M --> P[Existing post-merge suites]
-    M --> A2[Build release candidate application artifact]
-    A2 --> A3[Deploy isolated stack and verify application readiness]
-    A3 --> A4[Publish verified image to private GHCR]
-    A4 --> A5[Save candidate.json with immutable image digest]
+    M --> A2[CD Phase 1 - build and verify release candidate]
+    A2 --> A3[Publish to GHCR under configured visibility policy]
+    A3 --> A4[Save candidate.json with immutable digest]
 ```
 
 Each live pytest job provisions its own temporary WooCommerce stack and checks
@@ -143,7 +142,7 @@ The application has two distinct build stages:
 | Build stage | Purpose | Artifact destination |
 |---|---|---|
 | PR application build (CI) | Validate proposed application packaging changes before merging, when selected by change-impact analysis | Temporary CI runner (`wc-pr:$GITHUB_SHA`); not published |
-| Release candidate build (CD Phase 1) | Prepare a verified, versioned application image from the merged `main` revision | Private GitHub Container Registry (GHCR) |
+| Release candidate build (CD Phase 1) | Prepare a verified, versioned application image from the merged `main` revision | Public GitHub Container Registry (GHCR) package |
 
 **Before merge:** the conditional **Application image** job in
 [`pr-validation.yml`](./.github/workflows/pr-validation.yml) builds a real Docker
@@ -163,13 +162,87 @@ they do not consume the newly built PR image.
 For public base image pulls, optional read-only credentials and login errors,
 see [Docker Hub access in CI](./docs/ci/README_DOCKER_INFRASTRUCTURE.md#docker-hub-access-in-ci).
 
+## 📦 Continuous Delivery — Phase 1: Release candidate publication
+
 **After merge:** [`continuous-delivery.yml`](./.github/workflows/continuous-delivery.yml)
-builds a separate release candidate from `main`, performs the same packaging
-and readiness verification, and publishes the verified application image to
-private GHCR. The workflow saves `candidate.json` as a GitHub Actions artifact,
-recording the source commit, component versions and immutable image digest.
-Existing post-merge suites run independently; candidate publication does not
-imply that those suites passed or that the image is approved for deployment.
+runs on pushes to `main` (including PR merges), in a separate **Build WooCommerce
+candidate** workflow. It builds the application from the integrated revision,
+starts and verifies an isolated copy, then publishes under the configured registry
+visibility policy. Existing post-merge suites run independently.
+
+```mermaid
+flowchart TD
+    A["Push to main (including PR merge)"] --> B["Build WooCommerce application image"]
+    B --> C["Start isolated stack and verify application readiness"]
+    C --> D{"Configured GHCR visibility?"}
+    D -->|Public| E["Verify public source, image contents and metadata"]
+    D -->|Private| F{"Existing GHCR package matches policy?"}
+    D -->|Invalid| X["Block publication"]
+    E -->|Verified| F
+    E -->|Failed| X
+    F -->|Mismatch or unavailable| X
+    F -->|Match| G["Authenticate Docker to GHCR and push candidate"]
+    G --> H{"Recheck package visibility"}
+    H -->|Mismatch or unavailable| Y["Fail and investigate uploaded image"]
+    H -->|Match| I["Read push digest and pull immutable image"]
+    I --> J{"Registry and local image IDs match?"}
+    J -->|No| Z["Fail verification; no candidate manifest"]
+    J -->|Yes| K["Generate candidate.json"]
+    K --> L["Upload candidate.json to Actions artifacts"]
+```
+
+The arrows represent successful completion of each operation unless a failure
+path is shown. Any build, readiness, authentication, push, digest readback or
+manifest upload error also fails the job. A failure after pushing may leave an
+image in GHCR; it is not an accepted candidate without successful verification
+and a manifest from that run. The checks run in **one** job, not separate GitHub
+checks for every node.
+
+### Registry and release artifact configuration
+
+The publishing step currently sets:
+
+```yaml
+GHCR_CANDIDATE_PACKAGE: testingwoocommerceapi-woocommerce-candidate
+GHCR_CANDIDATE_VISIBILITY: public
+```
+
+This public portfolio lets reviewers download the application without a registry
+login. A package is a named collection of image versions; the Docker image is
+the deployable artifact, and a container is an instance of an image. The
+[`publish_candidate.py`](./.github/scripts/publish_candidate.py) publisher
+requires an existing GHCR package whose actual visibility matches the configured
+policy. Omitting visibility defaults to private. Enterprise users can provision
+a separate private package and change both configuration values, with no change
+to the publishing logic.
+
+For public uploads, [`public_image.py`](./.github/scripts/public_image.py)
+checks the approved application layer fingerprints, base image identities,
+configuration, build history and source/revision labels before publishing.
+This is a reviewed-content safeguard, not a guarantee of secret detection.
+The candidate build disables additional provenance and SBOM attestations for
+now; see the [public image review policy](./docs/ci/README_CONTINUOUS_DELIVERY.md#review-a-public-image)
+for the trade-off and the dependency-upgrade process.
+
+Docker Hub supplies the upstream images; GHCR stores the built release
+candidate. [Docker Hub credentials](./docs/ci/README_DOCKER_INFRASTRUCTURE.md#docker-hub-access-in-ci)
+are separate from the built-in GitHub token used to publish the artifact.
+
+### Where to verify the result
+
+- **Actions → [Build WooCommerce candidate](https://github.com/Kwakic/TestingWoocommerceAPI/actions/workflows/continuous-delivery.yml):**
+  verify the build, readiness, publishing and manifest upload steps.
+- **[Packages → testingwoocommerceapi-woocommerce-candidate](https://github.com/users/Kwakic/packages/container/package/testingwoocommerceapi-woocommerce-candidate):**
+  check package visibility and the exact `sha-...` image tag.
+- **Actions run → Artifacts:** download `candidate.json` and use its full
+  `image` reference (including `@sha256:`) to retrieve the verified image.
+  The manifest records visibility, source commit, run, attempt, component
+  versions and the immutable digest; it is a record, not the image itself.
+
+A successful publication does not establish that independent post-merge tests
+passed or that the image has release approval. Complete the
+[Phase 1 acceptance checklist](./docs/ci/README_CONTINUOUS_DELIVERY.md#phase-1-acceptance-checklist)
+before beginning Staging.
 
 **Phase 1 ends at packaging and candidate publication.** Future CD phases will
 deploy the exact published digest to Staging, validate it with the QA framework,

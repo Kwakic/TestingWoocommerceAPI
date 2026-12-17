@@ -3,6 +3,7 @@
 import io
 import json
 import re
+import tarfile
 from importlib import import_module
 from pathlib import Path
 from unittest.mock import Mock
@@ -96,12 +97,12 @@ def test_plugin_must_be_active_at_locked_version(readiness, change):
         )
 
 
-@pytest.mark.parametrize("visibility", ["public", "internal", None])
-def test_refuse_nonprivate_registry(monkeypatch, publisher, visibility):
+@pytest.mark.parametrize("visibility", ["internal", None, "unknown"])
+def test_refuse_unverified_registry(monkeypatch, publisher, visibility):
     response = io.StringIO(json.dumps({"visibility": visibility}))
     monkeypatch.setattr(publisher, "urlopen", Mock(return_value=response))
     with pytest.raises(RuntimeError):
-        publisher.require_private("https://example.invalid", "fake", allow_new=True)
+        publisher.require_visibility("https://example.invalid", "fake", "public")
 
 
 @pytest.mark.parametrize(
@@ -113,19 +114,12 @@ def test_refuse_nonprivate_registry(monkeypatch, publisher, visibility):
         (500, "visibility"),
     ],
 )
-def test_only_first_lookup_can_accept_absent_package(
-    monkeypatch, publisher, code, reason
-):
+def test_metadata_failure_blocks_upload(monkeypatch, publisher, code, reason):
     url = "https://example.invalid"
     error = HTTPError(url, code, "unavailable", {}, None)
     monkeypatch.setattr(publisher, "urlopen", Mock(side_effect=error))
-    if code == 404:
-        assert publisher.require_private(url, "fake", allow_new=True) is False
-    else:
-        with pytest.raises(publisher.PublicationError, match=reason):
-            publisher.require_private(url, "fake", allow_new=True)
     with pytest.raises(publisher.PublicationError, match=reason):
-        publisher.require_private(url, "fake")
+        publisher.require_visibility(url, "fake", "private")
 
 
 def test_digest_must_come_from_one_matching_registry_receipt(publisher):
@@ -148,6 +142,14 @@ def test_candidate_workflow_is_main_only_and_checks_before_publishing():
     commands = [s["run"] for s in job["steps"] if "run" in s]
     assert len(commands) == 3
     assert "docker build" in commands[0] and "docker/application" in commands[0]
+    assert "--provenance=false --sbom=false" in commands[0]
+    policy = job["steps"][-2]["env"]
+    assert (
+        policy["GHCR_CANDIDATE_PACKAGE"]
+        == "testingwoocommerceapi-woocommerce-candidate"
+    )
+    assert policy["GHCR_CANDIDATE_VISIBILITY"] == "public"
+    assert "github.event.repository.visibility" in policy["SOURCE_VISIBILITY"]
     assert "verify_application.py" in commands[1]
     assert "publish_candidate.py" in commands[2]
     assert job["steps"][-2]["env"]["GH_TOKEN"] == "${{ github.token }}"
@@ -158,6 +160,10 @@ def test_candidate_workflow_is_main_only_and_checks_before_publishing():
 def publication(monkeypatch, tmp_path, publisher):
     """Provide an isolated Actions workspace with no real token or Docker access."""
     monkeypatch.chdir(tmp_path)
+    monkeypatch.delenv("GHCR_CANDIDATE_PACKAGE", raising=False)
+    monkeypatch.delenv("GHCR_CANDIDATE_VISIBILITY", raising=False)
+    monkeypatch.setenv("SOURCE_VISIBILITY", "public")
+    monkeypatch.setattr(publisher, "verify_public_image", Mock())
     for key, value in {
         "GITHUB_EVENT_NAME": "push",
         "GITHUB_REF": "refs/heads/main",
@@ -179,13 +185,11 @@ def publication(monkeypatch, tmp_path, publisher):
 
     def run(command, **kwargs):
         action = command[3]
-        if action == "push" and ":bootstrap-" in command[-1]:
-            return Mock(returncode=0, stdout="bootstrap receipt", stderr="")
         output = {"push": receipt, "image": "abc\nabc"}.get(action, "")
         return Mock(returncode=0, stdout=output, stderr="")
 
     docker = Mock(side_effect=run)
-    monkeypatch.setattr(publisher, "subprocess", Mock(run=docker))
+    monkeypatch.setattr(publisher.subprocess, "run", docker)
     monkeypatch.setattr(
         publisher, "urlopen", Mock(side_effect=lambda *a, **k: private())
     )
@@ -197,32 +201,25 @@ def private():
     return io.StringIO('{"visibility":"private"}')
 
 
-@pytest.mark.parametrize("first_push", [True, False])
+@pytest.mark.parametrize("policy", ["private", "public"])
 def test_manifest_requires_verified_registry_identity(
-    tmp_path, publisher, publication, first_push
+    tmp_path, publisher, publication, policy, monkeypatch
 ):
-    """Require the digest of the candidate even when a marker was pushed first."""
+    """Both policies require the same verified immutable identity."""
     docker, tag = publication
-    if first_push:
-        publisher.urlopen.side_effect = [
-            HTTPError("https://example.invalid", 404, "missing", {}, None),
-            private(),
-            private(),
-        ]
+    monkeypatch.setenv("GHCR_CANDIDATE_VISIBILITY", policy)
+    monkeypatch.setenv("GHCR_CANDIDATE_PACKAGE", "reviewed-shop")
+    publisher.urlopen.side_effect = [
+        io.StringIO(json.dumps({"visibility": policy})) for _ in range(2)
+    ]
     manifest = tmp_path / "candidate.json"
     publisher.main()
     calls = [call.args[0][3:] for call in docker.call_args_list]
     assert calls[0] == ["login", "ghcr.io", "-u", "example", "--password-stdin"]
     assert "dummy-token" not in str(calls)
-    image = "ghcr.io/example/shop-woocommerce-candidate"
-    if first_push:
-        assert calls[1][-1] == "-"
-        assert docker.call_args_list[1].kwargs["input"].startswith("FROM scratch\n")
-        assert calls[2] == [
-            "push",
-            "--platform=linux/amd64",
-            f"{image}:bootstrap-321-2",
-        ]
+    assert publisher.verify_public_image.called == (policy == "public")
+    image = "ghcr.io/example/reviewed-shop"
+    assert len(calls) == 5
     assert calls[-3] == ["push", f"{image}:{tag}"]
     assert calls[-2] == ["pull", f"{image}@{DIGEST}"]
     candidate = json.loads(manifest.read_text())
@@ -231,28 +228,34 @@ def test_manifest_requires_verified_registry_identity(
     assert candidate["tag"] == tag
     assert candidate["versions"] == {"WORDPRESS_VERSION": "1.2.3"}
     assert "dummy-token" not in manifest.read_text()
-    assert publisher.urlopen.call_count == (3 if first_push else 2)
+    assert candidate["visibility"] == policy
+    assert publisher.urlopen.call_count == 2
     assert publisher.urlopen.call_args.args[0].full_url == (
-        "https://api.github.com/users/example/packages/container/shop-woocommerce-candidate"
+        "https://api.github.com/users/example/packages/container/reviewed-shop"
     )
 
 
-@pytest.mark.parametrize("phase", ["existing", "initialization", "after-push"])
-def test_public_package_blocks_publication(tmp_path, publisher, publication, phase):
-    """An ambiguous 404 must never authorize an application upload."""
+@pytest.mark.parametrize(
+    "expected,actual",
+    [("private", "public"), ("public", "private"), ("public", None), ("private", None)],
+)
+@pytest.mark.parametrize("after_push", [True, False])
+def test_unexpected_visibility_blocks_candidate(
+    tmp_path, publisher, publication, expected, actual, after_push, monkeypatch
+):
+    """A failed post-check must block the manifest even after a successful push."""
     docker, tag = publication
-    public = io.StringIO('{"visibility":"public"}')
-    missing = HTTPError("https://example.invalid", 404, "missing", {}, None)
-    publisher.urlopen.side_effect = {
-        "existing": [public],
-        "initialization": [missing, public],
-        "after-push": [private(), public],
-    }[phase]
-    with pytest.raises(publisher.PublicationError, match="visibility is public"):
+    if expected == "public":
+        monkeypatch.setenv("GHCR_CANDIDATE_VISIBILITY", expected)
+    responses = [expected, actual] if after_push else [actual]
+    publisher.urlopen.side_effect = [
+        io.StringIO(json.dumps({"visibility": v})) for v in responses
+    ]
+    with pytest.raises(publisher.PublicationError, match=f"expected {expected}"):
         publisher.main()
     assert not (tmp_path / "candidate.json").exists()
-    assert (tag in str(docker.call_args_list)) == (phase == "after-push")
-    if phase == "existing":
+    assert (tag in str(docker.call_args_list)) == after_push
+    if not after_push:
         docker.assert_not_called()
 
 
@@ -285,18 +288,83 @@ def test_publisher_reports_stage_without_secrets(
     assert not (tmp_path / "candidate.json").exists()
 
 
-def test_marker_denied_stops_before_uploading_store(publication, publisher, tmp_path):
-    """A first-write denial must identify initialization and leave no candidate."""
-    docker, tag = publication
+def test_missing_package_never_initializes(publication, publisher):
+    docker, _ = publication
     publisher.urlopen.side_effect = HTTPError(
         "https://example.invalid", 404, "missing", {}, None
     )
-    ok = Mock(returncode=0, stdout="", stderr="")
-    docker.side_effect = [ok, ok, Mock(returncode=1, stdout="", stderr="denied")]
-    with pytest.raises(
-        publisher.PublicationError,
-        match="Initialize GHCR package failed.*authorization",
-    ):
+    with pytest.raises(publisher.PublicationError, match="404"):
         publisher.main()
-    assert tag not in str(docker.call_args_list)
-    assert not (tmp_path / "candidate.json").exists()
+    docker.assert_not_called()
+
+
+@pytest.mark.parametrize(
+    "variable,value",
+    [
+        ("VISIBILITY", ""),
+        ("VISIBILITY", "internal"),
+        ("PACKAGE", "other/name"),
+        ("PACKAGE", "image:latest"),
+    ],
+)
+def test_invalid_policy_is_rejected(
+    monkeypatch, publisher, publication, variable, value
+):
+    monkeypatch.setenv("GHCR_CANDIDATE_" + variable, value)
+    with pytest.raises(publisher.PublicationError):
+        publisher.main()
+    publisher.urlopen.assert_not_called()
+
+
+@pytest.mark.parametrize("source", ["private", "public"])
+def test_public_safety_failure_stops_before_login(
+    monkeypatch, publisher, publication, source
+):
+    monkeypatch.setenv("GHCR_CANDIDATE_VISIBILITY", "public")
+    monkeypatch.setenv("SOURCE_VISIBILITY", source)
+    publisher.verify_public_image.side_effect = ValueError("sensitive content")
+    reason = (
+        "Public image verification failed" if source == "public" else "public source"
+    )
+    with pytest.raises(publisher.PublicationError, match=reason):
+        publisher.main()
+    publication[0].assert_not_called()
+
+
+@pytest.mark.parametrize("change", ["metadata", "inputs", "distribution", "labels"])
+def test_public_image_rejects_unreviewed_content(monkeypatch, publisher, change):
+    """Any new file content, command, environment variable or extra label blocks release."""
+    guard = import_module("public_image")
+    labels = {
+        "org.opencontainers.image.source": "https://github.com/Example/Shop",
+        "org.opencontainers.image.revision": "abc",
+    }
+    hashes = guard.APPROVED.copy()
+    monkeypatch.setattr(guard, "inspect_image", Mock(return_value=(labels, hashes)))
+    guard.verify_public_image("local", "Example/Shop", "abc")
+    if change == "labels":
+        labels["unexpected"] = "private data"
+    else:
+        hashes[change] = "changed"
+    with pytest.raises(ValueError):
+        guard.verify_public_image("local", "Example/Shop", "abc")
+
+
+def test_public_layer_hash_covers_bytes_paths_and_hidden_files(publisher):
+    """A renamed file, changed content or unexpected dotfile requires review."""
+    guard = import_module("public_image")
+
+    def layer(files):
+        stream = io.BytesIO()
+        with tarfile.open(fileobj=stream, mode="w") as archive:
+            for path, data in files.items():
+                entry = tarfile.TarInfo(path)
+                entry.size = len(data)
+                archive.addfile(entry, io.BytesIO(data))
+        stream.seek(0)
+        return guard.layer_fingerprint(stream)
+
+    approved = layer({"app": b"public"})
+    assert layer({"app": b"changed"}) != approved
+    assert layer({"other": b"public"}) != approved
+    assert layer({"app": b"public", ".env": b"private"}) != approved

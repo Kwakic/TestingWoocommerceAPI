@@ -1,51 +1,147 @@
+
 name: Build WooCommerce candidate
 
-# Phase 1 runs alongside existing post-merge suites. Success means a verified
-# package exists, with no deployment approval or release eligibility implied.
+# ============================================================
+# CONTINUOUS DELIVERY — PHASE 1
+# ============================================================
+# Builds, verifies and publishes a release candidate from the
+# integrated main branch.
+#
+# Publication does not constitute approval to deploy to Production.
+# Staging validation and release approval belong to later phases.
+
 on:
   push:
     branches: [main]
 
+# Deny permissions by default.
+# Individual jobs explicitly request only what they need.
 permissions: {}
 
-# Only one run may initialize the private package. Queue subsequent main
-# commits without cancelling a publication that has already started.
+# Serialize candidate publication.
+# Queue subsequent runs without cancelling an active publication.
 concurrency:
   group: woocommerce-candidate-publication
   cancel-in-progress: false
   queue: max
 
 jobs:
+  # ==========================================================
+  # RELEASE CANDIDATE JOB
+  # ==========================================================
   candidate:
     runs-on: ubuntu-latest
     timeout-minutes: 20
+
+    # Least-privilege permissions:
+    # - contents: read — check out application packaging files.
+    # - packages: write — publish the verified application to GHCR.
     permissions:
       contents: read
       packages: write
+
     steps:
+      # ------------------------------------------------------
+      # 1. CHECKOUT SOURCE CODE
+      # ------------------------------------------------------
+      # Retrieve the exact merged revision from main.
+      # Do not persist checkout credentials in the repository.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
+      # ------------------------------------------------------
+      # 2. BUILD APPLICATION ARTIFACT
+      # ------------------------------------------------------
+      # Build the deployable WooCommerce image, not the QA image.
+      #
+      # Docker Hub supplies the upstream WordPress base image.
+      # The shared helper handles optional authentication,
+      # isolated Docker credentials and registry retries.
+      #
+      # The source and revision labels provide build traceability.
+      # Additional provenance and SBOM attestations are currently
+      # disabled pending a reviewed metadata publication policy.
       - name: Build application image
         env:
           DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
           DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
         run: |
-          python3 .github/scripts/docker_hub.py docker build --platform linux/amd64 --tag "wc-candidate:$GITHUB_SHA" \
+          python3 .github/scripts/docker_hub.py docker build --provenance=false --sbom=false --platform linux/amd64 --tag "wc-candidate:$GITHUB_SHA" \
             --label "org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" \
             --label "org.opencontainers.image.revision=$GITHUB_SHA" \
             docker/application
 
+      # ------------------------------------------------------
+      # 3. VERIFY APPLICATION READINESS
+      # ------------------------------------------------------
+      # Start the built image in an isolated Docker Compose stack.
+      # Verify application startup, component versions, REST,
+      # GraphQL and served-file integrity.
+      # Attempt cleanup of the temporary environment on completion.
       - name: Verify application readiness
         run: python3 scripts/verify_application.py "wc-candidate:$GITHUB_SHA"
 
-      - name: Publish verified private candidate
+      # ------------------------------------------------------
+      # 4. PUBLISH VERIFIED RELEASE CANDIDATE
+      # ------------------------------------------------------
+      # Validate the configured GHCR package visibility.
+      # For public publication, verify approved image contents
+      # and build metadata before uploading.
+      #
+      # Publish the image, recheck visibility, pull the image
+      # by immutable digest and compare image identities.
+      #
+      # Generate candidate.json only after successful verification.
+      - name: Publish verified candidate
         env:
+          # --------------------------------------------------
+          # OPTION A — PUBLIC PACKAGE (CURRENT CONFIGURATION)
+          # --------------------------------------------------
+          # Suitable for this public QA learning project.
+          # Anyone can download the application image.
+          # Publishing still requires authorized write access.
+          GHCR_CANDIDATE_PACKAGE: testingwoocommerceapi-woocommerce-candidate
+          GHCR_CANDIDATE_VISIBILITY: public
+
+          # --------------------------------------------------
+          # OPTION B — PRIVATE ENTERPRISE PACKAGE
+          # --------------------------------------------------
+          # To switch to a private package:
+          #
+          # 1. Provision a separate private GHCR package.
+          # 2. Grant this repository Actions Write access in
+          #    the package's Manage Actions access settings.
+          # 3. Replace the two active values above with:
+          #
+          # GHCR_CANDIDATE_PACKAGE: testingwoocommerceapi-woocommerce-rc
+          # GHCR_CANDIDATE_VISIBILITY: private
+          #
+          # No Python code changes are required.
+          # An existing public package cannot become private.
+          # If visibility is omitted, the publisher defaults
+          # to private.
+          #
+          # The configured visibility must match the actual
+          # package visibility. Otherwise publication fails.
+
+          # GitHub automatically supplies these values.
+          # Do not replace them with hardcoded credentials.
+          SOURCE_VISIBILITY: ${{ github.event.repository.visibility }}
           GH_TOKEN: ${{ github.token }}
           OWNER_TYPE: ${{ github.event.repository.owner.type }}
         run: python3 .github/scripts/publish_candidate.py
 
+      # ------------------------------------------------------
+      # 5. SAVE RELEASE CANDIDATE MANIFEST
+      # ------------------------------------------------------
+      # Upload the JSON manifest containing the immutable image
+      # digest, source commit, visibility and component versions.
+      #
+      # Future Staging and Production deployments will consume
+      # the exact image reference recorded in this manifest.
+      #
+      # The application image itself remains stored in GHCR.
       - name: Save candidate manifest
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:

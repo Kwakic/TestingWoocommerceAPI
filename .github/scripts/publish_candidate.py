@@ -1,18 +1,20 @@
 """Publish the already verified main-branch image and record its registry digest.
 
-Only continuous-delivery.yml calls this script. It can initialize a package
-with a README marker but never rebuilds or deploys the application. An API
-error, unexpected visibility or ambiguous digest blocks the candidate manifest.
+Only an existing GHCR package with verified visibility can receive the image.
+An API error, unexpected visibility or ambiguous digest blocks the manifest.
 """
 
 import json
 import os
 import re
 import subprocess
+import tarfile
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
+
+from public_image import verify_public_image
 
 
 class PublicationError(RuntimeError):
@@ -21,25 +23,31 @@ class PublicationError(RuntimeError):
 
 ACCESS_HINT = (
     "Check Set up job → GITHUB_TOKEN Permissions for Packages: write, "
-    "private package creation policy and Package settings → Manage Actions access "
+    "and Package settings → Manage Actions access "
     "for this repository (Write)."
 )
 
 
-def require_private(url: str, token: str, *, allow_new: bool = False) -> bool:
-    """Return True only for confirmed private visibility.
+def destination(repo: str) -> tuple[str, str]:
+    """Accept a single GHCR name under this owner. Only explicit public opts in."""
+    package = os.environ.get("GHCR_CANDIDATE_PACKAGE", f"{repo}-woocommerce-candidate")
+    expected = os.environ.get("GHCR_CANDIDATE_VISIBILITY", "private")
+    if not re.fullmatch(r"[a-z0-9]+(?:[._-][a-z0-9]+)*", package):
+        raise PublicationError(
+            "Invalid GHCR_CANDIDATE_PACKAGE. Use a lowercase package name only."
+        )
+    if expected not in ("private", "public"):
+        raise PublicationError("GHCR_CANDIDATE_VISIBILITY must be public or private.")
+    return package, expected
 
-    A first lookup can return 404 for an absent OR inaccessible package.
-    False authorizes only an empty initialization image, never application data.
-    All later lookups must confirm private visibility or raise PublicationError.
-    """
+
+def require_visibility(url: str, token: str, expected: str) -> None:
+    """Fail closed on missing, inaccessible or mismatched package metadata."""
     request = Request(url, headers={"Authorization": f"Bearer {token}"})
     try:
         with urlopen(request, timeout=30) as response:
             package = json.load(response)
     except HTTPError as exc:
-        if allow_new and exc.code == 404:
-            return False
         if exc.code == 401:
             raise PublicationError(
                 "GitHub API authentication failed (401). Check GITHUB_TOKEN."
@@ -57,14 +65,14 @@ def require_private(url: str, token: str, *, allow_new: bool = False) -> bool:
             f"Cannot verify package visibility ({type(exc).__name__})."
         ) from None
     visibility = package.get("visibility") if isinstance(package, dict) else None
-    if visibility != "private":
-        state = visibility if visibility in ("public", "internal") else "unknown"
-        raise PublicationError(
-            f"Package visibility is {state}. Only private packages may receive candidates. "
-            "Use a separate private package if this name is public."
+    if visibility != expected:
+        state = (
+            visibility if visibility in ("public", "private", "internal") else "unknown"
         )
-    print("GitHub confirmed private package visibility.", flush=True)
-    return True
+        raise PublicationError(
+            f"Package visibility is {state}, expected {expected}. Check the destination and policy."
+        )
+    print(f"GitHub confirmed {expected} package visibility.", flush=True)
 
 
 def docker_command(
@@ -94,29 +102,6 @@ def docker_command(
     raise PublicationError(f"{stage} failed. {reason}")
 
 
-def initialize_package(docker: list[str], marker: str) -> None:
-    """Create the package with one harmless manifest before pushing a candidate.
-
-    A first push can store an untagged attestation before the image is accepted.
-    Build from stdin with no checkout context. Only this marker uses a single
-    platform push. The verified application's original attestations are preserved.
-    """
-    docker_command(
-        docker,
-        "Build package marker",
-        "build",
-        "--network=none",
-        "--platform=linux/amd64",
-        "--tag",
-        marker,
-        "-",
-        stdin="FROM scratch\nCOPY <<EOF /README\nPackage initialization only.\nEOF\n",
-    )
-    docker_command(
-        docker, "Initialize GHCR package", "push", "--platform=linux/amd64", marker
-    )
-
-
 def pushed_digest(output: str, tag: str) -> str:
     """Read the exact tag's registry receipt, never a layer ID or local ID."""
     matches = re.findall(
@@ -140,8 +125,7 @@ def main() -> None:
         raise PublicationError("Candidates require a push to main")
     repository = os.environ["GITHUB_REPOSITORY"]
     owner, repo = repository.lower().split("/")
-    # The original -woocommerce package is public and must never be reused.
-    package = f"{repo}-woocommerce-candidate"
+    package, expected = destination(repo)
     account = {"Organization": "orgs", "User": "users"}[os.environ["OWNER_TYPE"]]
     url = f"https://api.github.com/{account}/{owner}/packages/container/{package}"
     sha = os.environ["GITHUB_SHA"]
@@ -156,7 +140,27 @@ def main() -> None:
             "Authentication unavailable. Pass github.token as GH_TOKEN."
         )
     print(f"Candidate destination: {image}:{tag}", flush=True)
-    exists = require_private(url, token, allow_new=True)
+    if expected == "public":
+        if os.environ.get("SOURCE_VISIBILITY") != "public":
+            raise PublicationError(
+                "Public candidates require a confirmed public source repository."
+            )
+        try:
+            verify_public_image(local, repository, sha)
+        except (
+            OSError,
+            ValueError,
+            KeyError,
+            TypeError,
+            tarfile.TarError,
+            subprocess.SubprocessError,
+        ):
+            raise PublicationError(
+                "Public image verification failed. Review Docker availability, image layers, "
+                "labels and build metadata before publication."
+            ) from None
+        print("Verified public application layers and build metadata.", flush=True)
+    require_visibility(url, token, expected)
 
     # Keep credentials out of argv, the checkout, the build and uploaded files.
     with TemporaryDirectory() as config:
@@ -171,17 +175,16 @@ def main() -> None:
             "--password-stdin",
             stdin=token,
         )
-        if not exists:
-            print(
-                "Initial lookup returned 404. Sending only a non-sensitive package marker."
-            )
-            initialize_package(docker, f"{image}:bootstrap-{run}-{attempt}")
-            require_private(url, token)
         docker_command(docker, "Tag verified image", "tag", local, f"{image}:{tag}")
         receipt = docker_command(
             docker, "Publish candidate image", "push", f"{image}:{tag}"
         )
-        require_private(url, token)
+        try:
+            require_visibility(url, token, expected)
+        except PublicationError as exc:
+            raise PublicationError(
+                f"Image already pushed. Inspect package access immediately. {exc}"
+            ) from None
         digest = pushed_digest(receipt, tag)
         reference = f"{image}@{digest}"
         docker_command(docker, "Pull candidate by digest", "pull", reference)
@@ -203,6 +206,7 @@ def main() -> None:
     versions = Path("docker/application/versions.env").read_text(encoding="utf-8")
     manifest = {
         "status": "candidate",
+        "visibility": expected,
         "repository": repository,
         "commit": sha,
         "run_id": run,
