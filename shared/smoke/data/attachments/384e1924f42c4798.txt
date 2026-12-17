@@ -1,1 +1,0 @@
-INFO     EcommerceAPI.src.clients.protocols:protocols.py:39 GET /wp-json/wc/v3/products → HTTP 200 (0.090s)

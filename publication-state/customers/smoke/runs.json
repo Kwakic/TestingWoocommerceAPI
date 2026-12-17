@@ -114,6 +114,25 @@
           "requires_source_record": true
         }
       ]
+    },
+    {
+      "commit": "23f523f8cdface6294809926c26bb8694f3e0e36",
+      "source_run_id": "50037649387",
+      "run_number": 328,
+      "source_attempt": 1,
+      "published_at": "2026-12-17T11:07:23+00:00",
+      "artifacts": [
+        {
+          "id": 17107524909,
+          "name": "customers-smoke-allure-results",
+          "digest": "sha256:f055487cf8b69168c1a8092821d2416ee637faa7069015883db8c5b4704dd253",
+          "created_at": "2026-12-17T11:06:06Z",
+          "expired": false,
+          "job_id": 154251548260,
+          "source_attempt": 1,
+          "requires_source_record": true
+        }
+      ]
     }
   ]
 }
