@@ -152,6 +152,13 @@ of that machine. There is no persistent deployment in Phase 1.
 
 ## Configure GitHub once
 
+**Build inputs and candidate storage use different registries.** The PR and
+candidate builds fetch the WordPress base and readiness helpers from Docker
+Hub. See [Docker Hub access in CI](README_DOCKER_INFRASTRUCTURE.md#docker-hub-access-in-ci)
+for optional read-only credentials, retry behaviour and login lockouts.
+An OAuth error in **Build application image** happens before readiness and
+GHCR publication. Changing GitHub package write access cannot fix that pull.
+
 1. In **Settings → Rules → Rulesets** or the existing branch protection rule,
    keep **PR Quality Gate** required for `main`. The conditional application
    job is covered by this gate. Do not require the conditional job separately.

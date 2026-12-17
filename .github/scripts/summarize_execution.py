@@ -80,6 +80,10 @@ def main() -> None:
     status = pytest_status(
         env["PYTEST_OUTCOME"], code, env["FAIL_ON_EMPTY"] == "true", counts
     )
+    if env.get("HUB_OUTCOME") == "failure":
+        status = "Not started (infrastructure failure while pulling Docker Hub images)"
+    elif env.get("PROVISION_OUTCOME") == "failure":
+        status = "Not started (WooCommerce infrastructure setup failed)"
     profile = env.get("API_ENV") or "unavailable"
     lines = [
         "## Test execution",

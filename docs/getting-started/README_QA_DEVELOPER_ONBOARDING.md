@@ -14,6 +14,14 @@ Quick guide to set up a developer environment, run tests locally, and contribute
 - IDE: VS Code, PyCharm, or similar
 - (Optional) curl, jq for CI troubleshooting
 
+The public WordPress, MySQL and WP-CLI images come from Docker Hub. No
+repository secret is required to get started locally. Maintainers can configure
+optional `DOCKERHUB_USERNAME` and `DOCKERHUB_TOKEN` Actions secrets for trusted
+CI runs using [Docker Hub access in CI](../ci/README_DOCKER_INFRASTRUCTURE.md#docker-hub-access-in-ci).
+Fork PRs use anonymous pulls. A registry error before pytest is an infrastructure
+failure. Private [GHCR candidates](../ci/README_CONTINUOUS_DELIVERY.md#configure-github-once)
+use a separate GitHub token.
+
 ---
 
 ## Repo layout (short)

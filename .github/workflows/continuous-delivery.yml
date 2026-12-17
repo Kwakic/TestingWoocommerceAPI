@@ -28,8 +28,11 @@ jobs:
           persist-credentials: false
 
       - name: Build application image
+        env:
+          DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
+          DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
         run: |
-          docker build --platform linux/amd64 --tag "wc-candidate:$GITHUB_SHA" \
+          python3 .github/scripts/docker_hub.py docker build --platform linux/amd64 --tag "wc-candidate:$GITHUB_SHA" \
             --label "org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" \
             --label "org.opencontainers.image.revision=$GITHUB_SHA" \
             docker/application

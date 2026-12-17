@@ -172,6 +172,8 @@ jobs:
     # - API workflows
     # --------------------------------------------------
     secrets:
+      DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
+      DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
 
       UI_CUSTOMER_USERNAME: ${{ secrets.UI_CUSTOMER_USERNAME }}
       UI_CUSTOMER_EMAIL: ${{ secrets.UI_CUSTOMER_EMAIL }}

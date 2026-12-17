@@ -61,6 +61,13 @@ flowchart TD
     M --> A2[Build and verify private WooCommerce candidate]
 ```
 
+**Before live validation**, the runner prepares public Docker Hub images with
+isolated credentials and bounded retries. The [Docker Hub setup and troubleshooting
+guide](README_DOCKER_INFRASTRUCTURE.md#docker-hub-access-in-ci) covers the optional
+read-only secrets and the anonymous fork path. Pull or provisioning failures
+leave pytest unstarted and still block mandatory jobs at the PR Quality Gate.
+Private GHCR publication happens separately on `main`.
+
 **Inside each live pytest job** the runner provisions a temporary Docker stack, checks
 MySQL, WooCommerce REST and GraphQL readiness, runs pytest, uploads diagnostics
 and attempts cleanup even on failure. The authenticated REST client also checks

@@ -90,29 +90,13 @@ runs:
       run: |
         set -e
 
-        MAX_ATTEMPTS=3
-        RETRY_DELAY=30
-
-        for ATTEMPT in $(seq 1 $MAX_ATTEMPTS); do
-          echo "Docker compose attempt $ATTEMPT/$MAX_ATTEMPTS"
-
-          if docker compose -f docker-compose.wp.yml up -d; then
-            echo "✅ Docker stack started"
-            exit 0
-          fi
-
-          echo "❌ Attempt failed"
-
+        # The runner has already pulled all three images with bounded backoff.
+        # Never retry a rejected login by repeatedly starting a partial stack.
+        if ! docker compose -f docker-compose.wp.yml up -d --pull never; then
+          echo "::error title=WooCommerce infrastructure::Compose startup failed before pytest."
           docker compose -f docker-compose.wp.yml ps || true
-
-          if [ $ATTEMPT -lt $MAX_ATTEMPTS ]; then
-            echo "Retrying in $RETRY_DELAY seconds..."
-            sleep $RETRY_DELAY
-          fi
-        done
-
-        echo "❌ Docker compose failed after $MAX_ATTEMPTS attempts"
-        exit 1
+          exit 1
+        fi
 
     # --------------------------------------------------
     # 2. Wait for MySQL readiness
@@ -125,10 +109,10 @@ runs:
     - name: Wait for MySQL
       shell: bash
       run: |
-        until nc -z 127.0.0.1 3306; do
-          echo "Waiting for MySQL..."
-          sleep 3
-        done
+        if ! timeout 120 bash -c 'until nc -z 127.0.0.1 3306; do sleep 3; done'; then
+          echo "::error title=WooCommerce infrastructure::MySQL did not become ready before pytest."
+          exit 1
+        fi
 
         echo "✅ MySQL is ready"
 

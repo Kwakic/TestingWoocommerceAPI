@@ -160,6 +160,9 @@ application check is required. In Phase 1, the ordinary Smoke, Contract and
 Integration jobs still use their existing independently provisioned stacks;
 they do not consume the newly built PR image.
 
+For public base image pulls, optional read-only credentials and login errors,
+see [Docker Hub access in CI](./docs/ci/README_DOCKER_INFRASTRUCTURE.md#docker-hub-access-in-ci).
+
 **After merge:** [`continuous-delivery.yml`](./.github/workflows/continuous-delivery.yml)
 builds a separate release candidate from `main`, performs the same packaging
 and readiness verification, and publishes the verified application image to
