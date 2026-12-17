@@ -244,6 +244,13 @@ passed or that the image has release approval. Complete the
 [Phase 1 acceptance checklist](./docs/ci/README_CONTINUOUS_DELIVERY.md#phase-1-acceptance-checklist)
 before beginning Staging.
 
+Use the [Git Bash verification walkthrough](./docs/ci/README_CONTINUOUS_DELIVERY.md#verify-a-candidate-in-git-bash)
+to check the manifest, inspect a digest-only image and run the disposable startup check.
+For the planned deployment, see [how the components interact](./docs/ci/README_CONTINUOUS_DELIVERY.md#how-the-components-will-interact-in-staging)
+and the [Phase 2 architecture](./docs/ci/README_CONTINUOUS_DELIVERY.md#phase-2-architecture).
+Follow the [six-step QA release assessment](./docs/ci/README_QA_RELEASE_ASSESSMENT.md)
+to verify what was tested and explain when a single checkout failure should block promotion.
+
 **Phase 1 ends at packaging and candidate publication.** Future CD phases will
 deploy the exact published digest to Staging, validate it with the QA framework,
 and promote the same artifact to simulated Production after the Release Quality
@@ -678,6 +685,7 @@ This README is the **landing page**. Detailed implementation and operational gui
 | **Observability** | [Optional OpenTelemetry log export](./docs/observability/README_OPENTELEMETRY_LOG_EXPORT.md) | Forward structured test logs to an OTLP/HTTP endpoint |
 | **CI/CD** | [CI/CD Architecture Guide](./docs/ci/README_CI_ARCHITECTURE.md) | Workflow design and artifact strategy |
 | | [Continuous Delivery Guide](./docs/ci/README_CONTINUOUS_DELIVERY.md) | Application packaging, immutable release candidates and artifact verification |
+| | [QA Release Assessment](./docs/ci/README_QA_RELEASE_ASSESSMENT.md) | Verify a deployment, assess customer risk and write a GO, NO-GO or BLOCKED recommendation |
 | | [Allure Reporting Guide](./docs/ci/README_ALLURE.md) | Report generation and publication |
 | | [Environment & CI Guide](./docs/ci/README_ENV_AND_CI.md) | Environment-to-pipeline mapping |
 | | [Docker Infrastructure Guide](./docs/ci/README_DOCKER_INFRASTRUCTURE.md) | Local containerized runner and Docker infrastructure |

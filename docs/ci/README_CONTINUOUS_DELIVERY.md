@@ -26,6 +26,8 @@ project.
 Once all automated release checks pass, deployment proceeds without a separate
 manual Production approval. PR code review can still be required.
 
+---
+
 ## What Phase 1 delivers
 
 This project implements the packaging and candidate-publication foundation of
@@ -390,7 +392,83 @@ publication code; validate changes with a new push to `main` containing the fix.
    A digest identifies a particular registry manifest. The publishing job pulls
    by digest and compares its local identity with the image it checked.
 
-Public downloads need no login. Authenticate with package read access for private downloads. Place the extracted
+Public downloads need no login. Authenticate with package read access for private downloads.
+
+## Verify a candidate in Git Bash
+
+Use Docker Desktop with Linux containers. Run the steps in the same **Git Bash**
+window. Stop on any error or mismatch. PowerShell's `ConvertFrom-Json` and
+`$candidate.image` do not work in Bash. Bash reads the latter as the variable
+`$candidate` followed by the literal text `.image`. Use `name=value` without
+spaces and quote variables when passing them to Docker.
+
+### 1. Locate your tools and the downloaded manifest
+
+```bash
+cd ~/TestEcommerceAPI
+source .venv/Scripts/activate
+python -c 'import sys, pytest; print(sys.executable, pytest.__version__)'
+docker image ls --digests | grep -E 'woocommerce-candidate|mysql|wordpress'
+find "$HOME/Downloads" -maxdepth 2 -name candidate.json
+```
+
+If the search is empty, download and extract the artifact from the successful
+Actions run [described above](#find-the-exact-candidate-after-a-push-to-main).
+For this example, put the extracted file directly in Downloads or change
+`manifest` to the exact path printed above. Choose the run you intend to verify.
+
+### 2. Compare the manifest with the trusted Actions summary
+
+```bash
+manifest="$HOME/Downloads/candidate.json"
+python -m json.tool "$manifest"
+git rev-parse HEAD
+grep '_VERSION=' docker/application/versions.env
+```
+
+Check the full commit against the checkout and merged commit. Check the
+repository, status, visibility, run ID, attempt, tag and all five versions.
+Compare the complete `image` reference with the job summary. The checksum beside
+the downloadable Actions archive identifies a different file.
+
+### 3. Pull by digest and verify the image identity
+
+Python reads the JSON without requiring `jq`. Writing without a newline avoids
+an extra carriage return from Windows Python inside Bash command substitution.
+
+```bash
+image=$(python -c 'import json,sys; sys.stdout.write(json.load(open(sys.argv[1]))["image"])' "$manifest")
+printf '%s\n' "$image"
+docker pull "${image:?Missing candidate image}"
+docker image inspect "$image" --format '{{json .RepoDigests}}'
+docker image inspect "$image" --format '{{json .Config.Labels}}'
+```
+
+Expect the exact `repository@sha256:…` in `RepoDigests`. Check the source URL
+and full revision label against the repository and commit. “Image is up to date”
+is a successful pull. A local **TAG** of **`<none>`** is normal after pulling by
+digest. A tag is a movable name such as `sha-…-1`. The registry can have that
+tag even when your local copy has only a digest. No retagging or rebuild is needed.
+Ignore download counters when assessing identity or readiness.
+
+### 4. Start the retrieved image in isolation
+
+```bash
+python scripts/verify_application.py "${image:?Missing candidate image}"
+```
+
+Expect exit code zero and `Verified served files, WooCommerce REST and GraphQL readiness.`
+The [startup check](#what-the-startup-check-does) runs from local Python. It
+starts a temporary MySQL database and WordPress container. WP-CLI runs short
+setup commands in separate containers. To watch from another Git Bash window,
+run `docker ps --filter name=wc-check-` during startup. After cleanup, check
+`docker ps -a --filter name=wc-check-` for the printed project name.
+The images remain available. Database state and application volumes are temporary.
+This script finishes before you can run a separate pytest suite against the site.
+
+### PowerShell alternative
+
+Place the extracted
 manifest in your Downloads folder. In PowerShell, from the checkout matching
 the candidate commit, run the following.
 
@@ -454,6 +532,101 @@ candidate, not an approved Production release. No persistent Staging or
 Production environment has been deployed. Staging will consume this exact
 image reference in Phase 2. Keep the existing automatic post-merge coverage
 until the Staging replacement has been implemented and verified.
+
+## How the components will interact in Staging
+
+**Planned for Phase 2.** GHCR provides the application. Docker Hub supplies
+the database server and WP-CLI, the WordPress command-line tool. The current
+CI jobs run pytest on the hosted runner. The [root Dockerfile](../../Dockerfile)
+offers a separate, optional way to package the QA tools.
+
+```mermaid
+flowchart TD
+    subgraph Registry[Container registries]
+        A[GHCR - WooCommerce candidate]
+        B[Docker Hub - MySQL]
+        C[Docker Hub - WP-CLI]
+    end
+    subgraph Repository[GitHub repository]
+        D[QA automation framework]
+        E[Independent QA Dockerfile]
+        F[Docker Compose configuration]
+    end
+    subgraph Staging[Temporary Staging environment]
+        G[WooCommerce application container]
+        H[(Staging database)]
+        I[WP-CLI initialization]
+        J[QA execution environment]
+    end
+    A -->|Pull by digest| G
+    B --> H
+    C --> I
+    F --> G
+    F --> H
+    F --> I
+    D --> J
+    E -. Optional containerized execution .-> J
+    I --> G
+    G --> H
+    J -->|REST, GraphQL and UI tests| G
+    style A fill:#d4edda,color:#000
+    style G fill:#d4edda,color:#000
+    style J fill:#cce5ff,color:#000
+    style H fill:#fff3cd,color:#000
+```
+
+## Phase 2 architecture
+
+This is the proposed sequence. A fresh runner must retrieve the manifest from
+the successful candidate job and pull its exact image. Keep the stack alive
+through validation. The branches show coverage after Smoke. Suites sharing
+one database should run sequentially unless their data is isolated.
+
+```mermaid
+flowchart TD
+    A[Merge to main] --> B[Build and verify WooCommerce candidate]
+    B --> C[Publish to GHCR]
+    C -->|Verify digest and identity| D[Save candidate.json]
+    subgraph Phase2[Phase 2 - Staging]
+        E[Fresh GitHub-hosted runner]
+        F[Retrieve candidate manifest]
+        G[Validate commit and digest]
+        H[Provision isolated Staging infrastructure]
+        I[Pull application by digest]
+        J[Deploy WooCommerce]
+        K[Bootstrap synthetic test data]
+        L[Readiness checks]
+        M[Smoke validation]
+        N[Contract validation]
+        O[Integration validation]
+        P[Selected UI and E2E]
+        Q[Collect validation reports]
+        R[Clean up temporary infrastructure]
+    end
+    C --> I
+    D --> E
+    E --> F --> G --> H --> I --> J --> K --> L --> M
+    M --> N
+    M --> O
+    M --> P
+    N --> Q
+    O --> Q
+    P --> Q
+    Q --> R
+    style B fill:#d4edda,color:#000
+    style C fill:#d4edda,color:#000
+    style D fill:#d4edda,color:#000
+    style J fill:#fff3cd,color:#000
+```
+
+### QA release assessment in Staging
+
+Use the [six-step QA release assessment](README_QA_RELEASE_ASSESSMENT.md)
+to verify the running build, check isolation and readiness, review test coverage
+and assess customer impact. The guide includes a worked checkout failure and a
+[reusable recommendation template](README_QA_RELEASE_ASSESSMENT.md#copy-this-template-into-your-release-review).
+During Phase 1, use the local candidate walkthrough above. Staging execution
+and deployment approval are future steps.
 
 ## What remains future work?
 
