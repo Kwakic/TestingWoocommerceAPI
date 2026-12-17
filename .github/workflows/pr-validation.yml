@@ -163,7 +163,7 @@ jobs:
     if: needs.discover-entities.outputs.application == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
-    # Unmerged code receives no registry login or package permissions.
+    # No GHCR login or package permissions. Forks use anonymous public pulls.
     permissions:
       contents: read
     steps:
@@ -171,7 +171,10 @@ jobs:
         with:
           persist-credentials: false
       - name: Build application image
-        run: docker build --platform linux/amd64 --tag "wc-pr:$GITHUB_SHA" docker/application
+        env:
+          DOCKERHUB_USERNAME: ${{ github.actor != 'dependabot[bot]' && (github.event_name != 'pull_request' || (github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.user.login != 'dependabot[bot]')) && secrets.DOCKERHUB_USERNAME || '' }}
+          DOCKERHUB_TOKEN: ${{ github.actor != 'dependabot[bot]' && (github.event_name != 'pull_request' || (github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.user.login != 'dependabot[bot]')) && secrets.DOCKERHUB_TOKEN || '' }}
+        run: python3 .github/scripts/docker_hub.py docker build --platform linux/amd64 --tag "wc-pr:$GITHUB_SHA" docker/application
       - name: Verify application readiness
         run: python3 scripts/verify_application.py "wc-pr:$GITHUB_SHA"
 
@@ -190,6 +193,9 @@ jobs:
       fail-fast: false
       matrix: ${{ fromJson(needs.discover-entities.outputs.matrix) }}
     uses: ./.github/workflows/reusable-test-runner.yml
+    secrets:
+      DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
+      DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
     with:
       suite_name: smoke
       pytest_markers: "smoke and pr"
@@ -212,6 +218,9 @@ jobs:
     name: Shared Smoke
     needs: [static, unit, preflight]
     uses: ./.github/workflows/reusable-test-runner.yml
+    secrets:
+      DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
+      DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
     with:
       scope: shared
       suite_name: smoke
@@ -232,6 +241,9 @@ jobs:
     name: Shared Contract
     needs: shared-smoke
     uses: ./.github/workflows/reusable-test-runner.yml
+    secrets:
+      DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
+      DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
     with:
       scope: shared
       suite_name: contract
@@ -256,6 +268,9 @@ jobs:
       fail-fast: false
       matrix: ${{ fromJson(needs.discover-entities.outputs.matrix) }}
     uses: ./.github/workflows/reusable-test-runner.yml
+    secrets:
+      DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
+      DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
     with:
       suite_name: integration
       pytest_markers: "integration and pr and not smoke"

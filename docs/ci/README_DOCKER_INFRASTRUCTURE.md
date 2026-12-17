@@ -938,6 +938,65 @@ uses `-n auto`. For the PR gate and per-workflow selections, see the
 
 The project's reusable workflows and composite actions coordinate common setup, execution, reporting and cleanup tasks.
 
+#### Docker Hub access in CI
+
+Docker Hub supplies the public WordPress, WP-CLI and MySQL images. GitHub
+Container Registry (GHCR) stores the private, verified WooCommerce candidate.
+The [candidate publisher](README_CONTINUOUS_DELIVERY.md#configure-github-once)
+uses its own temporary login with GitHub's built-in token. Docker Hub credentials
+grant no access to GHCR.
+
+The [shared helper](../../.github/scripts/docker_hub.py) creates a temporary
+Docker configuration for each job. With neither secret set, public pulls are
+anonymous and independent of existing runner logins. Fork PRs and Dependabot
+PRs use this path even when the repository has Docker Hub secrets. Offline
+Unit and Preflight need no registry. Local Make targets and WAMP are unchanged.
+
+**Optional authenticated pulls for trusted runs**
+
+1. Sign in at [Docker Home](https://app.docker.com). Open your avatar →
+   **Account settings → Personal access tokens → Generate new token**.
+2. Use a description such as `woocommerce-ci-pulls`, set an expiration and
+   choose **Repo Public Read-only**. Leave Cloud Sandboxes disabled. The
+   workflow needs no private repository, write or delete access. Copy the
+   [personal access token](https://docs.docker.com/security/access-tokens/personal-access-tokens/)
+   when generated.
+3. In the GitHub repository open **Settings → Secrets and variables → Actions
+   → Secrets → New repository secret**. Add both entries below.
+
+   | Secret | Value |
+   |---|---|
+   | `DOCKERHUB_USERNAME` | Docker ID used to generate the token, without an email address |
+   | `DOCKERHUB_TOKEN` | The generated Docker Hub personal access token |
+
+4. Open **Pull Docker Hub images** or **Build application image** in the next
+   trusted run. Look for `Docker Hub login succeeded`. A partial configuration
+   fails immediately. Rotate an expired token in GitHub or remove both secrets
+   to deliberately return to public anonymous pulls. Keep tokens out of source,
+   local project environment files, screenshots and artifacts.
+
+The helper supplies the token through standard input and removes the temporary
+configuration before the store starts. Ordinary jobs fetch missing images in
+sequence, then Compose starts once with `--pull never`. Packaging jobs build
+the pinned base and prefetch only the pinned database and CLI helpers from the
+overlay. Each job still owns its own environment.
+
+**Diagnosing a failure before pytest**
+
+| First failure | Interpretation and response |
+|---|---|
+| Incorrect username or password, 401 or denied | Inspect the logged authentication mode. For authenticated runs verify the Docker ID, expiry and token scope. Anonymous mode has no repository password to rotate. Check Docker Hub availability and runner network conditions. |
+| 429 with too many failed login attempts | Docker Hub blocked an account or IP. Pause reruns during cooldown and investigate the mode. Repeated login attempts can prolong the incident. |
+| Explicit pull quota exhausted | Check the account's pull allowance and wait for reset. This differs from a login lockout. |
+| Generic 429, transient network errors or selected 5xx responses | Each operation gets at most three attempts with 15 and 30 seconds of backoff. Check [Docker status](https://www.dockerstatus.com/) if it persists. |
+| Compose or MySQL startup fails after pulls | Inspect **Setup WooCommerce environment**. The store could not start and pytest has no result. |
+| Run pytest fails with assertions | Inspect JUnit and Allure for the affected tests. Registry retries never rerun pytest. |
+| Publish verified private candidate fails | Follow the [GHCR troubleshooting guide](README_CONTINUOUS_DELIVERY.md#troubleshoot-a-failed-publication). |
+
+[GitHub documents an exemption for hosted public pulls](https://docs.github.com/en/actions/reference/limits#docker-hubs-rate-limit-for-github-actions).
+[Docker Hub also enforces IP-based abuse controls](https://docs.docker.com/docker-hub/usage/).
+Authentication cannot guarantee that an IP restriction disappears.
+
 #### Example: pull request validation
 
 ```mermaid

@@ -23,7 +23,12 @@ flowchart TD
     M --> C[Existing Smoke, Contract, Integration and UI workflows]
     M --> B[Build a candidate from the merged commit]
     B --> R[Check files, versions, REST and GraphQL]
-    R -->|Pass| P[Push to private GHCR and pull by digest]
+    R -->|Pass| H{GHCR package lookup}
+    H -->|404| I[Push README marker only]
+    I --> J{Confirmed private?}
+    H -->|Existing package| J
+    J -->|No or unknown| X[Stop before uploading application]
+    J -->|Yes| P[Push candidate, recheck visibility and pull by digest]
     P -->|Identity verified| A[Save candidate.json in Actions]
 ```
 
@@ -147,25 +152,75 @@ of that machine. There is no persistent deployment in Phase 1.
 
 ## Configure GitHub once
 
+**Build inputs and candidate storage use different registries.** The PR and
+candidate builds fetch the WordPress base and readiness helpers from Docker
+Hub. See [Docker Hub access in CI](README_DOCKER_INFRASTRUCTURE.md#docker-hub-access-in-ci)
+for optional read-only credentials, retry behaviour and login lockouts.
+An OAuth error in **Build application image** happens before readiness and
+GHCR publication. Changing GitHub package write access cannot fix that pull.
+
 1. In **Settings → Rules → Rulesets** or the existing branch protection rule,
    keep **PR Quality Gate** required for `main`. The conditional application
    job is covered by this gate. Do not require the conditional job separately.
-2. Allow GitHub Actions to create a private container package under the account
-   or organization that owns the repository. The [candidate workflow](../../.github/workflows/continuous-delivery.yml)
-   requests only `contents: read` and `packages: write` for its main-branch job.
-   It uses the built-in `GITHUB_TOKEN`. No personal token or repository-wide
-   write default is needed for publishing.
-3. If the package already exists, open **Packages → the package → Package settings**.
-   Confirm **Private** visibility and grant this repository **Write** under
-   **Manage Actions access** where needed. Keep visibility private after creation.
-   Review the [GHCR permissions guide](https://docs.github.com/en/packages/working-with-a-github-packages-registry/working-with-the-container-registry).
+2. Keep the **repository public** and the default **Settings → Actions → General
+   → Workflow permissions** read-only. GitHub applies the
+   [job permissions](https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax#how-permissions-are-calculated-for-a-workflow-job)
+   after the defaults. The [candidate job](../../.github/workflows/continuous-delivery.yml)
+   requests `contents: read` and `packages: write`. Only its publishing step
+   receives the built-in `github.token` as `GH_TOKEN`. No personal token is needed.
+3. Check that the owner allows creation of private container packages. The
+   destination here is **`ghcr.io/kwakic/testingwoocommerceapi-woocommerce-candidate`**.
+   The former package `testingwoocommerceapi-woocommerce` is public. Leave it
+   untouched. GitHub documents that a public personal package cannot be made
+   private again. See [package access and visibility](https://docs.github.com/en/packages/learn-github-packages/configuring-a-packages-access-control-and-visibility).
+4. For an existing candidate package, open **Kwakic → Packages →
+   testingwoocommerceapi-woocommerce-candidate → Package settings**. Confirm
+   **Private** visibility. If access is missing, use **Manage Actions access →
+   Add repository** and grant `Kwakic/TestingWoocommerceAPI` **Write**.
+   A repository link alone does not prove that its Actions jobs have write access.
+   Keep package readers limited to the intended accounts.
 
-[The publisher](../../.github/scripts/publish_candidate.py) rejects a known
-public or internal package before pushing. For a first publication it accepts
-a missing package (HTTP 404) and relies on GHCR's private creation default.
-It requires a positive private visibility check after pushing. A failed
-post-push check can leave a package version without a verified manifest.
-Investigate the run before using that version. The workflow never deletes packages.
+### Why the first push is different
+
+The [publisher](../../.github/scripts/publish_candidate.py) looks up the package
+using GitHub's API. A 404 can mean a missing package or one hidden from this
+token. It cannot establish privacy. For this case only, the workflow creates
+a tiny image containing one generic README, tagged `bootstrap-<run-id>-<attempt>`.
+The marker has no shop code, build context from the checkout or credentials.
+It uses a [single-platform push](https://docs.docker.com/reference/cli/docker/image/push/)
+so the registry can create the package in one manifest operation. The candidate
+keeps its full image and build metadata. Candidate runs queue to avoid racing
+each other during package creation.
+
+The next lookup **must** return `private` before the application can be sent.
+An existing private package skips initialization. The publisher checks privacy
+again after the image push and compares the image pulled by digest with the
+local image that passed readiness. Only then does it write `candidate.json`.
+The workflow never deletes package versions. A bootstrap tag alone is an
+incomplete publication.
+
+### Troubleshoot a failed publication
+
+Open **Actions → Build WooCommerce candidate → candidate → Set up job →
+GITHUB_TOKEN Permissions** to check the effective grant. Then inspect
+**Publish verified private candidate** and match the last stage to this table.
+
+| Evidence | Meaning and next check |
+|---|---|
+| Authentication failed or HTTP 401 | Check the built-in token mapping and the actor used for Docker login. Never print the token. |
+| Authorization denied, HTTP 403 or `denied` during push | Login can succeed without write access to this package. Check the effective Packages grant, owner creation policy for a new package and Manage Actions access for an existing package. |
+| Public, internal or unknown visibility | Stop. Confirm the exact destination and its visibility. A public package needs a separate private destination. |
+| HTTP 404 after initialization or publication | The job cannot confirm private visibility. Check the owner, package name and repository access before retrying. |
+| Docker failed during initialization or push | Check Docker availability and registry status. The marker push needs Docker API 1.46 or newer. A partial push can leave untagged metadata. |
+| Missing digest receipt, failed pull or different image IDs | There is no verified candidate. Check the exact tag and run attempt, digest and package read access. Never substitute a mutable tag. |
+| Save candidate manifest skipped | Look at the first failing step. An image or marker in Packages alone does not meet the acceptance criteria. |
+
+For example, the [first Phase 1 run](https://github.com/Kwakic/TestingWoocommerceAPI/actions/runs/49889295435/job/153745630068)
+passed readiness. GHCR retained only a [build attestation](https://docs.docker.com/build/metadata/attestations/attestation-storage/)
+for that commit, a record describing the build. The push ended before the
+candidate tag was accepted. This explains how a package can exist with no
+tagged version. To exercise a changed publisher, use a push to `main` containing
+the fix. Rerunning the original failed commit uses its old publication code.
 
 ## Find the exact candidate after a push to main
 
@@ -173,12 +228,12 @@ Investigate the run before using that version. The workflow never deletes packag
    Inspect **Verify application readiness**, then the job summary.
 2. Download and extract **woocommerce-candidate-…** from **Artifacts**.
    Its `candidate.json` is retained for 30 days subject to repository limits.
-   The image itself lives under **Packages → <repository>-woocommerce**.
+   The image itself lives under **Packages → testingwoocommerceapi-woocommerce-candidate**.
 3. Compare `commit`, `run_id` and `attempt` against the Actions run. Check
    `status` is `candidate`. The tag follows `sha-<full-commit>-<run-id>-<attempt>`.
    Owner and repository names in the GHCR path are lowercase.
 4. Use the complete `image` field, for example
-   `ghcr.io/example/shop-woocommerce@sha256:<64-hex-digits>`. A tag can move.
+   `ghcr.io/kwakic/testingwoocommerceapi-woocommerce-candidate@sha256:<64-hex-digits>`. A tag can move.
    A digest identifies a particular registry manifest. The publishing job pulls
    by digest and compares its local identity with the image it checked.
 
@@ -220,11 +275,12 @@ Open **Actions → Build WooCommerce candidate** for the merged commit.
 |---|---|
 | Build application image | A successful build tagged `wc-candidate:<main-commit-sha>`. |
 | Verify application readiness | Successful versions, REST, GraphQL and served-file checks. |
-| Publish verified private candidate | Successful push, private visibility confirmation, pull by digest and matching image IDs. |
+| Publish verified private candidate | Private visibility before the application push and again after it, a successful tagged push, pull by digest and matching image IDs. |
 | Save candidate manifest | A downloadable `woocommerce-candidate-…` artifact containing `candidate.json`. |
 
 - [ ] The complete candidate workflow succeeds for the intended `main` commit.
-- [ ] The package `<repository>-woocommerce` exists under the repository owner's Packages and its visibility is Private.
+- [ ] The repository is still public. The new `testingwoocommerceapi-woocommerce-candidate` package is **Private** and contains the exact `sha-…` tag from the manifest.
+- [ ] The candidate job used the built-in token with Contents read and Packages write. No repository-wide permission increase or change to the original public package was needed.
 - [ ] The manifest has `status: candidate`, the correct commit, run ID and attempt, the expected component versions and a complete `sha256` digest.
 - [ ] Its `image` field uses the GHCR reference with `@sha256:…`, not just a tag.
 - [ ] The existing post-merge Smoke, Integration, Contract and UI workflows remain operational; investigate any failures before progressing.

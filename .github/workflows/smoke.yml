@@ -184,6 +184,9 @@ jobs:
       matrix: ${{ fromJson(needs.discover-entities.outputs.matrix) }}
 
     uses: ./.github/workflows/reusable-test-runner.yml
+    secrets:
+      DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
+      DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
 
     with:
 
@@ -233,6 +236,9 @@ jobs:
   shared-smoke:
     name: Shared smoke tests
     uses: ./.github/workflows/reusable-test-runner.yml
+    secrets:
+      DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
+      DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
     with:
       scope: shared
       suite_name: smoke

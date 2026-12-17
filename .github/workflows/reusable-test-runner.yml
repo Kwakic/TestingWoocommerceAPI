@@ -39,6 +39,10 @@ on:
 
     # --------------------------------------------------
     secrets:
+      DOCKERHUB_USERNAME:
+        required: false
+      DOCKERHUB_TOKEN:
+        required: false
       UI_CUSTOMER_USERNAME:
         required: false
 
@@ -305,7 +309,16 @@ jobs:
       # - API credential extraction
       # - DB environment configuration
       # --------------------------------------------------
+      - name: Pull Docker Hub images
+        id: hub
+        if: inputs.setup_woocommerce
+        env:
+          DOCKERHUB_USERNAME: ${{ github.actor != 'dependabot[bot]' && (github.event_name != 'pull_request' || (github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.user.login != 'dependabot[bot]')) && secrets.DOCKERHUB_USERNAME || '' }}
+          DOCKERHUB_TOKEN: ${{ github.actor != 'dependabot[bot]' && (github.event_name != 'pull_request' || (github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.user.login != 'dependabot[bot]')) && secrets.DOCKERHUB_TOKEN || '' }}
+        run: python3 .github/scripts/docker_hub.py compose
+
       - name: Setup WooCommerce environment
+        id: provision
         if: inputs.setup_woocommerce
         uses: ./.github/actions/setup-woocommerce
         with:
@@ -873,6 +886,8 @@ jobs:
           FAIL_ON_EMPTY: ${{ inputs.fail_on_empty }}
           PYTEST_EXIT_CODE: ${{ steps.run_pytest.outputs.exit_code }}
           PYTEST_OUTCOME: ${{ steps.run_pytest.outcome }}
+          HUB_OUTCOME: ${{ steps.hub.outcome }}
+          PROVISION_OUTCOME: ${{ steps.provision.outcome }}
           JOB_STATUS: ${{ job.status }}
           ALLURE_URL: ${{ steps.upload_allure.outputs.artifact-url }}
           LOGS_URL: ${{ steps.upload_logs.outputs.artifact-url }}
