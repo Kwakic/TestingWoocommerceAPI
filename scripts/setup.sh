@@ -108,7 +108,7 @@ WP_ADMIN_EMAIL="test@test.com"
 # Local and ordinary CI stacks still install plugins on demand. The application
 # image packages these same versions at build time and uses a separate, minimal
 # readiness check so this credential-generating bootstrap never repairs it.
-source "$(dirname "${BASH_SOURCE[0]}")/../docker/application/versions.env"
+source "$(dirname "${BASH_SOURCE[0]}")/../docker/dev/application/versions.env"
 
 # ------------------------------------------------------------------
 # Stdout / stderr split - human vs machine output (Machine-readable output contract).

@@ -37,6 +37,10 @@ def load_profile_dotenv(
 ) -> Path | None:
     """Load only the dotenv file belonging to the selected API profile."""
     profile = active_profile(api_env)
+    if profile == "staging":
+        # A temporary deployment supplies all values in memory. Loading local
+        # credentials for missing keys could target an unrelated database.
+        return None
     env_path = profile_dotenv_path(api_env=profile, project_root=project_root)
     if not env_path.is_file():
         if profile == "local":

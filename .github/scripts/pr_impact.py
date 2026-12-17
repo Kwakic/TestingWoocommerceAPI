@@ -102,13 +102,13 @@ class Impact:
     def application_required(self) -> bool:
         """Build for packaging, bootstrap, workflow or unclassified changes.
 
-        The QA code and its root Dockerfile cannot enter the application's
+        The QA code and its QA Dockerfile cannot enter the application's
         allowlisted Docker context. An empty diff still requires verification.
         """
         return not self.paths or any(
             classification == "full selection"
             and not name.startswith(("tests/", "EcommerceAPI/"))
-            and name not in {"Dockerfile", "conftest.py", "pytest.ini"}
+            and name not in {"docker/qa/Dockerfile", "conftest.py", "pytest.ini"}
             for name, classification in self.paths.items()
         )
 

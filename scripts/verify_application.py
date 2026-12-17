@@ -11,10 +11,11 @@ import json
 import os
 import secrets
 import subprocess
+from contextlib import contextmanager
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-PACKAGE = ROOT / "docker/application"
+PACKAGE = ROOT / "docker/dev/application"
 
 
 def check_components(plugins: list, theme: dict, versions: dict) -> None:
@@ -73,9 +74,14 @@ def check_stack(config: dict, project: str, image: str) -> None:
         raise ValueError("Refusing shared WordPress storage")
 
 
-def verify(image: str) -> None:
-    """Boot the specified local image, initialize a blank site and probe it."""
-    project = "wc-check-" + secrets.token_hex(10)
+@contextmanager
+def packaged_store(image: str, *, staging: bool = False):
+    """Own one isolated deployment until its caller finishes using it.
+
+    Yield the WP-CLI helper and connection details in memory. The Phase 1
+    caller exits immediately. Staging can configure the shop before teardown.
+    """
+    project = ("wc-staging-" if staging else "wc-check-") + secrets.token_hex(10)
     versions_file = PACKAGE / "versions.env"
     versions = dict(
         line.split("=", 1)
@@ -103,8 +109,11 @@ def verify(image: str) -> None:
         "-f",
         "docker-compose.wp.yml",
         "-f",
-        str(PACKAGE / "compose.yml"),
+        "docker/shared/compose.application.yml",
     ]
+
+    if staging:
+        command.extend(["-f", "docker/devops/environments/staging/compose.yml"])
 
     def compose(*args, stdin=None):
         return subprocess.check_output(
@@ -119,24 +128,74 @@ def verify(image: str) -> None:
     def site(*args):
         return compose("exec", "-T", "wordpress", *args)
 
-    check_stack(json.loads(compose("config", "--format", "json")), project, image)
+    model = json.loads(compose("config", "--format", "json"))
+    check_stack(model, project, image)
+    if staging:
+        check_staging(model, project)
+
+    def port(service, target):
+        address = compose("port", service, target)
+        host, _, number = address.rpartition(":")
+        if host != "127.0.0.1" or not 1 <= int(number) <= 65535:
+            raise ValueError("Expected a published loopback port")
+        return number
 
     print(f"Checking {image} in {project}", flush=True)
     try:
-        compose("up", "-d", "--wait", "--wait-timeout", "150", "wordpress")
+        # Staging has already pulled all three images. Never rebuild or
+        # resolve another application tag during deployment.
+        options = ["--pull", "never", "--no-build"] if staging else []
+        compose("up", "-d", "--wait", "--wait-timeout", "150", *options, "wordpress")
+        url = "http://localhost"
+        admin = "imagecheck"
+        password = secrets.token_hex(24)
+        runtime = {}
+        if staging:
+            # Compare the running container to the local image resolved by
+            # digest. Docker's local ID may differ from the registry digest.
+            running = compose("ps", "-q", "wordpress")
+            image_id = subprocess.check_output(
+                ["docker", "image", "inspect", "--format", "{{.Id}}", image],
+                text=True,
+                timeout=30,
+            ).strip()
+            actual = subprocess.check_output(
+                ["docker", "container", "inspect", "--format", "{{.Image}}", running],
+                text=True,
+                timeout=30,
+            ).strip()
+            if not image_id or image_id != actual:
+                raise ValueError("Running container identity differs from candidate")
+            admin = "staging_admin"
+            wp_port = port("wordpress", "80")
+            url = f"http://127.0.0.1:{wp_port}"
+            runtime = dict(
+                API_ENV="staging",
+                WP_PORT=wp_port,
+                DB_PORT=port("db", "3306"),
+                DB_HOST="127.0.0.1",
+                DB_DATABASE="wc_staging",
+                DB_USER="staging",
+                DB_PASSWORD=env["CHECK_DB_PASSWORD"],
+                DB_TABLE_PREFIX="wp_",
+                WP_ADMIN_USER=admin,
+                UI_ADMIN_USERNAME=admin,
+                UI_ADMIN_PASSWORD=password,
+                COMPOSE_PROJECT_NAME=project,
+            )
         if wp("core", "version") != versions["WORDPRESS_VERSION"]:
             raise ValueError("Unexpected WordPress core version")
         # Pass the ephemeral password through stdin, never through argv or logs.
         wp(
             "core",
             "install",
-            "--url=http://localhost",
+            f"--url={url}",
             "--title=Image check",
-            "--admin_user=imagecheck",
+            f"--admin_user={admin}",
             "--admin_email=check@example.invalid",
             "--skip-email",
             "--prompt=admin_password",
-            stdin=secrets.token_hex(24) + "\n",
+            stdin=password + "\n",
         )
         wp("theme", "activate", "twentytwentyfour")
         wp("rewrite", "structure", "/%postname%/")
@@ -148,6 +207,8 @@ def verify(image: str) -> None:
             versions,
         )
         curl = ["curl", "-fsS", "--max-time", "15"]
+        if staging:
+            curl.extend(["-H", f"Host: 127.0.0.1:{wp_port}"])
         check_endpoints(
             json.loads(site(*curl, "http://localhost/wp-json/wc/v3")),
             json.loads(
@@ -161,8 +222,64 @@ def verify(image: str) -> None:
         )
         site("sha256sum", "--check", "--quiet", "/opt/application/files.sha256")
         print("Verified served files, WooCommerce REST and GraphQL readiness.")
+        yield wp, runtime
     finally:
         compose("down", "--volumes")
+        print(f"Removed {project} and its volumes.", flush=True)
+
+
+def check_staging(model: dict, project: str) -> None:
+    """Reject shared storage, external ports or a build before Compose starts."""
+    services = model["services"]
+    if set(services) != {"db", "wordpress", "wpcli"} or set(model["volumes"]) != {
+        "application",
+        "staging_db",
+    }:
+        raise ValueError("Unexpected Staging services or volumes")
+    db = services["db"]
+    mounts = db.get("volumes", [])
+    volume = model["volumes"]["staging_db"]
+    if (
+        len(mounts) != 1
+        or mounts[0]["type"] != "volume"
+        or mounts[0]["source"] != "staging_db"
+        or mounts[0]["target"] != "/var/lib/mysql"
+        or volume["name"] != project + "_staging_db"
+        or volume.get("external")
+        or volume.get("driver_opts")
+        or db["environment"]["MYSQL_DATABASE"] != "wc_staging"
+        or db["environment"]["MYSQL_USER"] != "staging"
+    ):
+        raise ValueError("Staging requires project-owned database storage")
+    network = model["networks"]["default"]
+    if network.get("external") or network["name"] != project + "_default":
+        raise ValueError("Staging requires an isolated network")
+    for name in ("wordpress", "wpcli"):
+        settings = services[name]["environment"]
+        if (
+            settings["WORDPRESS_DB_HOST"],
+            settings["WORDPRESS_DB_NAME"],
+            settings["WORDPRESS_DB_USER"],
+        ) != ("db:3306", "wc_staging", "staging"):
+            raise ValueError("Unexpected Staging database target")
+    for service in services.values():
+        if (
+            "build" in service
+            or service.get("network_mode")
+            or set(service["networks"]) != {"default"}
+        ):
+            raise ValueError("Unexpected build or network in Staging")
+        for binding in service.get("ports", []):
+            if binding.get("host_ip") != "127.0.0.1" or binding.get(
+                "published"
+            ) not in (None, "0"):
+                raise ValueError("Staging requires ephemeral loopback ports")
+
+
+def verify(image: str) -> None:
+    """Run the original one-shot Phase 1 verification and immediately clean up."""
+    with packaged_store(image):
+        pass
 
 
 if __name__ == "__main__":

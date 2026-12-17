@@ -61,6 +61,9 @@ flowchart TD
     M --> A2[Build and verify WooCommerce candidate]
     A2 --> A3[Publish to GHCR under configured visibility policy]
     A3 --> A4[Save candidate.json with immutable digest]
+    A4 --> A5[Phase 2A - validate manifest and pull exact digest]
+    A5 --> A6[Deploy and verify temporary Staging]
+    A6 --> A7[Clean up Staging]
 ```
 
 **Before live validation**, the runner prepares public Docker Hub images with
@@ -90,8 +93,10 @@ workflows. See the [Continuous Delivery guide](README_CONTINUOUS_DELIVERY.md)
 for the selection rules, public and private registry setup and inspection walkthrough.
 The [candidate publication flow](README_CONTINUOUS_DELIVERY.md#candidate-publication-flow)
 expands the post-merge job, including the public-image review, both visibility
-checks and pull-by-digest verification. None of those post-merge steps belongs
-to the PR Quality Gate.
+checks and pull-by-digest verification. Phase 2A then retrieves the candidate
+from the successful job attempt on a fresh runner, deploys and verifies
+temporary Staging, and attempts cleanup. These post-merge steps do not belong
+to the PR Quality Gate, and Phase 2B release validation is not yet implemented.
 
 ## Run an entity suite on demand
 
@@ -426,14 +431,14 @@ secret environment is omitted here for readability):
 
 ```yaml
 - name: Build application image
-  run: python3 .github/scripts/docker_hub.py docker build --platform linux/amd64 --tag "wc-pr:$GITHUB_SHA" docker/application
+  run: python3 .github/scripts/docker_hub.py docker build --platform linux/amd64 --tag "wc-pr:$GITHUB_SHA" docker/dev/application
 - name: Verify application readiness
   run: python3 scripts/verify_application.py "wc-pr:$GITHUB_SHA"
 ```
 
 The first command invokes the [Docker Hub helper](../../.github/scripts/docker_hub.py)
 to build with isolated registry authentication and bounded retries. It uses
-`docker/application/` as the context and its Dockerfile as the packaging recipe. `GITHUB_SHA` identifies the
+`docker/dev/application/` as the context and its Dockerfile as the packaging recipe. `GITHUB_SHA` identifies the
 revision checked out for the PR workflow (normally the temporary merge commit).
 The result is a runner-local Linux AMD64 application image, not the QA runner.
 
@@ -484,6 +489,12 @@ merged commit. The publishing step checks the configured public/private policy
 against GHCR before and after the push, checks approved image contents and metadata
 for public publication, and pulls the exact registry digest to compare image
 identities. The manifest `candidate.json` is saved as a separate Actions artifact.
+A [temporary Staging job](README_CONTINUOUS_DELIVERY.md#phase-2a-deployment-foundation)
+consumes that digest on a fresh runner. Independent test workflows still run.
+Configure the GitHub environment `staging` for `main` only before merging;
+[Phase 2A acceptance](README_CONTINUOUS_DELIVERY.md#phase-2a-acceptance-checklist)
+requires a successful hosted Actions run and cleanup. Full Staging release
+validation is Phase 2B.
 The main candidate is not yet a Production-approved release. See the
 [candidate publication flow](README_CONTINUOUS_DELIVERY.md#candidate-publication-flow)
 and [Phase 1 acceptance checklist](README_CONTINUOUS_DELIVERY.md#phase-1-acceptance-checklist)
@@ -747,8 +758,8 @@ The framework supports multiple execution environments. The selected environment
 | Docker containerized | `docker` | The custom test-runner container uses Compose service DNS (`wordpress`, `db`) |
 | GitHub Actions | `ci` | Hosted-runner pytest targets the Compose WordPress service through `localhost:8080` |
 | Shared development server | `dev` | Shared development environment |
-| Staging | `staging` | Pre-production environment |
-| Production | `prod` | Production environment |
+| Staging | `staging` | Temporary candidate deployment with isolated infrastructure and runtime settings; release suites planned for Phase 2B |
+| Production | `prod` | Target Production profile; promotion is future work |
 
 Docker Compose provides exactly three services: `wordpress` (WordPress with
 the WooCommerce plugin), `db` (MySQL), and `wpcli` (WP-CLI). WooCommerce is
@@ -760,13 +771,13 @@ profiles load `.env`; GitHub Actions supplies its credentials and database
 settings through the workflow environment. WAMP currently supports REST API
 tests only; GraphQL and UI suites use the provisioned Docker/CI environments.
 
-All GitHub Actions workflows obtain their environment
-configuration exclusively through the reusable
-configure-ci-env composite action.
-
-This guarantees consistent `API_ENV` selection across
-Smoke, Integration, Regression, Performance,
-Contract, Security and Preflight workflows.
+Ordinary GitHub Actions pytest workflows use the reusable
+`configure-ci-env` composite action for consistent `API_ENV=ci` selection
+across Smoke, Integration, Regression, Performance, Contract, Security and
+Preflight. The separate Continuous Delivery workflow uses deployment-specific
+automation rather than the ordinary pytest configuration. The Phase 2A
+Staging runtime profile skips checkout dotenv files and receives its isolated
+project identity, ports and credentials from the deployment context.
 
 ---
 
@@ -943,11 +954,12 @@ Linux, macOS and GitHub Actions are unaffected.
 | Where | `API_ENV` |
 |-------|-----------|
 | Local development | `test` |
-| GitHub Actions | `ci` |
+| Ordinary GitHub Actions pytest | `ci` |
 | Docker-native execution | `docker` |
+| Temporary Staging deployment | `staging` |
 
 > **Note**
-> - All GitHub Actions workflows use `API_ENV=ci`.
+> - Ordinary CI pytest workflows use `API_ENV=ci`; the Staging deployment has its own runtime context and does not run release suites yet.
 > - Developers should normally use `API_ENV=test` when running tests locally.
 
 ---
@@ -2564,7 +2576,7 @@ Contract tests cover both REST and GraphQL API contracts while remaining part of
 |----------|---------|--------|
 | **manual-entity-tests.yml** | `workflow_dispatch` | On-demand entity and suite selection with run-specific reports |
 | **pr-validation.yml** | `pull_request:` to `main` | Central PR validation and `PR Quality Gate` |
-| **continuous-delivery.yml** | Push to `main` | Build and check the WooCommerce candidate, publish under the configured GHCR policy and record its digest |
+| **continuous-delivery.yml** | Push to `main` | Build, verify and publish candidate; validate the immutable digest, deploy and verify temporary Staging, and attempt cleanup |
 | **contract.yml** | Pull request and its configured non-PR triggers | Shared REST/GraphQL contract diagnostics; informational for merge |
 | **smoke.yml** | `push: [main]` and manual trigger | Entity and Shared Smoke validation; PR subset is owned by `pr-validation.yml` |
 | **integration.yml** | `push: [main]` and manual trigger | Broader entity Integration; PR subset is owned by `pr-validation.yml` |

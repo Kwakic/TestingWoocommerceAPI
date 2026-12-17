@@ -26,6 +26,8 @@ project.
 Once all automated release checks pass, deployment proceeds without a separate
 manual Production approval. PR code review can still be required.
 
+---
+
 ## What Phase 1 delivers
 
 This project implements the packaging and candidate-publication foundation of
@@ -50,6 +52,8 @@ flowchart TD
     M --> B[CD Phase 1 - build and verify release candidate]
     B --> P[Publish under configured GHCR policy]
     P --> A[Save candidate.json in Actions]
+    A --> D[Phase 2A - deploy and verify temporary Staging]
+    D --> X[Clean up Staging]
 ```
 
 ### Candidate publication flow
@@ -111,16 +115,16 @@ changes the tools. A WooCommerce upgrade changes the shop.
 
 | Item | Purpose | Where it lives |
 |---|---|---|
-| Application image | Apache, PHP, WordPress, bundled themes including Twenty Twenty-Four, WooCommerce, WPGraphQL and GraphQL for eCommerce | [Application Dockerfile](../../docker/application/Dockerfile) |
-| Optional QA image | Python, pytest, HTTPX, Playwright and framework code | [Root Dockerfile](../../Dockerfile) |
+| Application image | Apache, PHP, WordPress, bundled themes including Twenty Twenty-Four, WooCommerce, WPGraphQL and GraphQL for eCommerce | [Application Dockerfile](../../docker/dev/application/Dockerfile) |
+| Optional QA image | Python, pytest, HTTPX, Playwright and framework code | [QA Dockerfile](../../docker/qa/Dockerfile) |
 | Database and WP-CLI | Store temporary state and initialize the site | Separate Compose services |
 | PR image | Prove packaging works before merge | Temporary runner-local tag `wc-pr:<merge-sha>` |
 | Main candidate | Identify a verified application build for later use | GitHub Container Registry (GHCR), public for this portfolio |
 | Candidate manifest | Small JSON file linking the commit, run, component versions and exact image | GitHub Actions run artifact |
 
-The application build context is the [application directory](../../docker/application/).
+The application build context is the [application directory](../../docker/dev/application/).
 The context is the set of files Docker may use during the build. Its
-[allowlist](../../docker/application/.dockerignore) admits just the packaging
+[allowlist](../../docker/dev/application/.dockerignore) admits just the packaging
 script and public version file as copy inputs. The build receives no checkout
 credentials, database, local `wp-data`, reports, synthetic customers or QA code.
 
@@ -128,8 +132,8 @@ credentials, database, local `wp-data`, reports, synthetic customers or QA code.
 
 1. The base image digest fixes the upstream distribution, including PHP,
    Apache, the WordPress core and bundled themes. The build checks the
-   WordPress and Twenty Twenty-Four versions against [versions.env](../../docker/application/versions.env).
-2. [package.sh](../../docker/application/package.sh) downloads each named
+   WordPress and Twenty Twenty-Four versions against [versions.env](../../docker/dev/application/versions.env).
+2. [package.sh](../../docker/dev/application/package.sh) downloads each named
    plugin version over HTTPS and verifies its SHA-256 checksum **before**
    extraction. A checksum is a fingerprint of a file's contents. A changed
    archive fails the build even if the filename stays the same.
@@ -156,10 +160,10 @@ paths. A single packaging input selects the check for the whole PR.
 
 | Example change | Build the shop? | Why |
 |---|---|---|
-| `docker/application/versions.env` or the application Dockerfile | Yes | May change the delivered files |
+| `docker/dev/application/versions.env` or the application Dockerfile | Yes | May change the delivered files |
 | Compose, bootstrap, verification scripts or workflow YAML | Yes | Can change how packaging runs |
 | Unknown top-level input or empty diff | Yes | Coverage stays conservative |
-| Ordinary files under `EcommerceAPI/` or `tests/`, root QA Dockerfile, `pytest.ini` or root `conftest.py` | No, if these are the only changes | QA-only inputs stay outside the application build |
+| Ordinary files under `EcommerceAPI/` or `tests/`, QA Dockerfile, `pytest.ini` or root `conftest.py` | No, if these are the only changes | QA-only inputs stay outside the application build |
 | Recognized documentation only | No | The mandatory shared CI checks still run |
 
 Open **Actions → Pull Request Validation → Analyze PR change impact**.
@@ -178,7 +182,7 @@ Python 3 from the repository root. The workflow builds for Linux AMD64.
 The first build needs access to Docker Hub, WordPress.org and GitHub releases.
 
 ```powershell
-docker build --platform linux/amd64 --tag wc-local:check docker/application
+docker build --platform linux/amd64 --tag wc-local:check docker/dev/application
 docker image inspect wc-local:check --format '{{.Id}} {{.Os}}/{{.Architecture}}'
 docker run --rm --network none --entrypoint cat wc-local:check /opt/application/versions.env
 python scripts/verify_application.py wc-local:check
@@ -192,7 +196,7 @@ end with `Verified served files, WooCommerce REST and GraphQL readiness.`
 
 [verify_application.py](../../scripts/verify_application.py) combines the
 [existing Compose stack](../../docker-compose.wp.yml) with a
-[check-only overlay](../../docker/application/compose.yml).
+[check-only overlay](../../docker/shared/compose.application.yml).
 
 - **Provisioning** creates a randomly named project, an internal Docker network,
   fresh MySQL state and a project-owned WordPress volume. The check bypasses
@@ -250,7 +254,7 @@ readers. In both cases the immutable digest identifies exactly what was built.
 Deployment approval is a separate decision. Anyone can pull the public image,
 but pulling it gives no permission to publish or approve a release.
 
-Edit the publishing step's `env` in [continuous-delivery.yml](../../.github/workflows/continuous-delivery.yml)
+Edit the workflow-level `env` in [continuous-delivery.yml](../../.github/workflows/continuous-delivery.yml)
 through code review. These are ordinary configuration values.
 
 ```yaml
@@ -336,7 +340,7 @@ with the reviewed values in the script.
 $sha = git rev-parse HEAD
 docker build --provenance=false --sbom=false --platform linux/amd64 --tag wc-local:check `
   --label "org.opencontainers.image.source=https://github.com/Kwakic/TestingWoocommerceAPI" `
-  --label "org.opencontainers.image.revision=$sha" docker/application
+  --label "org.opencontainers.image.revision=$sha" docker/dev/application
 python .github/scripts/public_image.py wc-local:check
 ```
 
@@ -390,7 +394,83 @@ publication code; validate changes with a new push to `main` containing the fix.
    A digest identifies a particular registry manifest. The publishing job pulls
    by digest and compares its local identity with the image it checked.
 
-Public downloads need no login. Authenticate with package read access for private downloads. Place the extracted
+Public downloads need no login. Authenticate with package read access for private downloads.
+
+## Verify a candidate in Git Bash
+
+Use Docker Desktop with Linux containers. Run the steps in the same **Git Bash**
+window. Stop on any error or mismatch. PowerShell's `ConvertFrom-Json` and
+`$candidate.image` do not work in Bash. Bash reads the latter as the variable
+`$candidate` followed by the literal text `.image`. Use `name=value` without
+spaces and quote variables when passing them to Docker.
+
+### 1. Locate your tools and the downloaded manifest
+
+```bash
+cd ~/TestEcommerceAPI
+source .venv/Scripts/activate
+python -c 'import sys, pytest; print(sys.executable, pytest.__version__)'
+docker image ls --digests | grep -E 'woocommerce-candidate|mysql|wordpress'
+find "$HOME/Downloads" -maxdepth 2 -name candidate.json
+```
+
+If the search is empty, download and extract the artifact from the successful
+Actions run [described above](#find-the-exact-candidate-after-a-push-to-main).
+For this example, put the extracted file directly in Downloads or change
+`manifest` to the exact path printed above. Choose the run you intend to verify.
+
+### 2. Compare the manifest with the trusted Actions summary
+
+```bash
+manifest="$HOME/Downloads/candidate.json"
+python -m json.tool "$manifest"
+git rev-parse HEAD
+grep '_VERSION=' docker/dev/application/versions.env
+```
+
+Check the full commit against the checkout and merged commit. Check the
+repository, status, visibility, run ID, attempt, tag and all five versions.
+Compare the complete `image` reference with the job summary. The checksum beside
+the downloadable Actions archive identifies a different file.
+
+### 3. Pull by digest and verify the image identity
+
+Python reads the JSON without requiring `jq`. Writing without a newline avoids
+an extra carriage return from Windows Python inside Bash command substitution.
+
+```bash
+image=$(python -c 'import json,sys; sys.stdout.write(json.load(open(sys.argv[1]))["image"])' "$manifest")
+printf '%s\n' "$image"
+docker pull "${image:?Missing candidate image}"
+docker image inspect "$image" --format '{{json .RepoDigests}}'
+docker image inspect "$image" --format '{{json .Config.Labels}}'
+```
+
+Expect the exact `repository@sha256:…` in `RepoDigests`. Check the source URL
+and full revision label against the repository and commit. “Image is up to date”
+is a successful pull. A local **TAG** of **`<none>`** is normal after pulling by
+digest. A tag is a movable name such as `sha-…-1`. The registry can have that
+tag even when your local copy has only a digest. No retagging or rebuild is needed.
+Ignore download counters when assessing identity or readiness.
+
+### 4. Start the retrieved image in isolation
+
+```bash
+python scripts/verify_application.py "${image:?Missing candidate image}"
+```
+
+Expect exit code zero and `Verified served files, WooCommerce REST and GraphQL readiness.`
+The [startup check](#what-the-startup-check-does) runs from local Python. It
+starts a temporary MySQL database and WordPress container. WP-CLI runs short
+setup commands in separate containers. To watch from another Git Bash window,
+run `docker ps --filter name=wc-check-` during startup. After cleanup, check
+`docker ps -a --filter name=wc-check-` for the printed project name.
+The images remain available. Database state and application volumes are temporary.
+This script finishes before you can run a separate pytest suite against the site.
+
+### PowerShell alternative
+
+Place the extracted
 manifest in your Downloads folder. In PowerShell, from the checkout matching
 the candidate commit, run the following.
 
@@ -450,14 +530,192 @@ manifest. If local verification fails, first check the matching checkout,
 Docker availability and registry authentication, then investigate the error.
 
 Phase 1 is complete when this evidence is available. The image is a release
-candidate, not an approved Production release. No persistent Staging or
-Production environment has been deployed. Staging will consume this exact
-image reference in Phase 2. Keep the existing automatic post-merge coverage
-until the Staging replacement has been implemented and verified.
+candidate, not an approved Production release. Phase 2A now consumes the
+exact image reference in a temporary Staging environment; no persistent
+Staging or Production shop is deployed. Keep the existing automatic post-merge
+coverage until its Staging replacement has been implemented and verified.
+
+## Phase 2A deployment foundation
+
+Before merging, configure the GitHub deployment environment:
+
+1. Open the repository's **Settings → Environments → New environment**.
+2. Enter `staging` and select **Configure environment**.
+3. In **Deployment branches and tags**, choose **Selected branches and tags**.
+4. Add a deployment rule of type **Branch**, with the exact pattern `main` (not a tag or wildcard).
+5. Confirm that `main` is the only permitted ref. Leave required reviewers and wait timers unset for automatic Staging, and do not add store passwords or a persistent URL.
+
+The workflow's `environment: staging` references this GitHub policy; it is
+not the WooCommerce server itself. The workflow provisions the shop on a fresh
+runner and generates temporary store credentials. Creating the environment
+first avoids GitHub implicitly creating it without branch protection. See
+[GitHub environment settings](https://docs.github.com/en/actions/how-tos/deploy/configure-and-manage-deployments/manage-environments).
+
+1. **Retrieve.** After a successful candidate job, a fresh runner downloads
+   the named artifact from this run using the producer's attempt number.
+   The [validator](../../.github/scripts/validate_candidate.py) compares the
+   manifest to the workflow policy, commit, locked versions and publisher's
+   digest. Missing or inconsistent evidence stops deployment. A Staging-only
+   retry must still reference the successful publisher attempt.
+2. **Pull.** The job has Contents read and Packages read. It checks GHCR
+   visibility with the built-in token, authenticates private pulls only and
+   verifies the digest and source labels. Docker Hub supplies pinned helpers.
+3. **Deploy.** The [Staging overlay](../../docker/devops/environments/staging/compose.yml)
+   adds a fresh database volume and project bridge to the shared stack.
+   QA reaches the shop and database on random loopback ports. Unlike the
+   internal Phase 1 bridge this permits outbound networking. WordPress blocks
+   external HTTP requests through its HTTP API. Use synthetic data only.
+4. **Verify.** [The lifecycle script](../../scripts/staging.py) checks the
+   running image ID, served files, plugins, REST and GraphQL. WP-CLI creates
+   checkout pages, cash on delivery, Spanish flat-rate shipping and fresh
+   credentials. A host request confirms the temporary administrator's identity.
+   Runtime settings stay in memory. The Staging profile skips checkout dotenv
+   files and requires the deployment's project name and port.
+5. **Remove.** On completion or ordinary failure, the job attempts to remove
+   only its own containers, volumes and network. Check the removal message.
+   The GitHub deployment record remains. The shop does not stay online.
+
+### Local rehearsal in Git Bash
+
+First [verify and pull the candidate](#verify-a-candidate-in-git-bash) through
+step 3. Use the same shell and matching checkout. Local mode trusts the digest
+you verified manually. The workflow adds automatic manifest checks.
+
+```bash
+python .github/scripts/docker_hub.py helpers &&
+python scripts/staging.py "${image:?Load the verified candidate first}" --hold
+```
+
+Open the printed loopback URL. Inspect the running project from another
+terminal with `docker ps --filter name=wc-staging-`. Press Enter in the
+original terminal to clean up. Omit `--hold` for automatic teardown.
+The deployment context remains available for future suites within this job.
+Do not run ordinary local bootstrap or cleanup against this project.
+
+## Phase 2A acceptance checklist
+
+Phase 2A is implemented in the feature branch. Local candidate deployment has
+been exercised; remote Actions validation is still pending. Before proceeding
+to Phase 2B, confirm the following:
+
+- [ ] Rerun the affected shared unit/regression tests after the final correction and confirm a clean pass.
+- [ ] Create GitHub environment `staging` with only the `main` branch permitted.
+- [ ] Open/update the PR to `main`; confirm PR Quality Gate and required review pass.
+- [ ] Merge the PR. In **Actions → Build WooCommerce candidate**, open the run for the merged commit.
+- [ ] The `candidate` job succeeds, publishes the verified image, and uploads its `candidate.json` manifest.
+- [ ] **Deploy temporary Staging** passes: it retrieves the successful candidate attempt, validates the manifest, verifies the published digest, prepares pinned helper images, starts the isolated stack and checks application identity, access and readiness.
+- [ ] Confirm the cleanup message in the deployment logs and the successful deployment record under `staging`.
+- [ ] Check that the existing independent post-merge workflows still run. Investigate failures separately; candidate publication does not establish release approval.
+
+If deployment fails, inspect the first failing step and the cleanup message.
+A Staging-only retry must consume the successful publisher attempt rather than
+a different tag or a newly rebuilt image. Do not treat Phase 2A as accepted
+until the hosted run provides the required evidence. Phase 2B release suites
+and Production promotion remain outside this phase.
+
+## How the components will interact in Staging
+
+The deployment foundation (GHCR application, Docker Hub helpers, Compose,
+temporary Staging and startup verification) is implemented in Phase 2A.
+The diagram also shows the planned Phase 2B QA execution against that same
+deployment. Ordinary CI jobs run pytest on the hosted runner.
+The [QA Dockerfile](../../docker/qa/Dockerfile) offers a separate, optional
+way to package QA tools.
+
+```mermaid
+flowchart TD
+    subgraph Registry[Container registries]
+        A[GHCR - WooCommerce candidate]
+        B[Docker Hub - MySQL]
+        C[Docker Hub - WP-CLI]
+    end
+    subgraph Repository[GitHub repository]
+        D[QA automation framework]
+        E[Independent QA Dockerfile]
+        F[Docker Compose configuration]
+    end
+    subgraph Staging[Temporary Staging environment]
+        G[WooCommerce application container]
+        H[(Staging database)]
+        I[WP-CLI initialization]
+        J[QA release execution - planned Phase 2B]
+    end
+    A -->|Pull by digest| G
+    B --> H
+    C --> I
+    F --> G
+    F --> H
+    F --> I
+    D --> J
+    E -. Optional containerized execution .-> J
+    I --> G
+    G --> H
+    J -.->|Planned REST, GraphQL and UI release tests| G
+    style A fill:#d4edda,color:#000
+    style G fill:#d4edda,color:#000
+    style J fill:#cce5ff,color:#000
+    style H fill:#fff3cd,color:#000
+```
+
+## Phase 2 architecture
+
+This is the full target sequence. Phase 2A implements deployment, startup
+verification and teardown. Smoke through release reporting are planned.
+A fresh runner must retrieve the manifest from
+the successful candidate job and pull its exact image. Keep the stack alive
+through validation. The branches show coverage after Smoke. Suites sharing
+one database should run sequentially unless their data is isolated.
+
+```mermaid
+flowchart TD
+    A[Merge to main] --> B[Build and verify WooCommerce candidate]
+    B --> C[Publish to GHCR]
+    C -->|Verify digest and identity| D[Save candidate.json]
+    subgraph Phase2[Phase 2 - Staging]
+        E[Fresh GitHub-hosted runner]
+        F[Retrieve candidate manifest]
+        G[Validate commit and digest]
+        H[Prepare pinned MySQL and WP-CLI helpers]
+        I[Pull application by digest]
+        J[Deploy WooCommerce]
+        K[Bootstrap synthetic test data]
+        L[Readiness checks]
+        M[Phase 2B - Smoke validation]
+        N[Phase 2B - Contract validation]
+        O[Phase 2B - Integration validation]
+        P[Phase 2B - Selected UI and E2E]
+        Q[Phase 2B - Collect validation reports]
+        R[Clean up temporary infrastructure]
+    end
+    C --> I
+    D --> E
+    E --> F --> G --> I --> H --> J --> K --> L
+    L -->|Phase 2A now| R
+    L -.->|Phase 2B planned| M
+    M -.-> N
+    M -.-> O
+    M -.-> P
+    N -.-> Q
+    O -.-> Q
+    P -.-> Q
+    Q -.-> R
+    style B fill:#d4edda,color:#000
+    style C fill:#d4edda,color:#000
+    style D fill:#d4edda,color:#000
+    style J fill:#fff3cd,color:#000
+```
+
+### QA release assessment in Staging
+
+Use the [six-step QA release assessment](README_QA_RELEASE_ASSESSMENT.md)
+to verify the running build, check isolation and readiness, review test coverage
+and assess customer impact. The guide includes a worked checkout failure and a
+[reusable recommendation template](README_QA_RELEASE_ASSESSMENT.md#copy-this-template-into-your-release-review).
+Use the local rehearsal above to practise identity and isolation checks.
 
 ## What remains future work?
 
-The current workflow finishes after packaging. Staging validation, a Release
+The current workflow finishes after temporary deployment verification and cleanup.
+Staging release suites, a Release
 Quality Gate, manual deployment approval, promotion of the same digest,
-Production-safe checks, monitoring and rollback are future phases. No GitHub
-deployment environments are required for these Phase 1 checks.
+Production-safe checks, monitoring and rollback are future phases.

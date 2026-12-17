@@ -2,13 +2,13 @@
 name: Build WooCommerce candidate
 
 # ============================================================
-# CONTINUOUS DELIVERY — PHASE 1
+# CONTINUOUS DELIVERY — Candidate publication and temporary Staging
 # ============================================================
 # Builds, verifies and publishes a release candidate from the
 # integrated main branch.
 #
 # Publication does not constitute approval to deploy to Production.
-# Staging validation and release approval belong to later phases.
+# Phase 2A exercises the deployment lifecycle. Release suites follow in 2B.
 
 on:
   push:
@@ -17,6 +17,12 @@ on:
 # Deny permissions by default.
 # Individual jobs explicitly request only what they need.
 permissions: {}
+
+# One reviewed policy for publisher and consumer. Private registries need
+# an existing package and Actions access. See the CD guide before switching.
+env:
+  GHCR_CANDIDATE_PACKAGE: testingwoocommerceapi-woocommerce-candidate
+  GHCR_CANDIDATE_VISIBILITY: public
 
 # Serialize candidate publication.
 # Queue subsequent runs without cancelling an active publication.
@@ -32,6 +38,9 @@ jobs:
   candidate:
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    outputs:
+      digest: ${{ steps.publish.outputs.digest }}
+      attempt: ${{ steps.publish.outputs.attempt }}
 
     # Least-privilege permissions:
     # - contents: read — check out application packaging files.
@@ -70,7 +79,7 @@ jobs:
           python3 .github/scripts/docker_hub.py docker build --provenance=false --sbom=false --platform linux/amd64 --tag "wc-candidate:$GITHUB_SHA" \
             --label "org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" \
             --label "org.opencontainers.image.revision=$GITHUB_SHA" \
-            docker/application
+            docker/dev/application
 
       # ------------------------------------------------------
       # 3. VERIFY APPLICATION READINESS
@@ -94,37 +103,8 @@ jobs:
       #
       # Generate candidate.json only after successful verification.
       - name: Publish verified candidate
+        id: publish
         env:
-          # --------------------------------------------------
-          # OPTION A — PUBLIC PACKAGE (CURRENT CONFIGURATION)
-          # --------------------------------------------------
-          # Suitable for this public QA learning project.
-          # Anyone can download the application image.
-          # Publishing still requires authorized write access.
-          GHCR_CANDIDATE_PACKAGE: testingwoocommerceapi-woocommerce-candidate
-          GHCR_CANDIDATE_VISIBILITY: public
-
-          # --------------------------------------------------
-          # OPTION B — PRIVATE ENTERPRISE PACKAGE
-          # --------------------------------------------------
-          # To switch to a private package:
-          #
-          # 1. Provision a separate private GHCR package.
-          # 2. Grant this repository Actions Write access in
-          #    the package's Manage Actions access settings.
-          # 3. Replace the two active values above with:
-          #
-          # GHCR_CANDIDATE_PACKAGE: testingwoocommerceapi-woocommerce-rc
-          # GHCR_CANDIDATE_VISIBILITY: private
-          #
-          # No Python code changes are required.
-          # An existing public package cannot become private.
-          # If visibility is omitted, the publisher defaults
-          # to private.
-          #
-          # The configured visibility must match the actual
-          # package visibility. Otherwise publication fails.
-
           # GitHub automatically supplies these values.
           # Do not replace them with hardcoded credentials.
           SOURCE_VISIBILITY: ${{ github.event.repository.visibility }}
@@ -138,7 +118,7 @@ jobs:
       # Upload the JSON manifest containing the immutable image
       # digest, source commit, visibility and component versions.
       #
-      # Future Staging and Production deployments will consume
+      # Staging and future Production deployments consume
       # the exact image reference recorded in this manifest.
       #
       # The application image itself remains stored in GHCR.
@@ -149,3 +129,43 @@ jobs:
           path: candidate.json
           if-no-files-found: error
           retention-days: 30
+
+  staging:
+    name: Deploy temporary Staging
+    needs: candidate
+    environment: staging
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      packages: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+
+      # A named artifact from this run only. Never search for the latest tag.
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: woocommerce-candidate-${{ github.sha }}-${{ needs.candidate.outputs.attempt }}
+          path: ${{ runner.temp }}/candidate
+
+      - name: Verify manifest and pull the published digest
+        id: pull
+        env:
+          GH_TOKEN: ${{ github.token }}
+          OWNER_TYPE: ${{ github.event.repository.owner.type }}
+          CANDIDATE_ATTEMPT: ${{ needs.candidate.outputs.attempt }}
+          CANDIDATE_DIGEST: ${{ needs.candidate.outputs.digest }}
+        run: python3 .github/scripts/validate_candidate.py "$RUNNER_TEMP/candidate/candidate.json"
+
+      - name: Prepare pinned MySQL and WP-CLI images
+        env:
+          DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
+          DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
+        run: python3 .github/scripts/docker_hub.py helpers
+
+      - name: Deploy, verify and clean up Staging
+        env:
+          STAGING_IMAGE: ${{ steps.pull.outputs.image }}
+        run: python3 scripts/staging.py "$STAGING_IMAGE"

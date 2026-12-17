@@ -65,10 +65,10 @@ def test_recovered_build_pulls_only_pinned_helpers(hub):
         response(),
         response(),
     ]
-    hub.prepare(["docker", "build", "docker/application"])
+    hub.prepare(["docker", "build", "docker/dev/application"])
     calls = hub.subprocess.run.call_args_list
     assert calls[0].args == calls[1].args
-    assert "docker/application/compose.yml" in calls[2].args[0]
+    assert "docker/shared/compose.application.yml" in calls[2].args[0]
     assert calls[2].args[0][-2:] == ["db", "wpcli"]
     hub.time.sleep.assert_called_once_with(15)
 
@@ -76,7 +76,7 @@ def test_recovered_build_pulls_only_pinned_helpers(hub):
 def test_plugin_failure_never_rebuilds(hub):
     hub.subprocess.run.return_value = response("curl: (22) plugin download failed 503")
     with pytest.raises(hub.InfrastructureError, match="outside Docker Hub"):
-        hub.prepare(["docker", "build", "docker/application"])
+        hub.prepare(["docker", "build", "docker/dev/application"])
     hub.subprocess.run.assert_called_once()
 
 
@@ -123,6 +123,16 @@ def test_login_rejection_never_falls_back_or_logs_secrets(hub, monkeypatch, caps
     assert not Path(
         hub.subprocess.run.call_args.kwargs["env"]["DOCKER_CONFIG"]
     ).exists()
+
+
+def test_staging_pulls_only_pinned_helpers_without_building(hub):
+    hub.subprocess.run.return_value = response()
+    hub.prepare(["helpers"])
+    hub.subprocess.run.assert_called_once()
+    command = hub.subprocess.run.call_args.args[0]
+    assert "docker/shared/compose.application.yml" in command
+    assert command[-5:] == ["pull", "--policy", "missing", "db", "wpcli"]
+    assert "build" not in command
 
 
 def test_docker_hub_workflow_boundaries():

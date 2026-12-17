@@ -92,8 +92,8 @@ def test_shared_or_unknown_path_overrides_narrow_selection(impact, path):
 @pytest.mark.parametrize(
     ("paths", "required"),
     [
-        (["docker/application/Dockerfile"], True),
-        (["docker/application/versions.env", "README.md"], True),
+        (["docker/dev/application/Dockerfile"], True),
+        (["docker/dev/application/versions.env", "README.md"], True),
         (["docker-compose.wp.yml"], True),
         (["scripts/setup.sh"], True),
         (["scripts/verify_application.py"], True),
@@ -102,7 +102,10 @@ def test_shared_or_unknown_path_overrides_narrow_selection(impact, path):
         ([], True),
         (["tests/orders/api/test_get_order.py"], False),
         (["EcommerceAPI/src/configs/runtime_config.py"], False),
-        (["Dockerfile"], False),
+        (["docker/qa/Dockerfile"], False),
+        (["docker/shared/compose.wp.yml"], True),
+        (["docker/shared/compose.application.yml"], True),
+        (["docker/devops/environments/staging/compose.yml"], True),
         (["README.md", "docs/ci/README_CONTINUOUS_DELIVERY.md"], False),
     ],
 )

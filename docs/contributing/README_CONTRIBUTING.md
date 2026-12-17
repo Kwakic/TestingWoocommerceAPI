@@ -56,7 +56,7 @@ Style & PR checklist
 - Add/adjust tests for any functional change.
 - Run `pytest` and ensure the tests you touched pass locally.
 - If you modify the Docker test runner, validate it with
-  `docker build -t ecommerceapi-test-runner .` and `make test-docker`. Describe
+  `docker build -f docker/qa/Dockerfile -t ecommerceapi-test-runner .` and `make test-docker`. Describe
   relevant CI validation separately when CI files change.
 
 Reporting issues and questions

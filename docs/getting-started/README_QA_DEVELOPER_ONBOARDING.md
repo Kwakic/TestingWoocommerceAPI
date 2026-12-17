@@ -412,6 +412,12 @@ python -m pip install -e './EcommerceAPI[dev]'
 - Pull requests and pushes trigger their configured workflows automatically.
 - CI sets `API_ENV=ci`, provisions its own WooCommerce services and credentials, and selects tests through the markers configured in each workflow. See the [CI Architecture Guide](../ci/README_CI_ARCHITECTURE.md) for the current workflow matrix and PR gate.
 
+### Practise reviewing a release
+
+Start with the [six-step QA release assessment](../ci/README_QA_RELEASE_ASSESSMENT.md).
+Check a real candidate locally, then use the fictional Staging results to
+decide whether 354 passing tests and one failed checkout justify promotion.
+
 ### Run Manual Entity Tests in GitHub Actions
 
 1. In the GitHub repository, open **Actions → Manual Entity Tests → Run workflow**.

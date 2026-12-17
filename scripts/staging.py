@@ -1,0 +1,87 @@
+"""Deploy a previously pulled GHCR digest into a disposable Staging project.
+
+CI passes the validated publisher reference. Local rehearsals may use --hold
+to inspect a running shop. No credentials are persisted or printed.
+"""
+
+import argparse
+import base64
+import json
+import os
+import re
+import subprocess
+from contextlib import contextmanager
+from http.client import HTTPConnection
+
+from verify_application import ROOT, packaged_store
+
+BOOTSTRAP = ROOT / "docker/devops/environments/staging/bootstrap.php"
+
+
+def check_access(runtime: dict) -> None:
+    """Verify the published loopback route and the generated WP application password.
+
+    Connect directly, ignoring proxy variables and refusing redirects. Credentials
+    must never be forwarded to an unexpected host.
+    """
+    auth = runtime["WP_ADMIN_USER"] + ":" + runtime["WP_ADMIN_APP_PASSWORD"]
+    client = HTTPConnection("127.0.0.1", int(runtime["WP_PORT"]), timeout=15)
+    try:
+        client.request(
+            "GET",
+            "/wp-json/wp/v2/users/me",
+            headers={
+                "Authorization": "Basic " + base64.b64encode(auth.encode()).decode()
+            },
+        )
+        response = client.getresponse()
+        if (
+            response.status != 200
+            or json.load(response).get("slug") != runtime["WP_ADMIN_USER"]
+        ):
+            raise ValueError("Staging application authentication failed")
+    finally:
+        client.close()
+
+
+@contextmanager
+def deploy(image: str):
+    """Yield a live shop's runtime settings for validation within this job only."""
+    if not re.fullmatch(r"ghcr\.io/[a-z0-9-]+/[a-z0-9._-]+@sha256:[0-9a-f]{64}", image):
+        raise ValueError("Staging requires a GHCR digest")
+    with packaged_store(image, staging=True) as (wp, runtime):
+        print("Configuring synthetic store and disposable credentials.", flush=True)
+        credentials = json.loads(
+            wp("eval-file", "-", stdin=BOOTSTRAP.read_text(encoding="utf-8"))
+        )
+        for key in ("WC_KEY", "WC_SECRET", "WP_ADMIN_APP_PASSWORD"):
+            if not isinstance(credentials.get(key), str) or not credentials[key]:
+                raise ValueError("Incomplete bootstrap credentials")
+            runtime[key] = credentials[key]
+        check_access(runtime)
+        print(
+            f"Staging verified at http://127.0.0.1:{runtime['WP_PORT']} for {image}",
+            flush=True,
+        )
+        yield runtime
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "image", help="Previously pulled application@sha256:... reference"
+    )
+    parser.add_argument(
+        "--hold", action="store_true", help="Wait for Enter during a local rehearsal"
+    )
+    args = parser.parse_args()
+    if args.hold and os.environ.get("GITHUB_ACTIONS"):
+        parser.error("--hold is local only")
+    try:
+        with deploy(args.image):
+            if args.hold:
+                input("Press Enter to remove this temporary Staging project. ")
+    except subprocess.SubprocessError:
+        raise SystemExit(
+            "Staging Docker operation failed. Check provisioning and cleanup."
+        ) from None

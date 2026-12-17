@@ -2,7 +2,8 @@
 
 Use 'docker_hub.py compose' for the ordinary stack or prefix the workflow's
 'docker build ...' command with this script to also fetch the pinned readiness
-helpers. The temporary Docker config is discarded before bootstrap, pytest or GHCR.
+helpers. 'helpers' alone fetches only pinned MySQL and WP-CLI for Staging.
+The temporary Docker config is discarded before bootstrap, pytest or GHCR.
 """
 
 import os
@@ -113,8 +114,9 @@ def execute(
 def prepare(args: list[str]) -> None:
     """Authenticate when configured and pull using the existing Compose definitions."""
     ordinary = args == ["compose"]
-    if not ordinary and args[:2] != ["docker", "build"]:
-        raise ValueError("Expected compose or docker build arguments")
+    helpers = args == ["helpers"]
+    if not ordinary and not helpers and args[:2] != ["docker", "build"]:
+        raise ValueError("Expected compose, helpers or docker build arguments")
     env = os.environ.copy()
     env.pop("DOCKER_AUTH_CONFIG", None)
     username = env.pop("DOCKERHUB_USERNAME", "")
@@ -157,8 +159,9 @@ def prepare(args: list[str]) -> None:
         if ordinary:
             services.append("wordpress")
         else:
-            execute("Application build", args, env)
-            compose.extend(["-f", "docker/application/compose.yml"])
+            if not helpers:
+                execute("Application build", args, env)
+            compose.extend(["-f", "docker/shared/compose.application.yml"])
             # Compose interpolates all services even for a pull-only command.
             # No containers start here. verify_application.py supplies real
             # per-run values when creating its isolated readiness stack.

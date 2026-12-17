@@ -33,7 +33,7 @@ def readiness(monkeypatch):
 
 def test_locked_build_inputs():
     """Each external ZIP has a version and SHA-256, with no mutable base image."""
-    package = ROOT / "docker/application"
+    package = ROOT / "docker/dev/application"
     assert re.search(
         r"^FROM wordpress:[^@\s]+@sha256:[0-9a-f]{64}$",
         (package / "Dockerfile").read_text(),
@@ -141,15 +141,18 @@ def test_candidate_workflow_is_main_only_and_checks_before_publishing():
     assert job["permissions"] == {"contents": "read", "packages": "write"}
     commands = [s["run"] for s in job["steps"] if "run" in s]
     assert len(commands) == 3
-    assert "docker build" in commands[0] and "docker/application" in commands[0]
+    assert "docker build" in commands[0] and "docker/dev/application" in commands[0]
     assert "--provenance=false --sbom=false" in commands[0]
-    policy = job["steps"][-2]["env"]
+    policy = workflow["env"]
     assert (
         policy["GHCR_CANDIDATE_PACKAGE"]
         == "testingwoocommerceapi-woocommerce-candidate"
     )
     assert policy["GHCR_CANDIDATE_VISIBILITY"] == "public"
-    assert "github.event.repository.visibility" in policy["SOURCE_VISIBILITY"]
+    assert (
+        "github.event.repository.visibility"
+        in job["steps"][-2]["env"]["SOURCE_VISIBILITY"]
+    )
     assert "verify_application.py" in commands[1]
     assert "publish_candidate.py" in commands[2]
     assert job["steps"][-2]["env"]["GH_TOKEN"] == "${{ github.token }}"
@@ -160,6 +163,7 @@ def test_candidate_workflow_is_main_only_and_checks_before_publishing():
 def publication(monkeypatch, tmp_path, publisher):
     """Provide an isolated Actions workspace with no real token or Docker access."""
     monkeypatch.chdir(tmp_path)
+    monkeypatch.delenv("GITHUB_OUTPUT", raising=False)
     monkeypatch.delenv("GHCR_CANDIDATE_PACKAGE", raising=False)
     monkeypatch.delenv("GHCR_CANDIDATE_VISIBILITY", raising=False)
     monkeypatch.setenv("SOURCE_VISIBILITY", "public")
@@ -177,7 +181,7 @@ def publication(monkeypatch, tmp_path, publisher):
         "GITHUB_STEP_SUMMARY": str(tmp_path / "summary"),
     }.items():
         monkeypatch.setenv(key, value)
-    versions = tmp_path / "docker/application/versions.env"
+    versions = tmp_path / "docker/dev/application/versions.env"
     versions.parent.mkdir(parents=True)
     versions.write_text("WORDPRESS_VERSION=1.2.3\n")
     tag = "sha-" + "b" * 40 + "-321-2"
@@ -213,7 +217,10 @@ def test_manifest_requires_verified_registry_identity(
         io.StringIO(json.dumps({"visibility": policy})) for _ in range(2)
     ]
     manifest = tmp_path / "candidate.json"
+    output = tmp_path / "output"
+    monkeypatch.setenv("GITHUB_OUTPUT", str(output))
     publisher.main()
+    assert output.read_text().splitlines() == [f"digest={DIGEST}", "attempt=2"]
     calls = [call.args[0][3:] for call in docker.call_args_list]
     assert calls[0] == ["login", "ghcr.io", "-u", "example", "--password-stdin"]
     assert "dummy-token" not in str(calls)

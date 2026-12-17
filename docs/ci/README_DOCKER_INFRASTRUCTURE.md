@@ -156,16 +156,45 @@ Benefits:
 
 ## 2. Files involved
 
+### Docker ownership and build contexts
+
+| Maintainer | Path | Responsibility |
+|---|---|---|
+| DEV | [docker/dev/application](../../docker/dev/application/) | Lock, verify and package the public WooCommerce distribution. Only this directory goes into the application build context. |
+| QA/SDET | [docker/qa/Dockerfile](../../docker/qa/Dockerfile) | Package the optional Python test runner. The final dot in the build command keeps the repository root as its context and uses the root `.dockerignore`. |
+| Shared (DEV, QA and DevOps) | [docker/shared](../../docker/shared/) | Own the single service definitions and the overlay for an already packaged application. Review changes for both local and CI consumers. |
+| DevOps | `docker/devops/environments/<environment>/` and deployment automation | Own environment-specific differences, credentials at runtime, provisioning and cleanup. Add an overlay only when a real difference exists. |
+
+These are review responsibilities. Entity ownership and generated CODEOWNERS
+continue to come from the framework's existing metadata.
+
+From the repository root in Git Bash, the two independent builds are:
+
+```bash
+docker build --platform linux/amd64 -t wc-local:check docker/dev/application
+docker build -f docker/qa/Dockerfile -t ecommerceapi-test-runner .
+docker compose -f docker-compose.wp.yml config --quiet
 ```
-docker-compose.wp.yml    → defines db / wordpress / wpcli services
-Dockerfile               → builds the optional QA test-runner image
+
+The root Compose file delegates each service with `extends`. This preserves
+the default project name, checkout-specific overrides and existing commands.
+The shared services resolve `../../wp-data` relative to their file. The
+packaged application overlay replaces both checkout mounts with one fresh
+project volume. Keep the root file first when combining Compose files.
+The optional observability stack has its own lifecycle and entry point.
+
+```
+docker-compose.wp.yml    → loads db / wordpress / wpcli from docker/shared/compose.wp.yml
+docker/qa/Dockerfile     → builds the optional QA test-runner image
                             (Python, pytest, HTTPX, Playwright and framework)
-docker/application/      → independent application packaging context
+docker/dev/application/      → independent application packaging context
   Dockerfile             → builds the packaged WordPress/WooCommerce image
   versions.env           → pinned component versions and checksums
   package.sh             → downloads, verifies and packages plugins
-  compose.yml            → isolated application verification overlay
   .dockerignore          → restricts application build inputs
+docker/shared/compose.application.yml → isolated packaged-application overlay
+docker/devops/environments/staging/compose.yml → Staging-only differences
+scripts/staging.py      → deploys, verifies and attempts cleanup of temporary Staging
 scripts/verify_application.py → starts and checks the packaged image
 scripts/setup.sh         → waits for containers, fixes permissions,
                             installs WordPress + WooCommerce, generates
@@ -180,17 +209,18 @@ Makefile                 → orchestrates the whole flow behind `make run`
 ```
 
 **Important distinction:** the project has two independent Dockerfiles.
-The root Dockerfile packages the optional QA runner (`API_ENV=docker`);
+The QA Dockerfile packages the optional QA runner (`API_ENV=docker`);
 ordinary GitHub Actions pytest jobs run directly on the hosted runner instead.
-The new `docker/application/Dockerfile` packages the application under test.
+The new `docker/dev/application/Dockerfile` packages the application under test.
 MySQL remains a separate service, not part of either image.
 
-### Two application infrastructure paths (Phase 1)
+### Application infrastructure paths
 
 | Path | Application source | Provisioning |
 |---|---|---|
 | Ordinary local and CI pytest | Official WordPress image | Base Compose + `scripts/setup.sh` installs/configures plugins and test credentials. |
-| Application image verification | Custom packaged WooCommerce image | Base Compose + `docker/application/compose.yml` + `scripts/verify_application.py` initializes a fresh store and activates already packaged components. |
+| Application image verification (PR / CD Phase 1) | Custom packaged WooCommerce image | Base Compose + `docker/shared/compose.application.yml` + `scripts/verify_application.py` initializes a fresh store and activates already packaged components. |
+| Temporary Staging (CD Phase 2A) | Verified candidate pulled from GHCR by immutable digest | Shared base and packaged-application overlay + `docker/devops/environments/staging/compose.yml` + `scripts/staging.py`; fresh database, disposable WordPress storage, temporary credentials and random loopback ports. |
 
 The application verification path deliberately avoids the ordinary `wp-data`
 bind mount: an old WordPress directory could hide the files in the newly built
@@ -199,15 +229,20 @@ credentials. It attempts cleanup even if verification fails.
 
 ```mermaid
 flowchart LR
-    A[Root Dockerfile] --> B[Optional QA runner image]
+    A[QA Dockerfile] --> B[Optional QA runner image]
     C[Application Dockerfile] --> D[WooCommerce application image]
     D --> E[Base Compose plus verification overlay]
     E --> F[Isolated application and database]
     F --> G[Readiness and integrity verification]
 ```
 
-Only the application image is intended for future Staging/Production promotion.
-Neither the QA runner nor the test database is packaged into it. See
+Phase 2A now deploys the exact published application digest to temporary
+Staging. The Staging stack is isolated and teardown is attempted after
+verification or ordinary failure; it is not the ordinary local
+test stack. Staging release suites and Production promotion are future work.
+Neither the QA runner nor the test database is packaged into the application
+image. See the [Staging deployment guide](README_CONTINUOUS_DELIVERY.md#phase-2a-deployment-foundation)
+for local rehearsal and remote acceptance, and the
 [Application image job](README_CI_ARCHITECTURE.md#what-is-application-image)
 and the [Continuous Delivery Guide](README_CONTINUOUS_DELIVERY.md) for registry
 publication and inspection.
@@ -546,9 +581,10 @@ baseline product images without creating duplicate baseline products.
 | Question | Answer |
 |---|---|
 | Does `docker compose up` build an image? | Not for the ordinary base stack — it uses official prebuilt images. The separate application verification path uses an already built custom application image. |
-| Is the `Dockerfile` required for local test runs? | No — by default, pytest runs on the host against the Dockerized WordPress instance (`API_ENV=test`) |
-| When *is* the `Dockerfile` used? | When running tests inside a container (`API_ENV=docker`). The current GitHub Actions workflow runs pytest on the hosted runner and does not build this image. |
-| Do I need `.dockerignore` for local test runs? | No — only relevant when the `Dockerfile` image is actually built |
+| Is the QA Dockerfile required for ordinary local test runs? | No — by default, pytest runs on the host against the Dockerized WordPress instance (`API_ENV=test`). |
+| When is `docker/qa/Dockerfile` used? | When running tests inside a container (`API_ENV=docker`). Ordinary GitHub Actions pytest runs directly on the hosted runner. |
+| When is `docker/dev/application/Dockerfile` used? | Selected PR application builds and post-merge candidate builds. Staging pulls the verified candidate rather than rebuilding it. |
+| Do I need `.dockerignore` for ordinary host pytest? | Not for host execution; retain it for the QA image build. The independent application build uses its own allowlist. |
 
 ---
 
@@ -714,7 +750,7 @@ This is an additional execution option. It is not necessary for every test chang
 
 #### How it works
 
-1. For the default stack, build the runner from the project's `Dockerfile` before the first run and after its inputs change. A named stack builds automatically.
+1. For the default stack, build the runner from the project's `docker/qa/Dockerfile` with `docker build -f docker/qa/Dockerfile -t ecommerceapi-test-runner .` before the first run and after its inputs change. A named stack builds automatically.
 2. By default, `make test-docker` uses managed mode: it starts the WooCommerce infrastructure and provisions WordPress, plugins, credentials and test data.
 3. Alternatively, `DOCKER_INFRA=reuse` requires an already running, provisioned Compose stack and leaves it running after the tests.
 4. The target starts a temporary test-runner container on the active Compose network.
@@ -1170,7 +1206,7 @@ The key principle is to maintain **one shared framework and one test suite**, in
 
 - **Image** — a blueprint (e.g. a versioned MySQL or WordPress image)
 - **Container** — a running instance of an image
-- **Dockerfile** — instructions for building a custom image (root: QA runner; `docker/application/Dockerfile`: packaged application; MySQL remains separate)
+- **Dockerfile** — instructions for building a custom image (docker/qa: QA runner; `docker/dev/application/Dockerfile`: packaged application; MySQL remains separate)
 - **docker-compose** — orchestrates multiple containers as one stack
 
 ---
