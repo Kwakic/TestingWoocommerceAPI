@@ -63,7 +63,7 @@ PowerShell syntax, see the project [README](../../README.md).
 |---|---|
 | Docker-backed local development (host pytest) | Run `make run` for first-time setup. When the Compose services are running, use `make test` for the full suite or `API_ENV=test pytest -m "orders and smoke" -n auto` for a focused selection. |
 | Existing WAMP site | Copy `.env.wamp.example` to `.env.wamp`, add the WAMP REST and DB settings, then run `API_ENV=local pytest -m orders -n auto`. WAMP currently supports REST tests only. |
-| Dockerized test runner | For the default stack, build with `docker build -t ecommerceapi-test-runner .` before the first run and after image inputs change. Named stacks build automatically. Use `make test-docker` (managed lifecycle) or `make test-docker DOCKER_INFRA=reuse` (keep an existing provisioned stack running). Forward a pytest selection with `PYTEST_ARGS='-m "orders and smoke" -n auto'`. |
+| Dockerized test runner | For the default stack, build with `docker build -f docker/qa/Dockerfile -t ecommerceapi-test-runner .` before the first run and after image inputs change. Named stacks build automatically. Use `make test-docker` (managed lifecycle) or `make test-docker DOCKER_INFRA=reuse` (keep an existing provisioned stack running). Forward a pytest selection with `PYTEST_ARGS='-m "orders and smoke" -n auto'`. |
 | GitHub Actions | Pull requests and pushes trigger configured workflows. For a manual run, open **Actions**, select a workflow that supports manual execution, then choose **Run workflow**. CI supplies `API_ENV=ci` and its own credentials. |
 
 For PowerShell syntax and more detail about each mode, see the project
@@ -267,7 +267,7 @@ GraphQL and served-file integrity. This is not a pytest suite and does not use
 From the repository root with Docker Desktop running (Git Bash):
 
 ```bash
-docker build --platform linux/amd64 --tag wc-local:check docker/application
+docker build --platform linux/amd64 --tag wc-local:check docker/dev/application
 python scripts/verify_application.py wc-local:check
 ```
 

@@ -13,6 +13,7 @@ TestEcommerceAPI (Root)
 ├── 🔧 EcommerceAPI/                  ← Shared Framework Package
 ├── 🧪 tests/                         ← Domain-Driven Test Suites
 ├── 📊 reports/                       ← Test Results & Artifacts
+├── 🐳 docker/                        ← DEV, QA, shared infrastructure & DevOps
 ├── ⚙️  .github/                      ← CI/CD & GitHub Actions
 ├── 🛠️  scripts/                      ← Utility Scripts
 ├── 📦 Root Config Files              ← Project Configuration
@@ -46,6 +47,9 @@ Your **single source of truth** for learning the framework.
 | [Authentication Guide](../framework/README_AUTHENTICATION.md) | Service identities, supported strategies, fixtures and negative controls |
 | [Plugins Reference](../framework/README_PLUGINS_REFERENCE.md) | Understanding fixtures & plugin system |
 | [CI Architecture](../ci/README_CI_ARCHITECTURE.md) | Understanding workflows & pipelines |
+| [Docker Infrastructure](../ci/README_DOCKER_INFRASTRUCTURE.md) | Application and QA images, Compose ownership and environment lifecycle |
+| [Continuous Delivery](../ci/README_CONTINUOUS_DELIVERY.md) | Immutable candidates, GHCR and temporary Staging |
+| [QA Release Assessment](../ci/README_QA_RELEASE_ASSESSMENT.md) | Evaluate deployment evidence, customer risk and release recommendations |
 | [Test Execution Guide](../getting-started/README_TEST_EXECUTION_GUIDE.md) | Local, Docker and CI test commands |
 | [Allure Reporting](../ci/README_ALLURE.md) | History, publication and recovery |
 | [GitHub Production Settings](../ci/README_GITHUB_PRODUCTION_SETTINGS.md) | Branch protection and review policy |
@@ -136,7 +140,10 @@ tests/
 │   ├── security/             ← Authentication and permission checks
 │   └── unit_tests/           ← Isolated framework and CI logic
 │       ├── test_data_infrastructure/
+│       ├── test_application_candidate.py
 │       ├── test_async_transport.py
+│       ├── test_docker_hub.py
+│       ├── test_httpx_errors.py
 │       ├── test_httpx_network_policy.py
 │       ├── test_httpx_sync.py
 │       ├── test_sync_transport_contracts.py
@@ -146,6 +153,7 @@ tests/
 │       ├── test_portal_publication.py
 │       ├── test_pr_impact.py
 │       ├── test_pr_quality_gate.py
+│       ├── test_staging_deployment.py
 │       ├── test_team_ownership.py
 │       └── ...
 ├── ui/
@@ -257,6 +265,61 @@ reports/
 
 ---
 
+## 🐳 **docker/** — Application, QA & Deployment Infrastructure
+
+Docker files are grouped by engineering responsibility. The two images are
+independent: Development packages the application under test; QA packages the
+optional test runner. Docker Compose orchestrates the application, MySQL and
+WP-CLI as separate services.
+
+### Structure
+
+```text
+docker/
+├── dev/
+│   └── application/         ← Independent application build context
+│       ├── .dockerignore    ← Allowlist of application build inputs
+│       ├── Dockerfile       ← WooCommerce application image
+│       ├── package.sh       ← Download and verify packaged components
+│       └── versions.env     ← Pinned versions and checksums
+├── devops/
+│   └── environments/
+│       └── staging/
+│           └── compose.yml  ← Staging-only infrastructure differences
+├── qa/
+│   └── Dockerfile           ← Optional Python/pytest/HTTPX/Playwright runner
+└── shared/
+    ├── compose.application.yml ← Overlay for an already packaged application
+    └── compose.wp.yml          ← Shared WordPress, MySQL and WP-CLI services
+```
+
+| Responsibility | Where to work |
+|---|---|
+| DEV — Application packaging | `docker/dev/application/` |
+| QA/SDET — Test runner packaging | `docker/qa/Dockerfile`; the build context is the repository root |
+| Shared — Service definitions and packaged-image overlay | `docker/shared/`; changes affect multiple consumers |
+| DevOps — Environment-specific deployment and lifecycle | `docker/devops/environments/`, `scripts/staging.py` and the CD workflow |
+
+These are engineering review boundaries, not new GitHub CODEOWNERS rules.
+The root `docker-compose.wp.yml` remains the stable entry point for Make,
+local scripts and ordinary CI. It delegates to the shared service definitions
+rather than duplicating them.
+
+### 📝 When to Edit
+
+- **Upgrade or package application components?** → Review `docker/dev/application/versions.env`, `package.sh` and `Dockerfile`.
+- **Change the test runner image?** → Edit `docker/qa/Dockerfile` and review the root `.dockerignore`.
+- **Change services used across environments?** → Review `docker/shared/compose.wp.yml` and its consumers.
+- **Change isolated packaged-application verification?** → Review `docker/shared/compose.application.yml` and `scripts/verify_application.py`.
+- **Change Staging-specific settings or lifecycle?** → Review `docker/devops/environments/staging/compose.yml` and `scripts/staging.py`. Do not change the ordinary local bootstrap to provision Staging.
+
+### 📖 Read Also
+
+- [Docker Infrastructure Guide](../ci/README_DOCKER_INFRASTRUCTURE.md#docker-ownership-and-build-contexts)
+- [Phase 2A Deployment Foundation](../ci/README_CONTINUOUS_DELIVERY.md#phase-2a-deployment-foundation)
+
+---
+
 ## ⚙️ **.github/** — CI/CD & GitHub Actions
 
 Automation, workflows, and GitHub-specific configuration.
@@ -279,11 +342,16 @@ Automation, workflows, and GitHub-specific configuration.
 │   ├── generate_codeowners.py          ← Ownership rules
 │   ├── generate_matrix.py              ← Entity matrix
 │   ├── ci_static_checks.py             ← Run repository hooks on a clean CI checkout
+│   ├── docker_hub.py                   ← Docker Hub authentication and bounded retries
+│   ├── public_image.py                 ← Review public application image contents and metadata
+│   ├── publish_candidate.py           ← Publish a verified candidate to GHCR
+│   ├── validate_candidate.py          ← Validate manifest and pull immutable candidate
 │   ├── pr_impact.py                    ← PR change-impact selection
 │   ├── pr_quality_gate.py              ← Required PR check aggregation
 │   └── summarize_execution.py          ← Execution summaries
 ├── workflows/
 │   ├── pr-validation.yml              ← Central PR Quality Gate
+│   ├── continuous-delivery.yml         ← Candidate publication and temporary Staging
 │   ├── preflight.yml                  ← Standalone Unit + Preflight
 │   ├── smoke.yml                      ← Operational Smoke
 │   ├── integration.yml                ← Operational Integration
@@ -302,17 +370,32 @@ Automation, workflows, and GitHub-specific configuration.
 
 Test workflows produce raw evidence and downloadable HTML independently. Only the publisher updates `gh-pages`; it restores history, handles source attempts and commits the site atomically. GitHub manages the separate Pages deployment. See the [Allure Reporting Guide](../ci/README_ALLURE.md#publication-order-and-retention).
 
+### CI/CD delivery status
+
+| Stage | Responsibility | Status |
+|---|---|---|
+| CI — PR validation | Validate changes before merging, including selected application builds | Implemented |
+| CD Phase 1 — candidate publication | Build from `main`, verify, publish to GHCR and save the immutable digest in `candidate.json` | Implemented |
+| CD Phase 2A — deployment foundation | Retrieve the successful publisher attempt, validate and pull the same digest, deploy and verify temporary Staging, then attempt cleanup | Implemented; remote Actions validation pending for this change |
+| CD Phase 2B — release validation | Run Staging release suites and assess release evidence | Planned |
+| Production | Release approval and promotion of the validated digest, smoke, monitoring and rollback | Planned |
+
+Existing independent post-merge test workflows are preserved; Phase 2A
+does not run the Staging release suites or approve a Production release.
+
 ### 📝 When to Edit
 
 - **Add new test pipeline?** → Create `workflows/new-test-type.yml`
 - **Modify CI environment?** → Edit `actions/configure-ci-env/action.yml`
-- **Update Docker setup?** → Edit `actions/setup-woocommerce/action.yml`
+- **Update ordinary CI Docker setup?** → Review `actions/setup-woocommerce/action.yml` and `docker/shared/`.
+- **Change candidate publication or retrieval?** → Review `workflows/continuous-delivery.yml`, `scripts/publish_candidate.py`, `scripts/public_image.py` and `scripts/validate_candidate.py` (all under `.github/`).
 - **Change CI pytest workers or shared flags?** → Edit `workflows/reusable-test-runner.yml`
 - **Change public report publication?** → Review `workflows/dashboard-publisher.yml`, `portal/` and `tests/shared/unit_tests/test_portal_publication.py`.
 
 ### 📖 Read Also
 
 - [CI Architecture Guide](../ci/README_CI_ARCHITECTURE.md)
+- [Continuous Delivery Guide](../ci/README_CONTINUOUS_DELIVERY.md)
 - [Allure Reporting Guide](../ci/README_ALLURE.md)
 
 ---
@@ -327,7 +410,9 @@ scripts/
 ├── local_stack.sh                    ← Local stack configuration and lifecycle helpers
 ├── seed_test_products.sh             ← Seed UI products
 ├── seed_test_users.sh                ← Seed UI users
-├── setup.sh                          ← WordPress/WooCommerce bootstrap
+├── setup.sh                          ← Ordinary WordPress/WooCommerce bootstrap
+├── staging.py                        ← Isolated Staging deployment, verification and cleanup
+├── verify_application.py             ← Packaged application startup and integrity verification
 ├── wordpress_urls.sh                 ← WordPress URL handling and recovery
 └── write_env_credentials.sh          ← Generated credentials setup
 ```
@@ -351,8 +436,8 @@ Project-level configuration and orchestration.
 | **.env.wamp**                 | Ignored WAMP REST credentials and database settings              |
 | **.env.example**              | Docker host-based template for `.env`                            |
 | **.env.wamp.example**         | Existing WAMP REST template for `.env.wamp`                      |
-| **docker-compose.wp.yml**     | Three services: WordPress + WooCommerce plugin, MySQL, WP-CLI    |
-| **Dockerfile**                | Reusable image for local containerized tests; GitHub Actions does not use it |
+| **docker-compose.wp.yml**     | Stable Compose entry point; delegates WordPress, MySQL and WP-CLI definitions to `docker/shared/compose.wp.yml` |
+| **.dockerignore**             | Excludes files from the repository-root QA runner build context |
 | **README.md**                 | Project landing page & documentation index                      |
 | **.gitignore**                | Git ignore rules                                                |
 | **CHANGELOG.md**              | Project changelog                                               |
@@ -367,7 +452,7 @@ Project-level configuration and orchestration.
 - **Changing local test execution?** → Edit `Makefile`, `pytest.ini`, `conftest.py`
 - **Changing CI pytest workers or shared flags?** → Edit `.github/workflows/reusable-test-runner.yml`
 - **Adding environment variable?** → Edit `.env.example` & `.env`
-- **Changing Docker setup?** → Edit `docker-compose.wp.yml`
+- **Changing Docker infrastructure?** → Review the Docker ownership section above; preserve the stable root Compose entry point.
 - **Recording changes?** → Update `CHANGELOG.md`
 
 ---
@@ -381,6 +466,7 @@ Project-level configuration and orchestration.
    └── tests/{domain}/api/test_*.py              ← Write tests here
    └── tests/{domain}/data/                      ← Add test payloads
    └── tests/{domain}/conftest.py                ← Add domain fixtures
+   └── docker/qa/Dockerfile                      ← Maintain optional QA runner image
 
 📖 Read:
    └── docs/development/team-guides/README_{DOMAIN}.md  ← Team conventions
@@ -428,20 +514,39 @@ for examples and selection guidance.
    └── make install                          ← Develop mode
 ```
 
+### 👨‍💻 Developer — Application Packaging
+
+```
+📍 Workspace:
+   └── docker/dev/application/                  ← Package the application
+   └── scripts/verify_application.py             ← Verify packaged image
+
+📖 Read:
+   └── docs/ci/README_CONTINUOUS_DELIVERY.md
+   └── docs/ci/README_DOCKER_INFRASTRUCTURE.md
+```
+
+This portfolio packages an existing third-party application distribution;
+it does not develop WordPress or WooCommerce source code.
+
 ### 🔄 DevOps Engineer — CI/CD Pipeline
 
 ```
 📍 Workspace:
    └── .github/workflows/                        ← Edit pipelines
    └── .github/actions/                          ← Edit custom actions
-   └── docker-compose.wp.yml                 ← Docker config
+   └── docker/shared/                           ← Shared Compose infrastructure
+   └── docker/devops/environments/staging/       ← Staging-specific settings
+   └── scripts/staging.py                        ← Staging lifecycle
 
 📖 Read:
    └── docs/ci/README_CI_ARCHITECTURE.md
    └── docs/ci/README_DOCKER_INFRASTRUCTURE.md
+   └── docs/ci/README_CONTINUOUS_DELIVERY.md
 
 🚀 Execute:
-   └── Commit & push to trigger workflows
+   └── Push feature branch and open/update PR for CI
+   └── Merge after required checks and review for CD on main
 ```
 
 ### 🔍 Test Analyzer — Debugging Failures
@@ -462,7 +567,14 @@ for examples and selection guidance.
 
 ## 🗂️ Full Project Tree
 
-Snapshot supplied on 12 December 2026 (`tree -a --dirsfirst -L 4`). This is a depth-limited checkout snapshot, not an exhaustive Git-tracked file inventory. Generated directories such as `.venv/`, `reports/`, `wp-data/`, caches and `.git/` are excluded by the supplied command; the generated `EcommerceAPI/build/` subtree is also omitted from this guide. Local profiles (`.env`, `.env.wamp`) and IDE settings may appear, but their presence does not mean they are tracked or should be committed. Contract test files at depth five are listed separately in the async navigation table above.
+Based on the supplied checkout tree after Docker reorganization and Phase 2A
+(`tree -a --dirsfirst -L 4`). It is a depth-limited navigation snapshot, not an
+exhaustive Git-tracked inventory. Generated output, caches, virtual environments
+and the obsolete empty `docker/application/` directory are omitted. Local
+profiles (`.env`, `.env.wamp`) and IDE settings may appear, but their presence
+does not mean they are tracked or should be committed. The Staging Compose
+overlay is expanded one extra level for navigation; contract test files
+at depth five are listed separately in the async navigation table.
 
 ```text
 TestEcommerceAPI
@@ -487,13 +599,18 @@ TestEcommerceAPI
 │   │   └── style.css
 │   ├── scripts
 │   │   ├── __init__.py
+│   │   ├── ci_static_checks.py
+│   │   ├── docker_hub.py
 │   │   ├── generate_codeowners.py
 │   │   ├── generate_matrix.py
-│   │   ├── ci_static_checks.py
 │   │   ├── pr_impact.py
 │   │   ├── pr_quality_gate.py
-│   │   └── summarize_execution.py
+│   │   ├── public_image.py
+│   │   ├── publish_candidate.py
+│   │   ├── summarize_execution.py
+│   │   └── validate_candidate.py
 │   ├── workflows
+│   │   ├── continuous-delivery.yml
 │   │   ├── contract.yml
 │   │   ├── dashboard-publisher.yml
 │   │   ├── integration.yml
@@ -602,6 +719,7 @@ TestEcommerceAPI
 │   │   │   └── __init__.py
 │   │   ├── transports
 │   │   │   ├── __init__.py
+│   │   │   ├── _httpx_errors.py
 │   │   │   ├── httpx_async.py
 │   │   │   └── httpx_sync.py
 │   │   ├── utils
@@ -626,14 +744,32 @@ TestEcommerceAPI
 │   ├── README.md
 │   ├── __init__.py
 │   └── pyproject.toml
+├── docker
+│   ├── dev
+│   │   └── application
+│   │       ├── .dockerignore
+│   │       ├── Dockerfile
+│   │       ├── package.sh
+│   │       └── versions.env
+│   ├── devops
+│   │   └── environments
+│   │       └── staging
+│   │           └── compose.yml
+│   ├── qa
+│   │   └── Dockerfile
+│   └── shared
+│       ├── compose.application.yml
+│       └── compose.wp.yml
 ├── docs
 │   ├── ci
 │   │   ├── README_ALLURE.md
 │   │   ├── README_CI_ARCHITECTURE.md
+│   │   ├── README_CONTINUOUS_DELIVERY.md
 │   │   ├── README_DOCKER_INFRASTRUCTURE.md
 │   │   ├── README_ENV_AND_CI.md
 │   │   ├── README_GITHUB_PRODUCTION_SETTINGS.md
-│   │   └── README_GIT_WORKFLOW_HANDBOOK.md
+│   │   ├── README_GIT_WORKFLOW_HANDBOOK.md
+│   │   └── README_QA_RELEASE_ASSESSMENT.md
 │   ├── contributing
 │   │   ├── README_CHANGELOG_GUIDELINES.md
 │   │   ├── README_CONTRIBUTING.md
@@ -675,6 +811,8 @@ TestEcommerceAPI
 │   ├── seed_test_products.sh
 │   ├── seed_test_users.sh
 │   ├── setup.sh
+│   ├── staging.py
+│   ├── verify_application.py
 │   ├── wordpress_urls.sh
 │   └── write_env_credentials.sh
 ├── tests
@@ -786,16 +924,20 @@ TestEcommerceAPI
 │   │   │   ├── test_data_infrastructure
 │   │   │   ├── __init__.py
 │   │   │   ├── test_api_client_retries.py
+│   │   │   ├── test_application_candidate.py
 │   │   │   ├── test_async_transport.py
+│   │   │   ├── test_docker_hub.py
 │   │   │   ├── test_environment_profiles.py
 │   │   │   ├── test_execution_lock.py
 │   │   │   ├── test_execution_reporting.py
+│   │   │   ├── test_httpx_errors.py
 │   │   │   ├── test_httpx_network_policy.py
 │   │   │   ├── test_httpx_sync.py
 │   │   │   ├── test_manual_entity_selection.py
 │   │   │   ├── test_portal_publication.py
 │   │   │   ├── test_pr_impact.py
 │   │   │   ├── test_pr_quality_gate.py
+│   │   │   ├── test_staging_deployment.py
 │   │   │   ├── test_sync_transport_contracts.py
 │   │   │   ├── test_team_ownership.py
 │   │   │   └── test_wordpress_url_recovery.py
@@ -851,7 +993,6 @@ TestEcommerceAPI
 ├── .pre-commit-config.yaml
 ├── AGENTS.md
 ├── CHANGELOG.md
-├── Dockerfile
 ├── Makefile
 ├── README.md
 ├── conftest.py
@@ -860,7 +1001,7 @@ TestEcommerceAPI
 └── pytest.ini
 ```
 
-Original command totals: 106 directories, 290 files (including generated build output). The displayed tree omits the generated build subtree; the command totals are not the displayed-tree counts.
+The tree above intentionally omits generated output and the retired empty directory; deeper files are not expanded. Use the actual checkout for an exhaustive inventory.
 
 ## 💡 Key Design Principles
 
@@ -872,6 +1013,9 @@ Original command totals: 106 directories, 290 files (including generated build o
 | **Reusable Utilities** | `src/utils/` & `src/shared/` prevent duplication |
 | **Scalability** | Easy to add new domains without affecting existing ones |
 | **CI Separation** | Central PR validation, independent operational suites and serialized publication |
+| **Infrastructure Ownership** | Distinct DEV, QA, shared and DevOps responsibilities prevent duplicated service definitions |
+| **Immutable Candidates** | Staging consumes the verified GHCR digest rather than rebuilding or pulling a mutable tag |
+| **Environment Isolation** | Temporary deployments use their own storage, network and credentials and attempt cleanup |
 | **Transport Independence** | Shared contracts and response models keep HTTPX execution separate from business-domain code |
 | **Controlled Concurrency** | Async tasks overlap independent I/O within a test; pytest-xdist distributes tests across worker processes |
 
@@ -883,6 +1027,7 @@ Original command totals: 106 directories, 290 files (including generated build o
 - **Writing Tests?** → Read [Test Development Guide](../development/README_TEST_DEVELOPMENT_GUIDE.md) ⭐
 - **Extending Framework?** → Read [Plugins Reference](../framework/README_PLUGINS_REFERENCE.md)
 - **Setting Up CI?** → Read [CI Architecture](../ci/README_CI_ARCHITECTURE.md)
+- **Changing Docker or deploying a candidate?** → Read [Docker Infrastructure](../ci/README_DOCKER_INFRASTRUCTURE.md) and [Continuous Delivery](../ci/README_CONTINUOUS_DELIVERY.md)
 - **Need Full Tree?** → See [Full Project Tree](#-full-project-tree) above
 
 ---

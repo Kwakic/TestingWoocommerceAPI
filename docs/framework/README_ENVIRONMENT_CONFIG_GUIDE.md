@@ -385,6 +385,11 @@ API_HOSTS = {
 
 ---
 
+For [temporary Staging](../ci/README_CONTINUOUS_DELIVERY.md#phase-2a-deployment-foundation),
+the placeholder supplies only the route. The deployment supplies credentials
+in memory and resolves REST, GraphQL and UI to its loopback WordPress port.
+Setting `API_ENV=staging` alone cannot start a stack or select a remote host.
+
 ## Four execution scenarios
 
 `API_ENV` selects the endpoint topology. The profile dotenv file supplies the

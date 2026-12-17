@@ -39,6 +39,8 @@ Those belong in runtime_config.py.
 from __future__ import annotations
 
 import os
+import re
+from urllib.parse import urlsplit
 import importlib
 from pathlib import Path
 from functools import lru_cache
@@ -245,9 +247,22 @@ def local_stack_url(profile: str, url: str) -> str:
     The `test` profile maps REST, GraphQL and browser routes to localhost:8080.
     A named stack can publish WordPress on a different WP_PORT. For example,
     WP_PORT=8081 changes http://localhost:8080/graphql to http://localhost:8081/graphql.
-    The route stays the same. An unset port keeps the mapped URL. Other profiles
-    use their own addresses, including the internal wordpress hostname in Docker.
+    Staging keeps only the configured route. Its origin must come from the
+    disposable project's loopback port, never a placeholder or checkout default.
     """
+    if profile == "staging":
+        port = os.getenv("WP_PORT", "")
+        if not (
+            re.fullmatch(
+                r"wc-staging-[0-9a-f]{20}", os.getenv("COMPOSE_PROJECT_NAME", "")
+            )
+            and re.fullmatch(r"[0-9]{1,5}", port)
+            and 1 <= int(port) <= 65535
+        ):
+            raise RuntimeError(
+                "Staging requires the deployed project and WordPress port"
+            )
+        return f"http://127.0.0.1:{port}{urlsplit(url).path}"
     if profile == "test" and (port := os.getenv("WP_PORT")):
         return url.replace("http://localhost:8080/", f"http://localhost:{port}/", 1)
     return url

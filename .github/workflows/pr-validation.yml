@@ -147,8 +147,8 @@ jobs:
   # No registry publication here. The main-branch candidate workflow publishes.
   # See docs/ci/README_CI_ARCHITECTURE.md (What is Application image?).
   # Wait for impact analysis, Static, Unit and offline Preflight to succeed.
-  # Build the actual WooCommerce application using docker/application/Dockerfile
-  # with the wc-pr:<PR merge SHA> tag, not the root QA runner Dockerfile.
+  # Build the actual WooCommerce application using docker/dev/application/Dockerfile
+  # with the wc-pr:<PR merge SHA> tag, not the QA runner Dockerfile.
   # verify_application.py starts the packaged image with a fresh MySQL stack,
   # activates bundled plugins without downloading replacements, verifies
   # startup and served checksums, and attempts cleanup on ordinary failure.
@@ -174,7 +174,7 @@ jobs:
         env:
           DOCKERHUB_USERNAME: ${{ github.actor != 'dependabot[bot]' && (github.event_name != 'pull_request' || (github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.user.login != 'dependabot[bot]')) && secrets.DOCKERHUB_USERNAME || '' }}
           DOCKERHUB_TOKEN: ${{ github.actor != 'dependabot[bot]' && (github.event_name != 'pull_request' || (github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.user.login != 'dependabot[bot]')) && secrets.DOCKERHUB_TOKEN || '' }}
-        run: python3 .github/scripts/docker_hub.py docker build --platform linux/amd64 --tag "wc-pr:$GITHUB_SHA" docker/application
+        run: python3 .github/scripts/docker_hub.py docker build --platform linux/amd64 --tag "wc-pr:$GITHUB_SHA" docker/dev/application
       - name: Verify application readiness
         run: python3 scripts/verify_application.py "wc-pr:$GITHUB_SHA"
 

@@ -109,6 +109,9 @@ flowchart TD
     M --> A2[CD Phase 1 - build and verify release candidate]
     A2 --> A3[Publish to GHCR under configured visibility policy]
     A3 --> A4[Save candidate.json with immutable digest]
+    A4 --> A5[Phase 2A - retrieve and validate exact candidate]
+    A5 --> A6[Deploy and verify temporary Staging]
+    A6 --> A7[Clean up Staging]
 ```
 
 Each live pytest job provisions its own temporary WooCommerce stack and checks
@@ -129,10 +132,13 @@ them rather than developing their source code.
 
 Two independent Dockerfiles are maintained:
 
-- **[`docker/application/Dockerfile`](./docker/application/Dockerfile) — Application image (DEV):**
+See [Docker ownership and build contexts](./docs/ci/README_DOCKER_INFRASTRUCTURE.md#docker-ownership-and-build-contexts)
+for the DEV, QA, shared infrastructure and DevOps responsibilities and build commands.
+
+- **[`docker/dev/application/Dockerfile`](./docker/dev/application/Dockerfile) — Application image (DEV):**
   packages PHP, Apache, WordPress, WooCommerce, GraphQL plugins and themes.
   MySQL runs as a separate service.
-- **[`Dockerfile`](./Dockerfile) — QA runner image (QA/SDET):**
+- **[`docker/qa/Dockerfile`](./docker/qa/Dockerfile) — QA runner image (QA/SDET):**
   packages Python, pytest, HTTPX, Playwright and the automation framework
   for optional containerized test execution. Ordinary CI pytest jobs run
   directly on GitHub-hosted runners.
@@ -155,7 +161,7 @@ temporary infrastructure on success or failure.
 
 This job is not a pytest suite selected by the `pr` marker. Its build and
 readiness results are enforced through the PR Quality Gate whenever the
-application check is required. In Phase 1, the ordinary Smoke, Contract and
+application check is required. The ordinary Smoke, Contract and
 Integration jobs still use their existing independently provisioned stacks;
 they do not consume the newly built PR image.
 
@@ -200,7 +206,7 @@ checks for every node.
 
 ### Registry and release artifact configuration
 
-The publishing step currently sets:
+Both jobs share the workflow visibility policy:
 
 ```yaml
 GHCR_CANDIDATE_PACKAGE: testingwoocommerceapi-woocommerce-candidate
@@ -242,20 +248,23 @@ are separate from the built-in GitHub token used to publish the artifact.
 A successful publication does not establish that independent post-merge tests
 passed or that the image has release approval. Complete the
 [Phase 1 acceptance checklist](./docs/ci/README_CONTINUOUS_DELIVERY.md#phase-1-acceptance-checklist)
-before beginning Staging.
+and the [Phase 2A acceptance checklist](./docs/ci/README_CONTINUOUS_DELIVERY.md#phase-2a-acceptance-checklist) before beginning Phase 2B.
 
 Use the [Git Bash verification walkthrough](./docs/ci/README_CONTINUOUS_DELIVERY.md#verify-a-candidate-in-git-bash)
 to check the manifest, inspect a digest-only image and run the disposable startup check.
-For the planned deployment, see [how the components interact](./docs/ci/README_CONTINUOUS_DELIVERY.md#how-the-components-will-interact-in-staging)
+For Staging, see [how the components interact](./docs/ci/README_CONTINUOUS_DELIVERY.md#how-the-components-will-interact-in-staging)
 and the [Phase 2 architecture](./docs/ci/README_CONTINUOUS_DELIVERY.md#phase-2-architecture).
 Follow the [six-step QA release assessment](./docs/ci/README_QA_RELEASE_ASSESSMENT.md)
 to verify what was tested and explain when a single checkout failure should block promotion.
 
-**Phase 1 ends at packaging and candidate publication.** Future CD phases will
-deploy the exact published digest to Staging, validate it with the QA framework,
-and promote the same artifact to simulated Production after the Release Quality
-Gate and approval, without rebuilding between environments. Production-safe
-Smoke, monitoring and rollback are also future phases.
+### CD Phase 2A — Temporary Staging deployment
+
+**[Phase 2A](./docs/ci/README_CONTINUOUS_DELIVERY.md#phase-2a-deployment-foundation)**
+pulls the published digest on a fresh runner, starts a temporary Staging shop,
+checks identity and access, then attempts to remove the stack. Before merging,
+configure the GitHub environment `staging` to allow only `main`. Remote GitHub
+Actions validation of Phase 2A is pending for this change. Staging release
+suites (Phase 2B), approval and Production promotion remain future work.
 
 📚 See the [Continuous Delivery Guide](./docs/ci/README_CONTINUOUS_DELIVERY.md)
 for implementation details, local builds, artifact inspection and release

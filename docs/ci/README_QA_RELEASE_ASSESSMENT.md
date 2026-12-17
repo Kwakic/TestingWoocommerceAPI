@@ -11,10 +11,9 @@ image and a small file called `candidate.json` that identifies it. Follow the
 to retrieve the image and start a disposable shop. The verifier removes that
 shop when it finishes. Existing post-merge suites run independently.
 
-**What comes later.** The [planned Staging workflow](README_CONTINUOUS_DELIVERY.md#phase-2-architecture)
-will deploy the candidate and run release tests against it. The Staging checks
-and example results below describe how to assess that deployment. There is
-no live Staging target or Staging pytest command in Phase 1.
+Use the [Phase 2A rehearsal](README_CONTINUOUS_DELIVERY.md#local-rehearsal-in-git-bash)
+to keep a disposable shop running for inspection. Staging pytest suites are
+planned for Phase 2B. The example release results below are illustrative.
 
 ## Step 1 — Validate deployment identity
 
@@ -28,7 +27,7 @@ A tag can move to another image.
 | Compare | What must match |
 |---|---|
 | Actions summary and `candidate.json` | Repository, full commit, run ID, attempt and complete image reference. Check `status` is `candidate` and visibility matches policy. |
-| Manifest and [version file](../../docker/application/versions.env) at that commit | WordPress, theme and all three plugin versions |
+| Manifest and [version file](../../docker/dev/application/versions.env) at that commit | WordPress, theme and all three plugin versions |
 | Downloaded image and manifest | The exact `image` appears in `RepoDigests`. The source and revision labels identify the expected repository and commit. |
 | Future Staging deployment and test run | The running application uses the expected image and the tests target that deployment's URL. Record the deployment ID and environment. |
 

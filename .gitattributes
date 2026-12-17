@@ -47,7 +47,7 @@
 *.sh     text eol=lf
 .env.example text eol=lf
 Dockerfile text eol=lf
-docker/application/versions.env text eol=lf
+docker/dev/application/versions.env text eol=lf
 
 # # Refresh the file to apply the .gitattributes rules
   #git add --renormalize .gitlab-dummy_ci.yml

@@ -1,5 +1,5 @@
 # The digest pins PHP, Apache, WordPress and the bundled Twenty Twenty-Four theme.
-# Build with docker/application as the entire context, separate from the QA image.
+# Build with docker/dev/application as the entire context, separate from the QA image.
 FROM wordpress:6.8-php8.2-apache@sha256:1e6215749283955d5c9ffea6c297651ed23cdfdbb91677ad7abd705b2682f2cf
 
 COPY versions.env package.sh /opt/application/

@@ -41,7 +41,9 @@ def destination(repo: str) -> tuple[str, str]:
     return package, expected
 
 
-def require_visibility(url: str, token: str, expected: str) -> None:
+def require_visibility(
+    url: str, token: str, expected: str, *, access_hint: str = ACCESS_HINT
+) -> None:
     """Fail closed on missing, inaccessible or mismatched package metadata."""
     request = Request(url, headers={"Authorization": f"Bearer {token}"})
     try:
@@ -54,7 +56,7 @@ def require_visibility(url: str, token: str, expected: str) -> None:
             ) from None
         if exc.code == 403:
             raise PublicationError(
-                f"Package metadata authorization failed (403). {ACCESS_HINT}"
+                f"Package metadata authorization failed (403). {access_hint}"
             ) from None
         raise PublicationError(
             f"Cannot verify package visibility (HTTP {exc.code}). "
@@ -76,7 +78,11 @@ def require_visibility(url: str, token: str, expected: str) -> None:
 
 
 def docker_command(
-    docker: list[str], stage: str, *args: str, stdin: str | None = None
+    docker: list[str],
+    stage: str,
+    *args: str,
+    stdin: str | None = None,
+    access_hint: str = ACCESS_HINT,
 ) -> str:
     """Run Docker without echoing credentials, daemon diagnostics or registry responses."""
     print(stage, flush=True)
@@ -96,7 +102,7 @@ def docker_command(
     if re.search(r"\b(unauthorized|authentication required|401)\b", diagnostic):
         reason = "Registry authentication failed. Check the job token and GitHub actor."
     elif re.search(r"\b(denied|forbidden|insufficient_scope|403)\b", diagnostic):
-        reason = f"Registry authorization denied. {ACCESS_HINT}"
+        reason = f"Registry authorization denied. {access_hint}"
     else:
         reason = f"Docker exited with code {result.returncode}. Check Docker and registry availability."
     raise PublicationError(f"{stage} failed. {reason}")
@@ -203,7 +209,7 @@ def main() -> None:
                 "Registry image differs from the verified local image"
             )
 
-    versions = Path("docker/application/versions.env").read_text(encoding="utf-8")
+    versions = Path("docker/dev/application/versions.env").read_text(encoding="utf-8")
     manifest = {
         "status": "candidate",
         "visibility": expected,
@@ -221,6 +227,11 @@ def main() -> None:
     Path("candidate.json").write_text(
         json.dumps(manifest, indent=2) + "\n", encoding="utf-8"
     )
+    # Bind the downstream job to this publication, including on a failed-job
+    # rerun where the consumer's GITHUB_RUN_ATTEMPT may have increased.
+    if output := os.getenv("GITHUB_OUTPUT"):
+        with open(output, "a", encoding="utf-8") as stream:
+            stream.write(f"digest={digest}\nattempt={attempt}\n")
     with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as summary:
         summary.write(
             f"## WooCommerce candidate only\n\nCommit `{sha}`\n\n`{reference}`\n"

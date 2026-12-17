@@ -1,0 +1,25 @@
+# Only Staging differences. The shared overlay supplies the candidate,
+# pinned helper images, random passwords and disposable WordPress storage.
+services:
+  db:
+    environment:
+      MYSQL_DATABASE: wc_staging
+      MYSQL_USER: staging
+    volumes:
+      - staging_db:/var/lib/mysql
+  wordpress:
+    environment: &staging-db
+      WORDPRESS_DB_NAME: wc_staging
+      WORDPRESS_DB_USER: staging
+  wpcli:
+    environment: *staging-db
+
+volumes:
+  staging_db:
+
+# The host-side QA client needs published ports. Docker suppresses those
+# bindings on an internal-only bridge. Keep ingress restricted to loopback
+# and retain WP_HTTP_BLOCK_EXTERNAL from the shared application overlay.
+networks:
+  default:
+    internal: false

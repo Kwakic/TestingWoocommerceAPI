@@ -191,7 +191,7 @@ The Dockerfile copies source into the image. An existing image does not automati
 - **Default stack:** explicitly build the runner before the first run and after changes to its inputs:
 
   ```bash
-  docker build -t ecommerceapi-test-runner .
+  docker build -f docker/qa/Dockerfile -t ecommerceapi-test-runner .
   ```
 
 - **Named stack:** configure the checkout's stack, then use `make test-docker`. The named runner builds from its own checkout, as documented in the [Git Worktree Guide](../contributing/README_GIT_WORKTREE_GUIDE.md). Do not manually use a shared mutable image tag for two concurrent branches.

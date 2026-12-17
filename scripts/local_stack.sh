@@ -171,7 +171,7 @@ export STACK_RUNNER_IMAGE=ecommerceapi-test-runner
 # The default stack uses the developer's prebuilt image. Named stacks build
 # from this checkout and run by image ID so concurrent builds use their own code.
 if [[ $1 == test-docker && $COMPOSE_PROJECT_NAME != "$default_project" ]]; then
-    docker build --iidfile "$lock/runner.iid" -t "ecommerceapi-test-runner:$COMPOSE_PROJECT_NAME" .
+    docker build -f docker/qa/Dockerfile --iidfile "$lock/runner.iid" -t "ecommerceapi-test-runner:$COMPOSE_PROJECT_NAME" .
     STACK_RUNNER_IMAGE=$(cat "$lock/runner.iid")
 fi
 shift
