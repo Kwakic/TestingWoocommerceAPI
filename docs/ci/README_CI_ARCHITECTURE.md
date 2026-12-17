@@ -58,7 +58,9 @@ flowchart TD
     R --> M[Meet branch rules and merge to main]
     G --> M
     M --> P[Post-merge Smoke, full Integration, shared Contract and UI]
-    M --> A2[Build and verify private WooCommerce candidate]
+    M --> A2[Build and verify WooCommerce candidate]
+    A2 --> A3[Publish to GHCR under configured visibility policy]
+    A3 --> A4[Save candidate.json with immutable digest]
 ```
 
 **Before live validation**, the runner prepares public Docker Hub images with
@@ -66,7 +68,7 @@ isolated credentials and bounded retries. The [Docker Hub setup and troubleshoot
 guide](README_DOCKER_INFRASTRUCTURE.md#docker-hub-access-in-ci) covers the optional
 read-only secrets and the anonymous fork path. Pull or provisioning failures
 leave pytest unstarted and still block mandatory jobs at the PR Quality Gate.
-Private GHCR publication happens separately on `main`.
+Public GHCR candidate publication happens separately on `main`.
 
 **Inside each live pytest job** the runner provisions a temporary Docker stack, checks
 MySQL, WooCommerce REST and GraphQL readiness, runs pytest, uploads diagnostics
@@ -85,7 +87,11 @@ The conditional **Application image** job starts the newly built shop in an
 isolated stack. Its checks exercise the package without installing replacement
 plugins. On pushes to `main`, candidate packaging runs alongside the existing
 workflows. See the [Continuous Delivery guide](README_CONTINUOUS_DELIVERY.md)
-for the selection rules, private registry setup and inspection walkthrough.
+for the selection rules, public and private registry setup and inspection walkthrough.
+The [candidate publication flow](README_CONTINUOUS_DELIVERY.md#candidate-publication-flow)
+expands the post-merge job, including the public-image review, both visibility
+checks and pull-by-digest verification. None of those post-merge steps belongs
+to the PR Quality Gate.
 
 ## Run an entity suite on demand
 
@@ -415,17 +421,19 @@ for the selection policy.
 
 ### What does it execute?
 
-These are the two execution steps in the workflow:
+These are the two execution steps in the workflow (the conditional Docker Hub
+secret environment is omitted here for readability):
 
 ```yaml
 - name: Build application image
-  run: docker build --platform linux/amd64 --tag "wc-pr:$GITHUB_SHA" docker/application
+  run: python3 .github/scripts/docker_hub.py docker build --platform linux/amd64 --tag "wc-pr:$GITHUB_SHA" docker/application
 - name: Verify application readiness
   run: python3 scripts/verify_application.py "wc-pr:$GITHUB_SHA"
 ```
 
-The first command uses `docker/application/` as the build context and its
-Dockerfile as the application packaging recipe. `GITHUB_SHA` identifies the
+The first command invokes the [Docker Hub helper](../../.github/scripts/docker_hub.py)
+to build with isolated registry authentication and bounded retries. It uses
+`docker/application/` as the context and its Dockerfile as the packaging recipe. `GITHUB_SHA` identifies the
 revision checked out for the PR workflow (normally the temporary merge commit).
 The result is a runner-local Linux AMD64 application image, not the QA runner.
 
@@ -472,9 +480,13 @@ not full business-functional validation or a security certification.
 
 The PR image is temporary, remains on the runner and is not published to GHCR.
 After merging, `continuous-delivery.yml` builds a separate candidate from the
-merged commit, verifies it, publishes it privately to GHCR and records its
-immutable digest in `candidate.json`. The main candidate is not yet a
-Production-approved release. See the [Phase 1 acceptance checklist](README_CONTINUOUS_DELIVERY.md#phase-1-acceptance-checklist)
+merged commit. The publishing step checks the configured public/private policy
+against GHCR before and after the push, checks approved image contents and metadata
+for public publication, and pulls the exact registry digest to compare image
+identities. The manifest `candidate.json` is saved as a separate Actions artifact.
+The main candidate is not yet a Production-approved release. See the
+[candidate publication flow](README_CONTINUOUS_DELIVERY.md#candidate-publication-flow)
+and [Phase 1 acceptance checklist](README_CONTINUOUS_DELIVERY.md#phase-1-acceptance-checklist)
 for the next steps.
 
 ---
@@ -2552,7 +2564,7 @@ Contract tests cover both REST and GraphQL API contracts while remaining part of
 |----------|---------|--------|
 | **manual-entity-tests.yml** | `workflow_dispatch` | On-demand entity and suite selection with run-specific reports |
 | **pr-validation.yml** | `pull_request:` to `main` | Central PR validation and `PR Quality Gate` |
-| **continuous-delivery.yml** | Push to `main` | Build and check the WooCommerce candidate, publish privately and record its digest |
+| **continuous-delivery.yml** | Push to `main` | Build and check the WooCommerce candidate, publish under the configured GHCR policy and record its digest |
 | **contract.yml** | Pull request and its configured non-PR triggers | Shared REST/GraphQL contract diagnostics; informational for merge |
 | **smoke.yml** | `push: [main]` and manual trigger | Entity and Shared Smoke validation; PR subset is owned by `pr-validation.yml` |
 | **integration.yml** | `push: [main]` and manual trigger | Broader entity Integration; PR subset is owned by `pr-validation.yml` |

@@ -19,8 +19,12 @@ repository secret is required to get started locally. Maintainers can configure
 optional `DOCKERHUB_USERNAME` and `DOCKERHUB_TOKEN` Actions secrets for trusted
 CI runs using [Docker Hub access in CI](../ci/README_DOCKER_INFRASTRUCTURE.md#docker-hub-access-in-ci).
 Fork PRs use anonymous pulls. A registry error before pytest is an infrastructure
-failure. Private [GHCR candidates](../ci/README_CONTINUOUS_DELIVERY.md#configure-github-once)
-use a separate GitHub token.
+failure. Public [GHCR candidates](../ci/README_CONTINUOUS_DELIVERY.md#configure-github-once)
+can be pulled anonymously. Publishing uses the built-in GitHub token. A private
+enterprise package requires authenticated reads. After a successful push to
+`main`, the [candidate workflow](../ci/README_CONTINUOUS_DELIVERY.md#candidate-publication-flow)
+publishes the application image and uploads its `candidate.json` manifest. The
+manifest identifies the exact image by digest; it is not deployment approval.
 
 ---
 

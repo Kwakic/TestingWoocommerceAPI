@@ -155,7 +155,7 @@ jobs:
   # Runs alongside the Smoke path, not as a prerequisite for its pytest jobs.
   # The temporary PR image is discarded with the hosted runner. After merge,
   # continuous-delivery.yml builds a candidate from main and publishes it
-  # to private GHCR with a digest recorded in candidate.json.
+  # to GHCR under its configured visibility policy with a digest recorded in candidate.json.
   # Mandatory when selected; a skip is accepted only when policy permits it.
   application:
     name: Application image

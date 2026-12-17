@@ -941,10 +941,12 @@ The project's reusable workflows and composite actions coordinate common setup, 
 #### Docker Hub access in CI
 
 Docker Hub supplies the public WordPress, WP-CLI and MySQL images. GitHub
-Container Registry (GHCR) stores the private, verified WooCommerce candidate.
+Container Registry (GHCR) stores the verified WooCommerce candidate. This portfolio
+allows public pulls. Enterprise projects can require a private package.
 The [candidate publisher](README_CONTINUOUS_DELIVERY.md#configure-github-once)
 uses its own temporary login with GitHub's built-in token. Docker Hub credentials
-grant no access to GHCR.
+grant no access to GHCR. See the [candidate publication flow](README_CONTINUOUS_DELIVERY.md#candidate-publication-flow)
+for the post-merge visibility checks, immutable digest readback and manifest upload.
 
 The [shared helper](../../.github/scripts/docker_hub.py) creates a temporary
 Docker configuration for each job. With neither secret set, public pulls are
@@ -991,7 +993,7 @@ overlay. Each job still owns its own environment.
 | Generic 429, transient network errors or selected 5xx responses | Each operation gets at most three attempts with 15 and 30 seconds of backoff. Check [Docker status](https://www.dockerstatus.com/) if it persists. |
 | Compose or MySQL startup fails after pulls | Inspect **Setup WooCommerce environment**. The store could not start and pytest has no result. |
 | Run pytest fails with assertions | Inspect JUnit and Allure for the affected tests. Registry retries never rerun pytest. |
-| Publish verified private candidate fails | Follow the [GHCR troubleshooting guide](README_CONTINUOUS_DELIVERY.md#troubleshoot-a-failed-publication). |
+| Publish verified candidate fails | Follow the [GHCR troubleshooting guide](README_CONTINUOUS_DELIVERY.md#troubleshoot-a-failed-publication). |
 
 [GitHub documents an exemption for hosted public pulls](https://docs.github.com/en/actions/reference/limits#docker-hubs-rate-limit-for-github-actions).
 [Docker Hub also enforces IP-based abuse controls](https://docs.docker.com/docker-hub/usage/).

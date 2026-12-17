@@ -1,11 +1,37 @@
 # Continuous Delivery guide
 
+## CI vs Continuous Delivery vs Continuous Deployment
+
+### CI — Continuous Integration
+
+**Is the proposed change sufficiently validated to merge?**
+
+Developers integrate changes frequently with automated builds and checks. The
+PR Quality Gate enforces mandatory validation and GitHub separately enforces
+the configured human reviews.
+
+### CD — Continuous Delivery
+
+**The integrated application is validated and ready for Production whenever we
+approve its release.**
+
+Build, test and deployment steps can be automated, while humans retain the
+decision to release to Production. This is the target architecture for this
+project.
+
+### CD — Continuous Deployment
+
+**The validated application is automatically deployed to Production.**
+
+Once all automated release checks pass, deployment proceeds without a separate
+manual Production approval. PR code review can still be required.
+
 ## What Phase 1 delivers
 
-Continuous integration (CI) checks whether a proposed change can be merged.
-Continuous delivery (CD) prepares software for release and, in later phases,
-will verify it in deployment environments. This project packages a configured
-distribution of WordPress and WooCommerce as a **release candidate**.
+This project implements the packaging and candidate-publication foundation of
+Continuous Delivery. It packages a configured distribution of WordPress and
+WooCommerce as a **release candidate**. No Staging or Production release
+approval is implemented yet.
 
 A candidate is an image that passed its packaging checks. The workflow can
 publish one while an independent Integration test is still running or has
@@ -21,16 +47,58 @@ flowchart TD
     T --> G
     G -->|Pass plus required reviews| M[Merge to main]
     M --> C[Existing Smoke, Contract, Integration and UI workflows]
-    M --> B[Build a candidate from the merged commit]
-    B --> R[Check files, versions, REST and GraphQL]
-    R -->|Pass| H{GHCR package lookup}
-    H -->|404| I[Push README marker only]
-    I --> J{Confirmed private?}
-    H -->|Existing package| J
-    J -->|No or unknown| X[Stop before uploading application]
-    J -->|Yes| P[Push candidate, recheck visibility and pull by digest]
-    P -->|Identity verified| A[Save candidate.json in Actions]
+    M --> B[CD Phase 1 - build and verify release candidate]
+    B --> P[Publish under configured GHCR policy]
+    P --> A[Save candidate.json in Actions]
 ```
+
+### Candidate publication flow
+
+[`continuous-delivery.yml`](../../.github/workflows/continuous-delivery.yml)
+runs the **Build WooCommerce candidate** workflow on every push to `main`.
+It serializes runs so that concurrent changes do not cancel an in-progress
+publication. The following diagram expands the candidate path above.
+
+```mermaid
+flowchart TD
+    A["Push to main (including PR merge)"] --> B["Build WooCommerce application image"]
+    B --> C["Start isolated stack and verify application readiness"]
+    C --> D{"Configured GHCR visibility?"}
+    D -->|Public| E["Verify public source, image contents and metadata"]
+    D -->|Private| F{"Existing GHCR package matches policy?"}
+    D -->|Invalid| X["Block publication"]
+    E -->|Verified| F
+    E -->|Failed| X
+    F -->|Mismatch or unavailable| X
+    F -->|Match| G["Authenticate Docker to GHCR and push candidate"]
+    G --> H{"Recheck package visibility"}
+    H -->|Mismatch or unavailable| Y["Fail and investigate uploaded image"]
+    H -->|Match| I["Read push digest and pull immutable image"]
+    I --> J{"Registry and local image IDs match?"}
+    J -->|No| Z["Fail verification; no candidate manifest"]
+    J -->|Yes| K["Generate candidate.json"]
+    K --> L["Upload candidate.json to Actions artifacts"]
+```
+
+The arrows represent successful completion of each operation unless a failure
+path is shown. Any build, readiness, authentication, push, digest readback or
+manifest upload error also fails the job. A failure after pushing may leave an
+image in GHCR; it is not an accepted candidate without successful verification
+and a manifest from that run. The checks run in **one** job, not separate GitHub
+checks for every node.
+
+| Actions step | What actually happens |
+|---|---|
+| Checkout | Obtain the exact integrated source revision from `main`. |
+| Build application image | Fetch the pinned base from Docker Hub using the shared helper and build `wc-candidate:$GITHUB_SHA`. |
+| Verify application readiness | Start a temporary Compose environment; check versions, REST, GraphQL and served files; attempt cleanup. |
+| Publish verified candidate | Run `publish_candidate.py`: resolve the destination and visibility, verify reviewed public content if required, compare GHCR visibility before and after the push, retrieve the registry digest, pull by digest, compare IDs and write `candidate.json`. |
+| Save candidate manifest | Upload `candidate.json` as a 30-day Actions artifact. The application image itself remains in GHCR. |
+
+The initial marker from the earlier failed run is not a deployable WooCommerce
+candidate. Automatic package initialization has been removed; the publishing
+job requires a provisioned, accessible package. A release approval is separate
+from the decision to store an image.
 
 The [CI Architecture Guide](README_CI_ARCHITECTURE.md) explains the mandatory
 PR suites, code reviews, entity discovery and Allure history. Packaging adds
@@ -47,7 +115,7 @@ changes the tools. A WooCommerce upgrade changes the shop.
 | Optional QA image | Python, pytest, HTTPX, Playwright and framework code | [Root Dockerfile](../../Dockerfile) |
 | Database and WP-CLI | Store temporary state and initialize the site | Separate Compose services |
 | PR image | Prove packaging works before merge | Temporary runner-local tag `wc-pr:<merge-sha>` |
-| Main candidate | Identify a verified application build for later use | Private GitHub Container Registry (GHCR) |
+| Main candidate | Identify a verified application build for later use | GitHub Container Registry (GHCR), public for this portfolio |
 | Candidate manifest | Small JSON file linking the commit, run, component versions and exact image | GitHub Actions run artifact |
 
 The application build context is the [application directory](../../docker/application/).
@@ -168,59 +236,144 @@ GHCR publication. Changing GitHub package write access cannot fix that pull.
    after the defaults. The [candidate job](../../.github/workflows/continuous-delivery.yml)
    requests `contents: read` and `packages: write`. Only its publishing step
    receives the built-in `github.token` as `GH_TOKEN`. No personal token is needed.
-3. Check that the owner allows creation of private container packages. The
-   destination here is **`ghcr.io/kwakic/testingwoocommerceapi-woocommerce-candidate`**.
-   The former package `testingwoocommerceapi-woocommerce` is public. Leave it
-   untouched. GitHub documents that a public personal package cannot be made
-   private again. See [package access and visibility](https://docs.github.com/en/packages/learn-github-packages/configuring-a-packages-access-control-and-visibility).
-4. For an existing candidate package, open **Kwakic → Packages →
-   testingwoocommerceapi-woocommerce-candidate → Package settings**. Confirm
-   **Private** visibility. If access is missing, use **Manage Actions access →
-   Add repository** and grant `Kwakic/TestingWoocommerceAPI` **Write**.
-   A repository link alone does not prove that its Actions jobs have write access.
-   Keep package readers limited to the intended accounts.
+3. Open **Kwakic → Packages → testingwoocommerceapi-woocommerce-candidate →
+   Package settings**. Confirm **Public**. Under **Manage Actions access**,
+   grant **Write** to `Kwakic/TestingWoocommerceAPI` if missing. Public reads
+   do not grant writes. No change to repository defaults or new secret is needed.
 
-### Why the first push is different
+### Choose the visibility policy
 
-The [publisher](../../.github/scripts/publish_candidate.py) looks up the package
-using GitHub's API. A 404 can mean a missing package or one hidden from this
-token. It cannot establish privacy. For this case only, the workflow creates
-a tiny image containing one generic README, tagged `bootstrap-<run-id>-<attempt>`.
-The marker has no shop code, build context from the checkout or credentials.
-It uses a [single-platform push](https://docs.docker.com/reference/cli/docker/image/push/)
-so the registry can create the package in one manifest operation. The candidate
-keeps its full image and build metadata. Candidate runs queue to avoid racing
-each other during package creation.
+A registry stores images. GHCR lets each package have its own audience.
+This portfolio makes the application downloadable so reviewers can reproduce a
+build without credentials. A private package limits downloads to authorized
+readers. In both cases the immutable digest identifies exactly what was built.
+Deployment approval is a separate decision. Anyone can pull the public image,
+but pulling it gives no permission to publish or approve a release.
 
-The next lookup **must** return `private` before the application can be sent.
-An existing private package skips initialization. The publisher checks privacy
-again after the image push and compares the image pulled by digest with the
-local image that passed readiness. Only then does it write `candidate.json`.
-The workflow never deletes package versions. A bootstrap tag alone is an
-incomplete publication.
+Edit the publishing step's `env` in [continuous-delivery.yml](../../.github/workflows/continuous-delivery.yml)
+through code review. These are ordinary configuration values.
+
+```yaml
+GHCR_CANDIDATE_PACKAGE: testingwoocommerceapi-woocommerce-candidate
+GHCR_CANDIDATE_VISIBILITY: public
+```
+
+The [publisher](../../.github/scripts/publish_candidate.py) supplies `ghcr.io/<repository-owner>/`.
+Use a lowercase package name without a path, tag or digest. If omitted, the name
+defaults to `<lowercase-repository>-woocommerce-candidate` and visibility defaults
+to **private**. Empty or invalid values fail. Only an explicit `public` setting
+and a public source repository allow public publication.
+
+| Configured policy | Observed package visibility | Outcome |
+|---|---|---|
+| `public` | `public` | Continue only if public source and image review checks pass. |
+| `private` | `private` | Continue with authorized publication. |
+| Either | Different, internal, missing or unverifiable | Block; do not switch to a weaker policy. |
+
+The publication job uses the same visibility policy before and after uploading.
+The post-push check is not an atomic guarantee that settings cannot change:
+administrators must restrict who can change the package's visibility.
+
+### Provision a private enterprise package
+
+1. Ask the package administrator to reserve a separate name under the same owner.
+   Use an existing private GHCR package or publish a harmless empty image once
+   from an authorized provisioning workflow. For example, with an authenticated
+   Docker session and a new approved name, use the following in Bash.
+
+   ```bash
+   image=ghcr.io/example-org/shop-rc:bootstrap
+   printf 'FROM scratch\nLABEL purpose=bootstrap\n' | docker build --provenance=false -t "$image" -
+   docker push "$image"
+   ```
+
+2. Check **Packages → shop-rc → Package settings**. Confirm **Private**, restrict
+   readers and give only the authorized publishing repository **Write** under
+   **Manage Actions access**. Review inherited permissions and fork access.
+   GitHub warns that forks of a public repository may gain access to private
+   packages. Use a trusted private publishing repository for confidential code.
+   A public personal package cannot be converted back to private.
+   See [GitHub package access and visibility](https://docs.github.com/en/packages/learn-github-packages/configuring-a-packages-access-control-and-visibility).
+3. Set the following values together. The publisher uses the same built-in
+   token and checks for both policies. This implementation uses GHCR's metadata
+   API. Other registry providers require their own authentication and visibility checks.
+
+   ```yaml
+   GHCR_CANDIDATE_PACKAGE: shop-rc
+   GHCR_CANDIDATE_VISIBILITY: private
+   ```
+
+The workflow never creates packages intentionally, changes visibility or retries
+with weaker rules. It requires a matching GitHub API response before and after
+the push. A missing package or inaccessible metadata blocks the upload.
+A mismatch after upload blocks the manifest but cannot undo the upload.
+Limit who can change package settings and investigate any such incident immediately.
+
+### Review a public image
+
+The [public image check](../../.github/scripts/public_image.py) reads a temporary
+Docker archive before registry login. It compares SHA-256 fingerprints of the
+base layer identities, configuration (including environment and command history)
+and file paths and bytes in each of the two added layers. Only the expected
+GitHub source URL and commit labels are accepted. Timestamps can vary.
+The candidate build explicitly sets `--provenance=false --sbom=false` for both
+visibility policies so unreviewed provenance or software inventory documents
+do not accompany the image. This is a current limitation: reviewed build
+provenance, an SBOM (software bill of materials), vulnerability scanning and
+artifact signing/verification are useful future supply-chain controls.
+Matching fingerprints and image IDs do not substitute for those controls.
+Packaging removes a dependency README containing a sample RSA key in the same
+build step that extracts it. Runtime passwords and database contents stay outside
+the image.
+
+For dependency changes, inspect the upstream sources, checksums, Dockerfile,
+packaging script, resulting files and metadata in a trusted local environment.
+Build from the matching revision using the candidate build options (PowerShell,
+from the repository root, with Docker running). Then compare the fingerprints
+with the reviewed values in the script.
+
+```powershell
+$sha = git rev-parse HEAD
+docker build --provenance=false --sbom=false --platform linux/amd64 --tag wc-local:check `
+  --label "org.opencontainers.image.source=https://github.com/Kwakic/TestingWoocommerceAPI" `
+  --label "org.opencontainers.image.revision=$sha" docker/application
+python .github/scripts/public_image.py wc-local:check
+```
+
+This local inspection command checks fingerprints and returns a nonzero exit
+code on mismatch; it does not update the allowlist. CI additionally validates
+the two exact labels and requires a public source repository for a public upload.
+Review differences before updating any allowlist entry in a PR. Never approve
+an unexplained difference. The check detects changes against a trusted build.
+It cannot determine whether arbitrary new business data is safe to publish.
+Keep secrets out of build arguments, labels, archives, logs and Actions artifacts.
 
 ### Troubleshoot a failed publication
 
 Open **Actions → Build WooCommerce candidate → candidate → Set up job →
 GITHUB_TOKEN Permissions** to check the effective grant. Then inspect
-**Publish verified private candidate** and match the last stage to this table.
+**Publish verified candidate** and match the last stage to this table.
 
 | Evidence | Meaning and next check |
 |---|---|
 | Authentication failed or HTTP 401 | Check the built-in token mapping and the actor used for Docker login. Never print the token. |
-| Authorization denied, HTTP 403 or `denied` during push | Login can succeed without write access to this package. Check the effective Packages grant, owner creation policy for a new package and Manage Actions access for an existing package. |
-| Public, internal or unknown visibility | Stop. Confirm the exact destination and its visibility. A public package needs a separate private destination. |
-| HTTP 404 after initialization or publication | The job cannot confirm private visibility. Check the owner, package name and repository access before retrying. |
-| Docker failed during initialization or push | Check Docker availability and registry status. The marker push needs Docker API 1.46 or newer. A partial push can leave untagged metadata. |
+| Authorization denied, HTTP 403 or `denied` during push | Login can succeed without write access to this package. Check the effective Packages grant, and Manage Actions access for this package. |
+| Public image verification failed | Review the public build fingerprints, labels and Docker availability. Keep the upload blocked until the change is understood. |
+| Visibility mismatch or unknown | Check the configured package and expected visibility. Internal packages are unsupported. If already pushed, investigate access immediately. |
+| HTTP 404 | Verify that the package exists and that the job has access. No automatic bootstrap runs. |
+| Docker failed during push | Check Docker availability and registry status. A partial push can leave untagged metadata. |
 | Missing digest receipt, failed pull or different image IDs | There is no verified candidate. Check the exact tag and run attempt, digest and package read access. Never substitute a mutable tag. |
 | Save candidate manifest skipped | Look at the first failing step. An image or marker in Packages alone does not meet the acceptance criteria. |
 
-For example, the [first Phase 1 run](https://github.com/Kwakic/TestingWoocommerceAPI/actions/runs/49889295435/job/153745630068)
+For historical context, the [first Phase 1 run](https://github.com/Kwakic/TestingWoocommerceAPI/actions/runs/49889295435/job/153745630068)
 passed readiness. GHCR retained only a [build attestation](https://docs.docker.com/build/metadata/attestations/attestation-storage/)
 for that commit, a record describing the build. The push ended before the
 candidate tag was accepted. This explains how a package can exist with no
-tagged version. To exercise a changed publisher, use a push to `main` containing
-the fix. Rerunning the original failed commit uses its old publication code.
+tagged version. A subsequent run successfully pushed a harmless bootstrap
+marker but stopped because its package was public while the old policy required
+private. The current policy deliberately uses that public package. The marker
+is not a release candidate. Rerunning an original failed commit uses its old
+publication code; validate changes with a new push to `main` containing the fix.
 
 ## Find the exact candidate after a push to main
 
@@ -230,20 +383,20 @@ the fix. Rerunning the original failed commit uses its old publication code.
    Its `candidate.json` is retained for 30 days subject to repository limits.
    The image itself lives under **Packages → testingwoocommerceapi-woocommerce-candidate**.
 3. Compare `commit`, `run_id` and `attempt` against the Actions run. Check
-   `status` is `candidate`. The tag follows `sha-<full-commit>-<run-id>-<attempt>`.
+   `status` is `candidate` and `visibility` matches the configured policy. The tag follows `sha-<full-commit>-<run-id>-<attempt>`.
    Owner and repository names in the GHCR path are lowercase.
 4. Use the complete `image` field, for example
    `ghcr.io/kwakic/testingwoocommerceapi-woocommerce-candidate@sha256:<64-hex-digits>`. A tag can move.
    A digest identifies a particular registry manifest. The publishing job pulls
    by digest and compares its local identity with the image it checked.
 
-With Docker already authenticated for private GHCR reads, place the extracted
+Public downloads need no login. Authenticate with package read access for private downloads. Place the extracted
 manifest in your Downloads folder. In PowerShell, from the checkout matching
 the candidate commit, run the following.
 
 ```powershell
 $candidate = Get-Content -Raw "$HOME/Downloads/candidate.json" | ConvertFrom-Json
-$candidate | Format-List status, commit, tag, image
+$candidate | Format-List status, visibility, commit, run_id, attempt, tag, digest, image
 docker pull $candidate.image
 docker image inspect $candidate.image --format '{{json .Config.Labels}}'
 python scripts/verify_application.py $candidate.image
@@ -265,7 +418,9 @@ check is not evidence that registry publication has succeeded.
 - [ ] Both `Build application image` and `Verify application readiness` succeed.
 - [ ] The central `PR Quality Gate` passes and the required status check remains configured.
 - [ ] Required human/code-owner approvals and other branch rules are satisfied.
-- [ ] The candidate workflow is allowed to publish private GHCR packages.
+- [ ] The candidate workflow is authorized to write to the existing package and both policy values have been reviewed.
+- [ ] Public build inputs and fingerprints have been reviewed for secrets and private files. Both visibility policies and mismatch tests pass.
+- [ ] The explicitly configured destination exists; the bootstrap marker (if present) is not treated as a candidate.
 
 ### After merging to main
 
@@ -275,20 +430,19 @@ Open **Actions → Build WooCommerce candidate** for the merged commit.
 |---|---|
 | Build application image | A successful build tagged `wc-candidate:<main-commit-sha>`. |
 | Verify application readiness | Successful versions, REST, GraphQL and served-file checks. |
-| Publish verified private candidate | Private visibility before the application push and again after it, a successful tagged push, pull by digest and matching image IDs. |
+| Publish verified candidate | For public uploads, approved files, labels and metadata. Matching visibility before the application push and again after it, a successful tagged push, pull by digest and matching image IDs. |
 | Save candidate manifest | A downloadable `woocommerce-candidate-…` artifact containing `candidate.json`. |
 
 - [ ] The complete candidate workflow succeeds for the intended `main` commit.
-- [ ] The repository is still public. The new `testingwoocommerceapi-woocommerce-candidate` package is **Private** and contains the exact `sha-…` tag from the manifest.
+- [ ] The repository is still public. The portfolio package `testingwoocommerceapi-woocommerce-candidate` is **Public** and contains the exact `sha-…` tag from the manifest.
 - [ ] The candidate job used the built-in token with Contents read and Packages write. No repository-wide permission increase or change to the original public package was needed.
-- [ ] The manifest has `status: candidate`, the correct commit, run ID and attempt, the expected component versions and a complete `sha256` digest.
+- [ ] The manifest has `status: candidate`, the configured `visibility`, the correct commit, run ID and attempt, the expected component versions and a complete `sha256` digest.
 - [ ] Its `image` field uses the GHCR reference with `@sha256:…`, not just a tag.
 - [ ] The existing post-merge Smoke, Integration, Contract and UI workflows remain operational; investigate any failures before progressing.
 - [ ] From the matching checkout, pull the exact candidate by digest, compare its revision label with the manifest, and repeat the isolated startup verification using the commands above.
 
 Do not rebuild the image for this last check: the purpose is to prove that the
-published candidate can be retrieved and started. Authenticate Docker for
-private GHCR reads first. Do not copy tokens into the repository or logs.
+published candidate can be retrieved and started. For private GHCR reads, authenticate Docker first. Do not copy tokens into the repository or logs.
 
 If publication or digest verification fails, inspect the failing step and
 package permissions/visibility. Do not use an image version without a verified
