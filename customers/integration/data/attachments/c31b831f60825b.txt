@@ -1,0 +1,3 @@
+INFO     tests.customers.api.test_create_customer:test_create_customer.py:621 🧪 Testing customer creation with invalid email: None
+INFO     EcommerceAPI.src.clients.protocols:protocols.py:39 POST /wp-json/wc/v3/customers → HTTP 400 (0.104s)
+INFO     tests.customers.api.test_create_customer:test_create_customer.py:649 ✅ Proper error returned for payload: {} → rest_missing_callback_param: Missing parameter(s): email

@@ -171,6 +171,25 @@
           "requires_source_record": true
         }
       ]
+    },
+    {
+      "commit": "304b7d8a97a94479f7c91828efb19f31e7e85a09",
+      "source_run_id": "50405351261",
+      "run_number": 281,
+      "source_attempt": 1,
+      "published_at": "2026-12-18T22:57:52+00:00",
+      "artifacts": [
+        {
+          "id": 17274497397,
+          "name": "orders-integration-allure-results",
+          "digest": "sha256:c0e045c8d58e8ef42d6b3688fb7cc85f732778d1544a573eb1e264ec43242bcb",
+          "created_at": "2026-12-18T22:56:29Z",
+          "expired": false,
+          "job_id": 155518212401,
+          "source_attempt": 1,
+          "requires_source_record": true
+        }
+      ]
     }
   ]
 }
