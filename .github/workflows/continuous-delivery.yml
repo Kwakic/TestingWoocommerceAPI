@@ -8,7 +8,7 @@ name: Build WooCommerce candidate
 # integrated main branch.
 #
 # Publication does not constitute approval to deploy to Production.
-# Phase 2B.1 checks QA client access inside the deployment. Release suites follow later.
+# Phase 2B.2 runs the runtime check and three API suites before teardown.
 
 on:
   push:
@@ -135,7 +135,8 @@ jobs:
     needs: candidate
     environment: staging
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    # Serial suites share one shop. Leave time for teardown after a suite timeout.
+    timeout-minutes: 55
     permissions:
       contents: read
       packages: read
@@ -173,4 +174,4 @@ jobs:
       - name: Deploy, verify and clean up Staging
         env:
           STAGING_IMAGE: ${{ steps.pull.outputs.image }}
-        run: python scripts/staging.py "$STAGING_IMAGE" --validate
+        run: python scripts/staging.py "$STAGING_IMAGE" --release-api

@@ -2,6 +2,8 @@
 
 from contextlib import contextmanager
 from importlib import import_module
+import subprocess
+import sys
 from subprocess import CompletedProcess, TimeoutExpired
 import os
 from types import SimpleNamespace
@@ -11,6 +13,7 @@ import pytest
 import yaml
 
 from scripts import staging_probe as probe
+from scripts import staging_api as api
 from scripts import staging_validation as runner
 
 pytestmark = [pytest.mark.shared, pytest.mark.unit, pytest.mark.pr]
@@ -176,7 +179,201 @@ def test_workflow_uses_the_validated_digest_and_single_runtime():
     )
     assert "playwright install --with-deps chromium" in steps[-2]["run"]
     assert "steps.pull.outputs.image" in steps[-1]["env"]["STAGING_IMAGE"]
-    assert steps[-1]["run"] == 'python scripts/staging.py "$STAGING_IMAGE" --validate'
+    assert (
+        steps[-1]["run"] == 'python scripts/staging.py "$STAGING_IMAGE" --release-api'
+    )
+
+
+@pytest.mark.parametrize(
+    "scope,markers,expected",
+    [
+        ("shared", "smoke security", "Smoke"),
+        ("products", "integration contract smoke", "Smoke"),
+        ("shared", "integration contract", "Contract"),
+        ("orders", "integration contract", "Integration"),
+        ("customers", "integration e2e", "Integration"),
+        ("coupons", "contract", "Contract"),
+        ("shared", "contract unit", None),
+        ("shared", "preflight smoke", None),
+        ("products", "performance integration", None),
+        ("ui", "ui smoke", None),
+        ("shared", "security", None),
+    ],
+)
+def test_release_assignment_is_exclusive(scope, markers, expected):
+    assert api.suite_for(scope, set(markers.split())) == expected
+
+
+def test_new_entity_requires_smoke_and_integration_execution():
+    for suite in ("Smoke", "Integration"):
+        evidence = api.SuiteEvidence(suite, ["new_entity"])
+        assert "new_entity" in evidence.required
+        evidence.selected = {"first", "skipped"}
+        evidence.executed = {"first"}
+        evidence.skipped = {"skipped"}
+        assert evidence.outcome(0) == 2
+        evidence.required.clear()
+        assert evidence.outcome(0) == 0
+        evidence.skipped.clear()
+        assert evidence.outcome(0) == 2
+
+
+@pytest.mark.parametrize("reason", ["cleanup", "unsafe", "missing", "all_skipped"])
+def test_incomplete_execution_stops_even_with_successful_pytest(reason):
+    evidence = api.SuiteEvidence("Contract", ["example"])
+    evidence.required.clear()
+    evidence.selected = {"case"}
+    evidence.executed = {"case"}
+    if reason == "cleanup":
+        evidence.cleanup_failures = 1
+    elif reason == "unsafe":
+        evidence.unsafe = True
+    elif reason == "missing":
+        evidence.selected.add("other")
+    else:
+        evidence.skipped = {"case"}
+        evidence.executed.clear()
+    assert evidence.outcome(0) == 2
+
+
+@pytest.mark.parametrize(
+    "results,expected",
+    [
+        ([False], ["Smoke"]),
+        ([True, False, True], ["Smoke", "Contract", "Integration"]),
+        ([True, True, False], ["Smoke", "Contract", "Integration"]),
+        ([True, runner.ValidationError("unsafe")], ["Smoke", "Contract"]),
+    ],
+)
+def test_api_failure_policy(runtime, monkeypatch, results, expected):
+    child = Mock(side_effect=results)
+    monkeypatch.setattr(runner, "_run_suite", child)
+    with pytest.raises(runner.ValidationError):
+        runner.run_api_validation(runtime)
+    assert [call.args[0] for call in child.call_args_list] == expected
+
+
+def test_all_suites_use_one_private_environment(runtime, monkeypatch, capsys):
+    output = (
+        b"private trace\nSTAGING_SKIPPED test_customer test_bulk\n"
+        b"STAGING_FAILED test_order test_parameter[private]\n"
+        b"STAGING_COUNTS 3 2 1 0 0 0 0\n"
+    )
+    child = Mock(return_value=CompletedProcess([], 0, output))
+    monkeypatch.setattr(runner.subprocess, "run", child)
+    runner.run_api_validation(runtime)
+    assert [call.args[0][-1] for call in child.call_args_list] == [
+        "Smoke",
+        "Contract",
+        "Integration",
+    ]
+    for call in child.call_args_list:
+        assert runtime.items() <= call.kwargs["env"].items()
+        assert "fake-" not in str(call.args)
+        assert call.kwargs["timeout"] > 0
+        assert not runner.Path(call.kwargs["env"]["LOG_DIR"]).parent.exists()
+    logged = capsys.readouterr().out
+    assert "private" not in logged and "fake-" not in logged
+    assert logged.count("skipped=1") == 3
+    assert "skipped: test_customer::test_bulk" in logged
+
+
+@pytest.mark.parametrize(
+    "statement,outcome",
+    [("pass", 0), ("assert False", 1), ("raise RuntimeError()", 2)],
+)
+def test_real_pytest_hooks_separate_assertions_from_errors(
+    tmp_path, runtime, statement, outcome
+):
+    """Run tiny synthetic cases in a fresh pytest process with no network or project hooks."""
+    directory = tmp_path / "tests" / "shared"
+    directory.mkdir(parents=True)
+    (tmp_path / "pytest.ini").write_text("[pytest]\n", encoding="utf-8")
+    (directory / "test_examples.py").write_text(
+        "import pytest\n"
+        "@pytest.mark.contract\n"
+        "def test_skipped(): pytest.skip('offline')\n"
+        "@pytest.mark.contract\n"
+        f"def test_contract(): {statement}\n"
+        "@pytest.mark.smoke\n"
+        "def test_unselected(): raise RuntimeError()\n",
+        encoding="utf-8",
+    )
+    script = """
+import pytest, sys
+from scripts.staging_api import SuiteEvidence
+evidence = SuiteEvidence("Contract", ["example"])
+code = pytest.main(["--noconftest", "--tb=no", "-q", sys.argv[1]], plugins=[evidence])
+assert len(evidence.selected) == 2 and len(evidence.skipped) == 1
+print("outcome", evidence.outcome(code))
+"""
+    result = subprocess.run(
+        [sys.executable, "-c", script, str(directory)],
+        env=runner.validation_environment(runtime),
+        cwd=runner.ROOT,
+        capture_output=True,
+        timeout=30,
+        check=True,
+    )
+    assert f"outcome {outcome}".encode() in result.stdout
+
+
+@pytest.mark.parametrize(
+    "code,counts",
+    [
+        (0, ""),
+        (0, "0 0 0 0 0 0 0"),
+        (0, "2 0 2 0 0 0 0"),
+        (0, "2 1 0 0 0 0 0"),
+        (0, "1 1 0 0 1 0 0"),
+        (0, "1 1 0 0 0 1 0"),
+        (1, "1 1 0 0 0 0 0"),
+        (2, "1 1 0 1 0 0 1"),
+        (5, "0 0 0 0 0 0 5"),
+    ],
+)
+def test_missing_or_untrustworthy_api_summary(runtime, monkeypatch, code, counts):
+    result = CompletedProcess([], code, f"STAGING_COUNTS {counts}".encode())
+    child = Mock(return_value=result)
+    monkeypatch.setattr(runner.subprocess, "run", child)
+    with pytest.raises(runner.ValidationError):
+        runner.run_api_validation(runtime)
+    child.assert_called_once()
+
+
+@pytest.mark.parametrize("fail_at", ["probe", "api", None])
+def test_release_mode_probes_before_suites_and_always_tears_down(
+    runtime, monkeypatch, fail_at
+):
+    monkeypatch.syspath_prepend(str(runner.ROOT / "scripts"))
+    staging = import_module("staging")
+    events = []
+
+    @contextmanager
+    def deploy(image):
+        assert image == IMAGE
+        try:
+            yield runtime
+        finally:
+            events.append("removed")
+
+    def run(name, settings):
+        assert settings is runtime
+        events.append(name)
+        if name == fail_at:
+            raise staging.ValidationError("blocked")
+
+    monkeypatch.setattr(staging, "deploy", deploy)
+    monkeypatch.setattr(staging, "run_validation", lambda env: run("probe", env))
+    monkeypatch.setattr(staging, "run_api_validation", lambda env: run("api", env))
+    if fail_at:
+        with pytest.raises(SystemExit, match="blocked"):
+            staging.main([IMAGE, "--release-api"])
+    else:
+        staging.main([IMAGE, "--release-api"])
+    assert events == (["probe"] if fail_at == "probe" else ["probe", "api"]) + [
+        "removed"
+    ]
 
 
 @pytest.fixture

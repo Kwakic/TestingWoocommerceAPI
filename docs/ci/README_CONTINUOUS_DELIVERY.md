@@ -54,7 +54,8 @@ flowchart TD
     P --> A[Save candidate.json in Actions]
     A --> D[Phase 2A - deploy and verify temporary Staging]
     D --> V2[Phase 2B.1 - check QA client access]
-    V2 --> X[Clean up Staging]
+    V2 --> API[Phase 2B.2 - Smoke, Contract and Integration]
+    API --> X[Clean up Staging]
 ```
 
 ### Candidate publication flow
@@ -572,8 +573,8 @@ first avoids GitHub implicitly creating it without branch protection. See
    credentials. A host request confirms the temporary administrator's identity.
    Runtime settings stay in memory. The Staging profile skips checkout dotenv
    files and requires the deployment's project name and port.
-5. **Check QA access.** With `--validate`, the [runtime check](#staging-runtime-check)
-   runs inside this deployment before the lifecycle script releases the shop.
+5. **Validate.** The hosted job uses `--release-api` to run the [runtime check](#staging-runtime-check)
+   and [API suites](#staging-api-validation) before releasing the shop.
 6. **Remove.** On completion or ordinary failure, the job attempts to remove
    only its own containers, volumes and network. Check the removal message.
    The GitHub deployment record remains. The shop does not stay online.
@@ -670,11 +671,52 @@ environment and dependency setup before investigating application behavior.
 Never paste environment dumps, database URLs with credentials or HTTP
 authorization headers into logs or issue reports.
 
+## Staging API validation
+
+Phase 2B.2 runs three serial pytest sessions inside one deployment. Each
+session receives the same generated credentials, WordPress port and MySQL
+port. The application stays running between suites. The existing fixtures
+own synthetic test data and clean it up. Compose owns the final teardown.
+
+| Order | Scope and example | Time limit |
+|---|---|---|
+| Smoke | Shared authentication and Smoke cases in every discovered entity. Check that the shop can handle critical requests. | 5 minutes |
+| Contract | Shared REST and GraphQL contracts, plus any entity contract without an Integration marker. Check the response structure. | 10 minutes |
+| Integration | Remaining Integration cases across all discovered entities. Check operations and persistence, including existing API lifecycle cases. | 25 minutes |
+
+The [Staging pytest selector](../../scripts/staging_api.py) reads the existing
+entity registry and markers. Smoke takes precedence. A shared response-format
+test marked both Contract and Integration runs in Contract. An order lifecycle
+test carrying both markers runs in Integration. A single case can check both
+behaviors without repeating a write. The normal PR and standalone workflows
+keep their existing selection rules.
+
+**Rehearse in Git Bash.** Follow the [runtime setup](#rehearse-phase-2b1-in-git-bash)
+to verify and pull a candidate and prepare its pinned helpers. Run the following
+command instead of `--validate`. It includes the five runtime checks. These
+suites create and delete synthetic records, so always use this deployment
+entry point. Do not pass a running shop URL or reuse a developer database.
+
+```bash
+python scripts/staging.py "${image:?Load the verified candidate first}" --release-api
+```
+
+**Failure handling.** A Smoke failure blocks the remaining suites. A completed
+Contract assertion failure allows Integration to gather more evidence, and
+the job still fails. An invalid target, missing mandatory scope, timeout,
+fixture error, recorded deletion failure or incomplete execution stops the
+sequence. Review skips even when the suite passes. Infrastructure teardown
+is attempted when the deployment context exits.
+
+Use the [API acceptance checklist](README_QA_RELEASE_ASSESSMENT.md#api-release-acceptance)
+to review the job log. Routine reporting hooks that clear local Allure results
+are disabled for this run. Detailed release artifacts follow in Phase 2B.4.
+
 ## How the components will interact in Staging
 
 The deployment foundation (GHCR application, Docker Hub helpers, Compose,
 temporary Staging and startup verification) is implemented in Phase 2A.
-Phase 2B.1 checks QA access to that same deployment. Ordinary CI jobs
+Phase 2B.1 checks QA access and Phase 2B.2 executes API tests. Ordinary CI jobs
 continue running independently.
 The [QA Dockerfile](../../docker/qa/Dockerfile) offers a separate, optional
 way to package QA tools.
@@ -695,7 +737,7 @@ flowchart TD
         G[WooCommerce application container]
         H[(Staging database)]
         I[WP-CLI initialization]
-        J[QA runtime probe on the runner]
+        J[QA runtime probe and API suites on the runner]
     end
     A -->|Pull by digest| G
     B --> H
@@ -718,12 +760,11 @@ flowchart TD
 ## Phase 2 architecture
 
 This is the full target sequence. Phase 2A implements deployment, startup
-verification and teardown. Phase 2B.1 checks client access. Smoke through
-release reporting are planned.
+verification and teardown. Phase 2B.1 checks client access. Phase 2B.2
+executes Smoke, Contract and Integration. Dotted lines show future work.
 A fresh runner must retrieve the manifest from
 the successful candidate job and pull its exact image. Keep the stack alive
-through validation. The branches show coverage after Smoke. Suites sharing
-one database should run sequentially unless their data is isolated.
+through validation. Suites run sequentially on one isolated database.
 
 ```mermaid
 flowchart TD
@@ -750,13 +791,9 @@ flowchart TD
     C --> I
     D --> E
     E --> F --> G --> I --> H --> J --> K --> L
-    L --> V -->|Current teardown| R
-    V -.->|Planned| M
-    M -.-> N
-    M -.-> O
-    M -.-> P
-    N -.-> Q
-    O -.-> Q
+    L --> V --> M --> N --> O
+    O -->|Current teardown| R
+    O -.-> P
     P -.-> Q
     Q -.-> R
     style B fill:#d4edda,color:#000
@@ -775,7 +812,7 @@ Use the local rehearsal above to practise identity and isolation checks.
 
 ## What remains future work?
 
-The current workflow finishes after QA runtime verification and cleanup.
-Staging release suites, a Release
+The current workflow finishes after API validation and cleanup.
+Selected UI journeys, consolidated reporting, a Release
 Quality Gate, manual deployment approval, promotion of the same digest,
 Production-safe checks, monitoring and rollback are future phases.

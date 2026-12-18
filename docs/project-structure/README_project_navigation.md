@@ -414,6 +414,7 @@ scripts/
 ├── seed_test_users.sh                ← Seed UI users
 ├── setup.sh                          ← Ordinary WordPress/WooCommerce bootstrap
 ├── staging.py                        ← Isolated Staging deployment, verification and cleanup
+├── staging_api.py                    ← Staging-only pytest selection and coverage checks
 ├── staging_probe.py                  ← Read-only pytest checks for the four QA clients
 ├── staging_validation.py             ← Validate runtime settings and handle pytest outcomes
 ├── verify_application.py             ← Packaged application startup and integrity verification
@@ -816,6 +817,7 @@ TestEcommerceAPI
 │   ├── seed_test_users.sh
 │   ├── setup.sh
 │   ├── staging.py
+│   ├── staging_api.py
 │   ├── staging_probe.py
 │   ├── staging_validation.py
 │   ├── verify_application.py

@@ -257,15 +257,16 @@ and the [Phase 2 architecture](./docs/ci/README_CONTINUOUS_DELIVERY.md#phase-2-a
 Follow the [six-step QA release assessment](./docs/ci/README_QA_RELEASE_ASSESSMENT.md)
 to verify what was tested and explain when a single checkout failure should block promotion.
 
-### CD Phase 2A — Temporary Staging deployment
+### CD Phase 2 — Temporary Staging deployment and API validation
 
 **[Phase 2A](./docs/ci/README_CONTINUOUS_DELIVERY.md#phase-2a-deployment-foundation)**
 pulls the published digest on a fresh runner, starts a temporary Staging shop,
 and checks identity and access. [Phase 2B.1](./docs/ci/README_CONTINUOUS_DELIVERY.md#staging-runtime-check)
 then checks that the QA framework can reach the same shop through REST,
-GraphQL, MySQL and Chromium before teardown. Restrict the
+GraphQL, MySQL and Chromium. [Phase 2B.2](./docs/ci/README_CONTINUOUS_DELIVERY.md#staging-api-validation)
+runs Smoke, Contract and Integration against that deployment before teardown. Restrict the
 GitHub environment `staging` to `main`. Use the [Phase 2 QA checklist](./docs/ci/README_QA_RELEASE_ASSESSMENT.md#phase-2-acceptance-checklist)
-to review the hosted run. Staging release suites, consolidated release
+to review the hosted run. Selected Staging UI journeys, consolidated release
 evidence, approval and Production promotion remain future work.
 
 📚 See the [Continuous Delivery Guide](./docs/ci/README_CONTINUOUS_DELIVERY.md)
