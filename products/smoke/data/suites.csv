@@ -1,5 +1,5 @@
 "Status","Start Time","Stop Time","Duration in ms","Parent Suite","Suite","Sub Suite","Test Class","Test Method","Name","Description"
-"passed","Thu Dec 17 21:12:36 UTC 2026","Thu Dec 17 21:12:36 UTC 2026","216","tests.products.api","test_get_products","","","","test_get_product_by_id","
+"passed","Fri Dec 18 21:11:46 UTC 2026","Fri Dec 18 21:11:47 UTC 2026","239","tests.products.api","test_get_products","","","","test_get_product_by_id","
 Verify that a Product can be retrieved successfully by ID.
 
 Endpoint tested:
@@ -17,7 +17,7 @@ Test flow:
     4. Validate the Product response structure
     5. Verify the returned Product identity
 "
-"passed","Thu Dec 17 21:12:36 UTC 2026","Thu Dec 17 21:12:36 UTC 2026","228","tests.products.api","test_create_products","","","","test_create_single_simple_product","
+"passed","Fri Dec 18 21:11:46 UTC 2026","Fri Dec 18 21:11:47 UTC 2026","238","tests.products.api","test_create_products","","","","test_create_single_simple_product","
 Create a simple product using the minimum valid payload.
 
 The fixture `create_valid_product` already performs:
