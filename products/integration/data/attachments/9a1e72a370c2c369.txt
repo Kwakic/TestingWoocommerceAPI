@@ -1,0 +1,35 @@
+INFO     EcommerceAPI.src.clients.protocols:protocols.py:39 POST /wp-json/wc/v3/products → HTTP 400 (0.109s)
+INFO     EcommerceAPI.src.entities.products.validators.product_validators:product_validators.py:418 ✅ Valid error response received (code=rest_invalid_param status=400)
+INFO     EcommerceAPI.plugins.entities:entities.py:721 🔧 Starting teardown of created test resources...
+INFO     root:cleanup_helpers.py:103 🧹 Cleaning up product(s)... (8 queued)
+DEBUG    root:cleanup_helpers.py:125 🔄 Deleting product ID: 18
+INFO     EcommerceAPI.src.clients.protocols:protocols.py:39 DELETE /wp-json/wc/v3/products/18 → HTTP 200 (0.157s)
+INFO     root:cleanup_helpers.py:139 Deleted product ID: 18
+DEBUG    root:cleanup_helpers.py:125 🔄 Deleting product ID: 21
+INFO     EcommerceAPI.src.clients.protocols:protocols.py:39 DELETE /wp-json/wc/v3/products/21 → HTTP 200 (0.156s)
+INFO     root:cleanup_helpers.py:139 Deleted product ID: 21
+DEBUG    root:cleanup_helpers.py:125 🔄 Deleting product ID: 22
+INFO     EcommerceAPI.src.clients.protocols:protocols.py:39 DELETE /wp-json/wc/v3/products/22 → HTTP 200 (0.153s)
+INFO     root:cleanup_helpers.py:139 Deleted product ID: 22
+DEBUG    root:cleanup_helpers.py:125 🔄 Deleting product ID: 25
+INFO     EcommerceAPI.src.clients.protocols:protocols.py:39 DELETE /wp-json/wc/v3/products/25 → HTTP 200 (0.151s)
+INFO     root:cleanup_helpers.py:139 Deleted product ID: 25
+DEBUG    root:cleanup_helpers.py:125 🔄 Deleting product ID: 28
+INFO     EcommerceAPI.src.clients.protocols:protocols.py:39 DELETE /wp-json/wc/v3/products/28 → HTTP 200 (0.154s)
+INFO     root:cleanup_helpers.py:139 Deleted product ID: 28
+DEBUG    root:cleanup_helpers.py:125 🔄 Deleting product ID: 30
+INFO     EcommerceAPI.src.clients.protocols:protocols.py:39 DELETE /wp-json/wc/v3/products/30 → HTTP 200 (0.149s)
+INFO     root:cleanup_helpers.py:139 Deleted product ID: 30
+DEBUG    root:cleanup_helpers.py:125 🔄 Deleting product ID: 32
+INFO     EcommerceAPI.src.clients.protocols:protocols.py:39 DELETE /wp-json/wc/v3/products/32 → HTTP 200 (0.163s)
+INFO     root:cleanup_helpers.py:139 Deleted product ID: 32
+DEBUG    root:cleanup_helpers.py:125 🔄 Deleting product ID: 33
+INFO     EcommerceAPI.src.clients.protocols:protocols.py:39 DELETE /wp-json/wc/v3/products/33 → HTTP 200 (0.154s)
+INFO     root:cleanup_helpers.py:139 Deleted product ID: 33
+INFO     EcommerceAPI.plugins.entities:entities.py:767 
+🧹 ==================== API CLEANUP SUMMARY ====================
+INFO     EcommerceAPI.plugins.entities:entities.py:768 Module: tests/products/api/test_create_products.py
+INFO     EcommerceAPI.plugins.entities:entities.py:769 📊 Registered in this module on this worker: {'products': 8}
+INFO     EcommerceAPI.plugins.entities:entities.py:773 🧾 Cleanup results:
+INFO     EcommerceAPI.plugins.entities:entities.py:775    • product: 8 deleted (8 registered)
+INFO     EcommerceAPI.plugins.entities:entities.py:776 ==================== END API CLEANUP SUMMARY ====================
