@@ -247,6 +247,25 @@
           "requires_source_record": true
         }
       ]
+    },
+    {
+      "commit": "1892342390c881f709fe8bcbe5616359d5cb2a33",
+      "source_run_id": "50252382440",
+      "run_number": 224,
+      "source_attempt": 1,
+      "published_at": "2026-12-18T08:02:49+00:00",
+      "artifacts": [
+        {
+          "id": 17205763920,
+          "name": "customers-regression-allure-results",
+          "digest": "sha256:3475ce06ecc241ed493fe409619ed3c0f77e3502548c5d17706cbafc0454b7fc",
+          "created_at": "2026-12-18T08:01:54Z",
+          "expired": false,
+          "job_id": 154990847542,
+          "source_attempt": 1,
+          "requires_source_record": true
+        }
+      ]
     }
   ]
 }
