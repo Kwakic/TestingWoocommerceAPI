@@ -248,7 +248,7 @@ are separate from the built-in GitHub token used to publish the artifact.
 A successful publication does not establish that independent post-merge tests
 passed or that the image has release approval. Complete the
 [Phase 1 acceptance checklist](./docs/ci/README_CONTINUOUS_DELIVERY.md#phase-1-acceptance-checklist)
-and the [Phase 2A acceptance checklist](./docs/ci/README_CONTINUOUS_DELIVERY.md#phase-2a-acceptance-checklist) before beginning Phase 2B.
+and the [Phase 2A acceptance checklist](./docs/ci/README_CONTINUOUS_DELIVERY.md#phase-2a-acceptance-checklist).
 
 Use the [Git Bash verification walkthrough](./docs/ci/README_CONTINUOUS_DELIVERY.md#verify-a-candidate-in-git-bash)
 to check the manifest, inspect a digest-only image and run the disposable startup check.
@@ -261,10 +261,12 @@ to verify what was tested and explain when a single checkout failure should bloc
 
 **[Phase 2A](./docs/ci/README_CONTINUOUS_DELIVERY.md#phase-2a-deployment-foundation)**
 pulls the published digest on a fresh runner, starts a temporary Staging shop,
-checks identity and access, then attempts to remove the stack. Before merging,
-configure the GitHub environment `staging` to allow only `main`. Remote GitHub
-Actions validation of Phase 2A is pending for this change. Staging release
-suites (Phase 2B), approval and Production promotion remain future work.
+and checks identity and access. [Phase 2B.1](./docs/ci/README_CONTINUOUS_DELIVERY.md#staging-runtime-check)
+then checks that the QA framework can reach the same shop through REST,
+GraphQL, MySQL and Chromium before teardown. Restrict the
+GitHub environment `staging` to `main`. Use the [Phase 2 QA checklist](./docs/ci/README_QA_RELEASE_ASSESSMENT.md#phase-2-acceptance-checklist)
+to review the hosted run. Staging release suites, consolidated release
+evidence, approval and Production promotion remain future work.
 
 📚 See the [Continuous Delivery Guide](./docs/ci/README_CONTINUOUS_DELIVERY.md)
 for implementation details, local builds, artifact inspection and release

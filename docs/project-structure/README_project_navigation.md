@@ -154,6 +154,7 @@ tests/
 │       ├── test_pr_impact.py
 │       ├── test_pr_quality_gate.py
 │       ├── test_staging_deployment.py
+│       ├── test_staging_validation.py
 │       ├── test_team_ownership.py
 │       └── ...
 ├── ui/
@@ -312,6 +313,7 @@ rather than duplicating them.
 - **Change services used across environments?** → Review `docker/shared/compose.wp.yml` and its consumers.
 - **Change isolated packaged-application verification?** → Review `docker/shared/compose.application.yml` and `scripts/verify_application.py`.
 - **Change Staging-specific settings or lifecycle?** → Review `docker/devops/environments/staging/compose.yml` and `scripts/staging.py`. Do not change the ordinary local bootstrap to provision Staging.
+- **Check QA access to the deployed shop?** → Follow the [Staging runtime check](../ci/README_CONTINUOUS_DELIVERY.md#staging-runtime-check). QA owns the probe and runner. DevOps owns the deployment and teardown.
 
 ### 📖 Read Also
 
@@ -412,6 +414,8 @@ scripts/
 ├── seed_test_users.sh                ← Seed UI users
 ├── setup.sh                          ← Ordinary WordPress/WooCommerce bootstrap
 ├── staging.py                        ← Isolated Staging deployment, verification and cleanup
+├── staging_probe.py                  ← Read-only pytest checks for the four QA clients
+├── staging_validation.py             ← Validate runtime settings and handle pytest outcomes
 ├── verify_application.py             ← Packaged application startup and integrity verification
 ├── wordpress_urls.sh                 ← WordPress URL handling and recovery
 └── write_env_credentials.sh          ← Generated credentials setup
@@ -812,6 +816,8 @@ TestEcommerceAPI
 │   ├── seed_test_users.sh
 │   ├── setup.sh
 │   ├── staging.py
+│   ├── staging_probe.py
+│   ├── staging_validation.py
 │   ├── verify_application.py
 │   ├── wordpress_urls.sh
 │   └── write_env_credentials.sh
@@ -938,6 +944,7 @@ TestEcommerceAPI
 │   │   │   ├── test_pr_impact.py
 │   │   │   ├── test_pr_quality_gate.py
 │   │   │   ├── test_staging_deployment.py
+│   │   │   ├── test_staging_validation.py
 │   │   │   ├── test_sync_transport_contracts.py
 │   │   │   ├── test_team_ownership.py
 │   │   │   └── test_wordpress_url_recovery.py

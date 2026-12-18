@@ -8,7 +8,7 @@ name: Build WooCommerce candidate
 # integrated main branch.
 #
 # Publication does not constitute approval to deploy to Production.
-# Phase 2A exercises the deployment lifecycle. Release suites follow in 2B.
+# Phase 2B.1 checks QA client access inside the deployment. Release suites follow later.
 
 on:
   push:
@@ -165,7 +165,12 @@ jobs:
           DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
         run: python3 .github/scripts/docker_hub.py helpers
 
+      - uses: ./.github/actions/setup-python-project
+
+      - name: Install Chromium for the Staging runtime check
+        run: python -m playwright install --with-deps chromium
+
       - name: Deploy, verify and clean up Staging
         env:
           STAGING_IMAGE: ${{ steps.pull.outputs.image }}
-        run: python3 scripts/staging.py "$STAGING_IMAGE"
+        run: python scripts/staging.py "$STAGING_IMAGE" --validate

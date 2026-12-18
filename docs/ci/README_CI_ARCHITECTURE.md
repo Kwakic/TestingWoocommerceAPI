@@ -493,8 +493,10 @@ A [temporary Staging job](README_CONTINUOUS_DELIVERY.md#phase-2a-deployment-foun
 consumes that digest on a fresh runner. Independent test workflows still run.
 Configure the GitHub environment `staging` for `main` only before merging;
 [Phase 2A acceptance](README_CONTINUOUS_DELIVERY.md#phase-2a-acceptance-checklist)
-requires a successful hosted Actions run and cleanup. Full Staging release
-validation is Phase 2B.
+requires a successful hosted Actions run and cleanup. The
+[Phase 2B.1 runtime check](README_CONTINUOUS_DELIVERY.md#staging-runtime-check)
+uses the same job and shop to verify QA client access. Staging release
+suites remain planned.
 The main candidate is not yet a Production-approved release. See the
 [candidate publication flow](README_CONTINUOUS_DELIVERY.md#candidate-publication-flow)
 and [Phase 1 acceptance checklist](README_CONTINUOUS_DELIVERY.md#phase-1-acceptance-checklist)
