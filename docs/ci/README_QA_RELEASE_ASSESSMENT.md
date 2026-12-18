@@ -5,17 +5,17 @@ one phase at a time. Follow the active phase first; the reference sections
 later in this document explain how to assess a complete release.
 
 > [!IMPORTANT]
-> **Current milestone: Phase 2B.1 — QA runtime integration.**
-> The implementation was validated locally. Acceptance still requires the
-> first successful GitHub Actions run containing Phase 2B.1. Do not start
-> Phase 2B.2 until that evidence has been reviewed.
+> **Current milestone — Phase 2B.2 API release validation.**
+> Phase 2B.1 was accepted following PR #101. Use the first hosted run
+> containing the new API runner to assess Phase 2B.2.
 
 ## 🚦 Quick navigation
 
 | I want to… | Go to |
 |---|---|
-| Accept the current implementation | [Phase 2B.1 — Runtime acceptance](#runtime-acceptance) |
-| Repeat the local rehearsal (optional) | [Local Phase 2B.1 validation](#local-phase-2b1-validation-optional) |
+| Accept the current implementation | [Phase 2B.2 — API release acceptance](#api-release-acceptance) |
+| Rehearse locally in Git Bash | [Run Staging API validation](README_CONTINUOUS_DELIVERY.md#staging-api-validation) |
+| Check the five runtime messages | [Phase 2B.1 — Runtime acceptance](#runtime-acceptance) |
 | Review the original deployment checks | [Phase 2A — Review a completed deployment](#2a--review-a-completed-deployment) |
 | Check a running Docker environment manually | [Optional hands-on inspection in Git Bash](#optional-hands-on-inspection-in-git-bash) |
 | Understand what will be required for a release | [Before Phase 3](#before-phase-3--validate-the-release-evidence) |
@@ -29,8 +29,8 @@ later in this document explain how to assess a complete release.
 |---|---|---|
 | Phase 1 — Candidate | The application image is built, verified and published to GHCR. | ✅ Accepted |
 | Phase 2A — Deployment | The exact published image can start in isolation and be cleaned up. | ✅ Accepted (PR #100, run #4) |
-| Phase 2B.1 — Runtime | The existing QA clients can reach that same deployment safely. | 🟡 Local validation passed; remote acceptance pending |
-| Phase 2B.2 — API release suites | Smoke, Contract and Integration validate the deployed business functionality. | ⏳ Planned |
+| Phase 2B.1 — Runtime | The existing QA clients can reach that same deployment safely. | ✅ Accepted (PR #101) |
+| Phase 2B.2 — API release suites | Smoke, Contract and Integration validate the deployed business functionality. | 🟡 Hosted acceptance pending |
 | Phase 2B.3 — UI/E2E | Selected critical customer journeys work on the deployed candidate. | ⏳ Planned |
 | Phase 2B.4 — Evidence | Suite-level results, failure handling and regression coverage are retained. | ⏳ Planned |
 | Phase 2C — Consolidation | Release evidence and post-merge workflow coordination are reconciled. | ⏳ Planned |
@@ -45,23 +45,72 @@ flowchart TD
     C --> D["Deploy exact image to isolated Staging"]
     D --> E["Bootstrap and verify application readiness (2A)"]
     E --> F["Check QA runtime access (2B.1)"]
-    F --> G["Remove temporary containers, volumes and network"]
+    F --> H["API Smoke"]
+    H -->|Pass| I["Contract"]
+    I -->|Safe to continue| J["Integration"]
+    H -->|Fail| G["Remove temporary containers, volumes and network"]
+    I -->|Unsafe or incomplete| G
+    J --> G
     style B fill:#d4edda,color:#000
     style E fill:#d4edda,color:#000
     style F fill:#cce5ff,color:#000
     style G fill:#d4edda,color:#000
 ```
 
-**Readiness is not functional testing.** Phase 2A checked whether the shop was
-running. Phase 2B.1 checks whether the existing QA tools can communicate with
-it. Actual business-functional release suites follow in Phase 2B.2 and 2B.3.
+Phase 2A starts the shop. Phase 2B.1 checks that the framework can use it.
+Phase 2B.2 exercises API behavior. The browser check still loads only the
+storefront document. Customer checkout remains a future Staging check.
+
+### API release acceptance
+
+1. In **Actions → Build WooCommerce candidate**, open the run for the merge
+   containing `--release-api`. Record the run URL, attempt, commit and full
+   digest from `candidate.json`.
+2. Open **Deploy temporary Staging → Deploy, verify and clean up Staging**.
+   Confirm the same digest, one `wc-staging-…` project and all five
+   [runtime messages](#runtime-acceptance) before the first API suite.
+3. Check **Smoke → Contract → Integration** in that order. Each summary
+   must show positive `executed`, with `selected = executed + skipped`.
+   Check that `failed`, `cleanup_failures`, `missing_scopes` and
+   `pytest_exit` are all zero. Executed includes failing calls.
+4. Explain every skip. For example, the customer bulk boundary cases
+   are explicitly marked for manual use and the async product mutation
+   only runs on the local test profile. Investigate changed skip counts.
+5. Confirm the same project's removal message, green job and deployment
+   record. Check that the independent workflows still run. Record API
+   acceptance separately from the future browser journeys and release gate.
+
+**Worked example from the local rehearsal.** The candidate from PR #101
+(`0c0b30c02`) produced the following results on one disposable shop. Use
+these counts as a reference. New tests can change the totals.
+
+| Suite | Selected | Executed | Skipped | Failed |
+|---|---:|---:|---:|---:|
+| Smoke | 19 | 19 | 0 | 0 |
+| Contract | 66 | 66 | 0 | 0 |
+| Integration | 95 | 92 | 3 | 0 |
+| **Total** | **180** | **177** | **3** | **0** |
+
+For example, a summary with `missing_scopes=1` means at least one required
+group had no executed cases. Smoke requires shared coverage and each
+discovered entity. Contract requires shared coverage. Integration requires
+each discovered entity. Check the markers and skip guards before accepting
+the results. Never remove an environment safety guard just to reduce skips.
+
+**If something fails**, use the first failing suite and test name to
+investigate. If Smoke fails, record Contract and Integration as unrun.
+A later green Integration result cannot override a Contract failure.
+Missing required coverage or uncertain isolation blocks acceptance.
+The [suite selection rules](README_CONTINUOUS_DELIVERY.md#staging-api-validation)
+explain how a test with several markers is assigned once.
 
 ---
 
 ### Runtime acceptance
 
-🎯 **Goal: accept Phase 2B.1 using one new remote GitHub Actions run.** This is
-the current checklist. Complete it in order.
+**Phase 2B.1 reference.** This milestone is complete. Keep the original PR
+walkthrough for historical context. For a new run, start at Step C to
+review the runtime checks before the API suites.
 
 #### Step A — Review, commit and open the PR
 
@@ -488,8 +537,8 @@ Record a missing fixture separately from a product defect.
 
 ## Step 4 — Execute release validation
 
-🧪 **Can customers complete the required business journeys?** (Planned for
-Phase 2B.2 and 2B.3; not part of 2B.1.)
+🧪 **Can customers complete the required business journeys?** API suites
+are part of Phase 2B.2. Browser journeys follow in Phase 2B.3.
 
 | Coverage | Example | Expected result |
 |---|---|---|

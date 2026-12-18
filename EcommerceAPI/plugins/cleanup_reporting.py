@@ -95,6 +95,12 @@ def pytest_terminal_summary(terminalreporter, config):
             )
 
 
+def cleanup_failure_count(config) -> int:
+    """Expose recorded deletion failures without parsing logs or changing fixture ownership."""
+    totals = config.stash.get(_TOTALS, {})
+    return sum(result.outcomes["failed"] for result in totals.values())
+
+
 def cleanup_rows(totals) -> list[str]:
     lines = ["Registered counts unique IDs. Outcomes count fixture actions."]
     entity_width = max(len("Entity"), max(map(len, totals)))

@@ -1,7 +1,7 @@
 """Run QA checks while the caller owns the temporary Staging deployment.
 
-The child starts with a fresh framework configuration cache. Only the runtime
-probe is enabled in 2B.1. No Compose commands or deployment secrets live here.
+Each child starts with a fresh framework configuration cache. The runtime
+probe and API suites share the same deployed site and database.
 """
 
 import os
@@ -9,6 +9,7 @@ from pathlib import Path
 import re
 import subprocess
 import sys
+from tempfile import TemporaryDirectory
 
 ROOT = Path(__file__).resolve().parents[1]
 RUNTIME_IDENTITY = {
@@ -28,6 +29,7 @@ SECRETS = (
     "UI_ADMIN_PASSWORD",
 )
 CHECKS = ("targets", "database", "REST", "GraphQL", "Playwright")
+API_TIMEOUTS = {"Smoke": 300, "Contract": 600, "Integration": 1500}
 
 
 class ValidationError(RuntimeError):
@@ -149,3 +151,73 @@ def run_validation(runtime: dict[str, str]) -> None:
         raise ValidationError(
             f"Staging runtime pytest failed (exit {result.returncode})"
         )
+
+
+def _run_suite(suite: str, env: dict[str, str]) -> bool:
+    """Return whether assertions passed. Raise on unsafe or incomplete execution."""
+    print(f"Starting Staging {suite}", flush=True)
+    with TemporaryDirectory(prefix="wc-staging-qa-") as directory:
+        # Isolate even fallback report paths from ordinary CI and local history.
+        child = dict(
+            env,
+            ALLURE_RESULTS_DIR=str(Path(directory) / "allure"),
+            LOG_DIR=str(Path(directory) / "logs"),
+            PYTHONIOENCODING="utf-8",
+        )
+        try:
+            result = subprocess.run(
+                [sys.executable, "-m", "scripts.staging_api", suite],
+                cwd=ROOT,
+                env=child,
+                stdin=subprocess.DEVNULL,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.DEVNULL,
+                timeout=API_TIMEOUTS[suite],
+            )
+        except subprocess.TimeoutExpired:
+            raise ValidationError(f"Staging {suite} timed out") from None
+        except OSError:
+            raise ValidationError(f"Could not start Staging {suite}") from None
+
+    # pytest diagnostics can contain headers, parameters and response bodies.
+    # Allow only source identifiers and numeric outcomes into public logs.
+    counts = []
+    for line in result.stdout.splitlines():
+        if re.fullmatch(rb"STAGING_(FAILED|SKIPPED) test_\w+ test_\w+", line):
+            status, module, test = line.decode("ascii").split()
+            label = "failed" if status == "STAGING_FAILED" else "skipped"
+            print(f"Staging {suite} {label}: {module}::{test}", flush=True)
+        if re.fullmatch(rb"STAGING_COUNTS( [0-9]+){7}", line):
+            counts.append([int(n) for n in line.split()[1:]])
+    if len(counts) != 1:
+        raise ValidationError(f"Staging {suite} missing or ambiguous execution summary")
+    selected, executed, skipped, failed, cleanup, missing, code = counts[0]
+    print(
+        f"Staging {suite}: selected={selected} executed={executed} skipped={skipped} "
+        f"failed={failed} cleanup_failures={cleanup} missing_scopes={missing} pytest_exit={code}",
+        flush=True,
+    )
+    if (
+        result.returncode not in (0, 1)
+        or result.returncode != code
+        or not executed
+        or executed + skipped != selected
+        or missing
+        or cleanup
+        or bool(failed) != bool(code)
+    ):
+        raise ValidationError(f"Staging {suite} incomplete or unsafe to continue")
+    return not failed
+
+
+def run_api_validation(runtime: dict[str, str]) -> None:
+    """Run after the probe. Smoke gates later suites, and failures stay failures."""
+    env = validation_environment(runtime)
+    failed = []
+    for suite in API_TIMEOUTS:
+        if not _run_suite(suite, env):
+            failed.append(suite)
+            if suite == "Smoke":
+                break
+    if failed:
+        raise ValidationError("Staging API validation failed: " + ", ".join(failed))
