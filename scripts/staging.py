@@ -14,6 +14,7 @@ from contextlib import contextmanager
 from http.client import HTTPConnection
 
 from verify_application import ROOT, packaged_store
+from staging_validation import ValidationError, run_validation
 
 BOOTSTRAP = ROOT / "docker/devops/environments/staging/bootstrap.php"
 
@@ -66,22 +67,35 @@ def deploy(image: str):
         yield runtime
 
 
-if __name__ == "__main__":
+def main(argv=None):
+    """Run one deployment mode, keeping validation inside the owned stack."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
         "image", help="Previously pulled application@sha256:... reference"
     )
-    parser.add_argument(
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument(
         "--hold", action="store_true", help="Wait for Enter during a local rehearsal"
     )
-    args = parser.parse_args()
+    mode.add_argument(
+        "--validate", action="store_true", help="Check framework access before teardown"
+    )
+    args = parser.parse_args(argv)
     if args.hold and os.environ.get("GITHUB_ACTIONS"):
         parser.error("--hold is local only")
     try:
-        with deploy(args.image):
+        with deploy(args.image) as runtime:
+            if args.validate:
+                run_validation(runtime)
             if args.hold:
                 input("Press Enter to remove this temporary Staging project. ")
+    except ValidationError as error:
+        raise SystemExit(str(error)) from None
     except subprocess.SubprocessError:
         raise SystemExit(
             "Staging Docker operation failed. Check provisioning and cleanup."
         ) from None
+
+
+if __name__ == "__main__":
+    main()

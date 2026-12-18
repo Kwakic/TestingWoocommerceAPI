@@ -53,7 +53,8 @@ flowchart TD
     B --> P[Publish under configured GHCR policy]
     P --> A[Save candidate.json in Actions]
     A --> D[Phase 2A - deploy and verify temporary Staging]
-    D --> X[Clean up Staging]
+    D --> V2[Phase 2B.1 - check QA client access]
+    V2 --> X[Clean up Staging]
 ```
 
 ### Candidate publication flow
@@ -571,7 +572,9 @@ first avoids GitHub implicitly creating it without branch protection. See
    credentials. A host request confirms the temporary administrator's identity.
    Runtime settings stay in memory. The Staging profile skips checkout dotenv
    files and requires the deployment's project name and port.
-5. **Remove.** On completion or ordinary failure, the job attempts to remove
+5. **Check QA access.** With `--validate`, the [runtime check](#staging-runtime-check)
+   runs inside this deployment before the lifecycle script releases the shop.
+6. **Remove.** On completion or ordinary failure, the job attempts to remove
    only its own containers, volumes and network. Check the removal message.
    The GitHub deployment record remains. The shop does not stay online.
 
@@ -594,11 +597,11 @@ Do not run ordinary local bootstrap or cleanup against this project.
 
 ## Phase 2A acceptance checklist
 
-Phase 2A is implemented in the feature branch. Local candidate deployment has
-been exercised; remote Actions validation is still pending. Before proceeding
-to Phase 2B, confirm the following:
+Use the [Phase 2 QA checklist](README_QA_RELEASE_ASSESSMENT.md#phase-2-acceptance-checklist)
+to review a completed hosted run and distinguish deployment evidence from
+the release results required before Phase 3.
 
-- [ ] Rerun the affected shared unit/regression tests after the final correction and confirm a clean pass.
+- [ ] Review the affected shared unit and regression results for the current revision. Investigate failures and explain skips.
 - [ ] Create GitHub environment `staging` with only the `main` branch permitted.
 - [ ] Open/update the PR to `main`; confirm PR Quality Gate and required review pass.
 - [ ] Merge the PR. In **Actions → Build WooCommerce candidate**, open the run for the merged commit.
@@ -613,12 +616,66 @@ a different tag or a newly rebuilt image. Do not treat Phase 2A as accepted
 until the hosted run provides the required evidence. Phase 2B release suites
 and Production promotion remain outside this phase.
 
+## Staging runtime check
+
+Phase 2B.1 answers one question. **Can the QA framework use the shop we just
+deployed?** For example, an HTTP 200 from another local WordPress site could
+look healthy. The probe checks the actual MySQL database and compares its
+stored WordPress site URL with the temporary shop's exact loopback port.
+
+The Staging job installs the existing Python project and Chromium. It passes
+the verified image digest to [staging.py](../../scripts/staging.py) once.
+Inside the deployment context, the [QA runner](../../scripts/staging_validation.py)
+starts a fresh pytest process with the generated settings. This avoids
+cached client settings and leaves the application and database running.
+The [probe](../../scripts/staging_probe.py) loads the framework's database
+and UI URL fixtures explicitly. It uses the existing HTTPX clients and
+authentication logic. It does not collect the business suites.
+
+### Rehearse Phase 2B.1 in Git Bash
+
+From the repository root, use the [candidate walkthrough](#verify-a-candidate-in-git-bash)
+through step 3 to verify and pull the image. Keep the same shell so `image`
+contains the full digest reference. Start Docker Desktop with Linux containers.
+Use the project's virtual environment with its development dependencies.
+
+```bash
+source .venv/Scripts/activate
+# First setup only, if the Python dependencies or Chromium are missing
+python -m pip install -e "./EcommerceAPI[dev]"
+python -m playwright install chromium
+```
+
+For each rehearsal, ensure the pinned helpers are available. If they are
+already on this Docker host, you can run just the second command.
+
+```bash
+python .github/scripts/docker_hub.py helpers &&
+python scripts/staging.py "${image:?Load the verified candidate first}" --validate
+```
+
+The default command still performs the Phase 2A deployment check. Use
+`--hold` separately for manual inspection. Never run the probe directly
+or supply a local dotenv file. The deployment owns all temporary credentials.
+The runner passes them in the child environment, disables automatic plugin
+loading, cache and report generation for this check, and only prints fixed
+completion messages. It removes service credentials before starting Chromium.
+No new GitHub secrets, reports or persistent environment are required.
+
+Use the [QA acceptance checklist](README_QA_RELEASE_ASSESSMENT.md#runtime-acceptance)
+to interpret the five messages. A missing message, pytest failure or
+180-second probe timeout fails the job. The deployment still attempts
+cleanup. If a check fails, start with the first missing message. Check the
+environment and dependency setup before investigating application behavior.
+Never paste environment dumps, database URLs with credentials or HTTP
+authorization headers into logs or issue reports.
+
 ## How the components will interact in Staging
 
 The deployment foundation (GHCR application, Docker Hub helpers, Compose,
 temporary Staging and startup verification) is implemented in Phase 2A.
-The diagram also shows the planned Phase 2B QA execution against that same
-deployment. Ordinary CI jobs run pytest on the hosted runner.
+Phase 2B.1 checks QA access to that same deployment. Ordinary CI jobs
+continue running independently.
 The [QA Dockerfile](../../docker/qa/Dockerfile) offers a separate, optional
 way to package QA tools.
 
@@ -638,7 +695,7 @@ flowchart TD
         G[WooCommerce application container]
         H[(Staging database)]
         I[WP-CLI initialization]
-        J[QA release execution - planned Phase 2B]
+        J[QA runtime probe on the runner]
     end
     A -->|Pull by digest| G
     B --> H
@@ -650,7 +707,8 @@ flowchart TD
     E -. Optional containerized execution .-> J
     I --> G
     G --> H
-    J -.->|Planned REST, GraphQL and UI release tests| G
+    J -->|REST, GraphQL and Chromium| G
+    J -->|Read site URL| H
     style A fill:#d4edda,color:#000
     style G fill:#d4edda,color:#000
     style J fill:#cce5ff,color:#000
@@ -660,7 +718,8 @@ flowchart TD
 ## Phase 2 architecture
 
 This is the full target sequence. Phase 2A implements deployment, startup
-verification and teardown. Smoke through release reporting are planned.
+verification and teardown. Phase 2B.1 checks client access. Smoke through
+release reporting are planned.
 A fresh runner must retrieve the manifest from
 the successful candidate job and pull its exact image. Keep the stack alive
 through validation. The branches show coverage after Smoke. Suites sharing
@@ -680,6 +739,7 @@ flowchart TD
         J[Deploy WooCommerce]
         K[Bootstrap synthetic test data]
         L[Readiness checks]
+        V[Phase 2B.1 - QA runtime check]
         M[Phase 2B - Smoke validation]
         N[Phase 2B - Contract validation]
         O[Phase 2B - Integration validation]
@@ -690,8 +750,8 @@ flowchart TD
     C --> I
     D --> E
     E --> F --> G --> I --> H --> J --> K --> L
-    L -->|Phase 2A now| R
-    L -.->|Phase 2B planned| M
+    L --> V -->|Current teardown| R
+    V -.->|Planned| M
     M -.-> N
     M -.-> O
     M -.-> P
@@ -715,7 +775,7 @@ Use the local rehearsal above to practise identity and isolation checks.
 
 ## What remains future work?
 
-The current workflow finishes after temporary deployment verification and cleanup.
+The current workflow finishes after QA runtime verification and cleanup.
 Staging release suites, a Release
 Quality Gate, manual deployment approval, promotion of the same digest,
 Production-safe checks, monitoring and rollback are future phases.

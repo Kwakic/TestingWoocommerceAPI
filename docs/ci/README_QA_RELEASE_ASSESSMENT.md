@@ -1,39 +1,435 @@
-# Your responsibilities as a Senior QA/SDET
+# 🧪 QA Release Assessment — Staging Validation Handbook
 
-Before recommending a release, answer three questions. **Which build did we
-test? Which customer journeys did we verify? What risk remains?** A green
-dashboard is useful only when you can connect the results to the application
-that customers would receive.
+A practical walkthrough for validating Continuous Delivery in this project,
+one phase at a time. Follow the active phase first; the reference sections
+later in this document explain how to assess a complete release.
 
-**What you can practise today.** Phase 1 publishes a WooCommerce application
-image and a small file called `candidate.json` that identifies it. Follow the
-[Git Bash walkthrough](README_CONTINUOUS_DELIVERY.md#verify-a-candidate-in-git-bash)
-to retrieve the image and start a disposable shop. The verifier removes that
-shop when it finishes. Existing post-merge suites run independently.
+> [!IMPORTANT]
+> **Current milestone: Phase 2B.1 — QA runtime integration.**
+> The implementation was validated locally. Acceptance still requires the
+> first successful GitHub Actions run containing Phase 2B.1. Do not start
+> Phase 2B.2 until that evidence has been reviewed.
 
-Use the [Phase 2A rehearsal](README_CONTINUOUS_DELIVERY.md#local-rehearsal-in-git-bash)
-to keep a disposable shop running for inspection. Staging pytest suites are
-planned for Phase 2B. The example release results below are illustrative.
+## 🚦 Quick navigation
+
+| I want to… | Go to |
+|---|---|
+| Accept the current implementation | [Phase 2B.1 — Runtime acceptance](#runtime-acceptance) |
+| Repeat the local rehearsal (optional) | [Local Phase 2B.1 validation](#local-phase-2b1-validation-optional) |
+| Review the original deployment checks | [Phase 2A — Review a completed deployment](#2a--review-a-completed-deployment) |
+| Check a running Docker environment manually | [Optional hands-on inspection in Git Bash](#optional-hands-on-inspection-in-git-bash) |
+| Understand what will be required for a release | [Before Phase 3](#before-phase-3--validate-the-release-evidence) |
+| Record a QA decision | [Release review template](#copy-this-template-into-your-release-review) |
+
+## Phase 2 acceptance checklist
+
+### 🗺️ Where are we in the roadmap?
+
+| Milestone | What are we proving? | Current status |
+|---|---|---|
+| Phase 1 — Candidate | The application image is built, verified and published to GHCR. | ✅ Accepted |
+| Phase 2A — Deployment | The exact published image can start in isolation and be cleaned up. | ✅ Accepted (PR #100, run #4) |
+| Phase 2B.1 — Runtime | The existing QA clients can reach that same deployment safely. | 🟡 Local validation passed; remote acceptance pending |
+| Phase 2B.2 — API release suites | Smoke, Contract and Integration validate the deployed business functionality. | ⏳ Planned |
+| Phase 2B.3 — UI/E2E | Selected critical customer journeys work on the deployed candidate. | ⏳ Planned |
+| Phase 2B.4 — Evidence | Suite-level results, failure handling and regression coverage are retained. | ⏳ Planned |
+| Phase 2C — Consolidation | Release evidence and post-merge workflow coordination are reconciled. | ⏳ Planned |
+| Phase 3 — Release gate | A Release Quality Gate evaluates evidence before Production approval. | ⏳ Planned |
+
+### How the current workflow works
+
+```mermaid
+flowchart TD
+    A["Merge approved PR to main"] --> B["Build, verify and publish candidate"]
+    B --> C["Save candidate.json with immutable digest"]
+    C --> D["Deploy exact image to isolated Staging"]
+    D --> E["Bootstrap and verify application readiness (2A)"]
+    E --> F["Check QA runtime access (2B.1)"]
+    F --> G["Remove temporary containers, volumes and network"]
+    style B fill:#d4edda,color:#000
+    style E fill:#d4edda,color:#000
+    style F fill:#cce5ff,color:#000
+    style G fill:#d4edda,color:#000
+```
+
+**Readiness is not functional testing.** Phase 2A checked whether the shop was
+running. Phase 2B.1 checks whether the existing QA tools can communicate with
+it. Actual business-functional release suites follow in Phase 2B.2 and 2B.3.
+
+---
+
+### Runtime acceptance
+
+🎯 **Goal: accept Phase 2B.1 using one new remote GitHub Actions run.** This is
+the current checklist. Complete it in order.
+
+#### Step A — Review, commit and open the PR
+
+Codex reported 118 focused offline regression tests passed (no failures or
+skips), and a successful local deployment using the verified candidate from
+run #4. The runtime checks and cleanup returned exit code 0.
+
+If implementation files have changed since that validation, repeat the
+affected tests. A full shared unit run is also a useful final pre-commit
+check. From the repository root in Git Bash, with the appropriate virtual
+environment active:
+
+```bash
+git branch --show-current
+git status --short
+git diff --stat
+git diff --check
+source .venv/Scripts/activate
+python -m pytest tests/shared/unit_tests/ -n 0 -q
+```
+
+Expected: no failed tests; review any skips. Do not expect the historical
+370-pass count to remain unchanged, since Phase 2B.1 added tests.
+
+**If your current branch is `main`**, create a feature branch first:
+
+```bash
+git switch -c feature/staging-runtime-validation
+```
+
+If you are already on a dedicated Phase 2B.1 feature branch based on the
+accepted Phase 2A code, stay on it. If the branch or base is uncertain, stop
+and review the branch history rather than switching with uncommitted changes.
+
+**Review and stage only the intended changes.** Based on Codex's reported
+file list, the Phase 2B.1 implementation and documentation paths are:
+
+```bash
+git add -- scripts/staging.py scripts/staging_validation.py scripts/staging_probe.py \
+  .github/workflows/continuous-delivery.yml \
+  tests/shared/unit_tests/test_staging_validation.py \
+  README.md docs/ci/README_CONTINUOUS_DELIVERY.md \
+  docs/ci/README_QA_RELEASE_ASSESSMENT.md docs/ci/README_CI_ARCHITECTURE.md \
+  docs/project-structure/README_project_navigation.md
+git diff --cached --stat
+git diff --cached --check
+git status --short
+```
+
+Verify the actual changed files first. Keep unrelated work, such as existing
+Git workflow handbook edits, out of this commit unless intentionally included.
+Do not stage credentials, environment files or generated reports.
+
+```bash
+git commit -m "feat(cd): validate QA runtime against temporary Staging"
+git push -u origin "$(git branch --show-current)"
+```
+
+- [ ] Open/update the PR targeting `main`.
+- [ ] Confirm all required CI checks, PR Quality Gate and reviews pass.
+- [ ] Merge the PR. The post-merge Continuous Delivery workflow runs automatically.
+
+> [!NOTE]
+> You do not need to configure new GitHub environments or secrets. The existing
+> `staging` environment remains restricted to `main`. See the
+> [Git workflow handbook](README_GIT_WORKFLOW_HANDBOOK.md) for branch and PR steps.
+> Run #4 cannot validate 2B.1; it used the earlier Phase 2A workflow.
+
+#### Step B — Open the new workflow run
+
+1. Open [GitHub Actions — Build WooCommerce candidate](https://github.com/Kwakic/TestingWoocommerceAPI/actions/workflows/continuous-delivery.yml).
+2. Select the run created by **your Phase 2B.1 merge commit**, not run #4.
+3. On the Summary page, check the `candidate` job. Download the
+   `woocommerce-candidate-…` artifact and extract `candidate.json`.
+
+- [ ] The candidate job is green.
+- [ ] The manifest commit matches the merged commit.
+- [ ] The manifest `status` is `candidate`, visibility matches the configured
+      policy, and the complete `image` reference agrees with the run summary.
+
+📌 Save the full `image` value for the next step. It includes the GHCR path
+and the image digest after `@sha256:`. **Do not compare the image digest with
+the ZIP checksum displayed in the Actions Artifacts table.**
+
+#### Step C — Check the Staging job
+
+In the same workflow run, click **Deploy temporary Staging** in the left menu.
+
+| Done | Expand this step | What to check |
+|---|---|---|
+| ☐ | Verify manifest and pull the published digest | `Verified Staging candidate` shows the exact image from this run's manifest. |
+| ☐ | Prepare pinned MySQL and WP-CLI images | The image pull succeeds. No application rebuild occurs in Staging. |
+| ☐ | Setup Python Project | Python and the existing QA framework dependencies install successfully. |
+| ☐ | Install Chromium for the Staging runtime check | Chromium installation succeeds. |
+| ☐ | Deploy, verify and clean up Staging | Expand the logs and continue to Step D. |
+
+#### Step D — Verify the five NEW runtime messages ⭐
+
+Inside **Deploy, verify and clean up Staging**, look for these messages in
+order, after application readiness and before teardown:
+
+```text
+Staging runtime verified: targets
+Staging runtime verified: database
+Staging runtime verified: REST
+Staging runtime verified: GraphQL
+Staging runtime verified: Playwright
+```
+
+| Done | Check | Meaning |
+|---|---|---|
+| ☐ | `targets` | REST, GraphQL and the Playwright URL fixture point to this temporary shop, not WAMP, ordinary CI, local Docker or Production. |
+| ☐ | `database` | The QA framework reads the isolated `wc_staging` database and its stored site URL matches this deployment. |
+| ☐ | `REST` | The existing OAuth client reads WooCommerce system status with the disposable keys. |
+| ☐ | `GraphQL` | The expected administrator identity is returned with no GraphQL errors using temporary credentials. |
+| ☐ | `Playwright` | Headless Chromium loads the storefront document with HTTP 200. Scripts and extra assets are blocked for this check. |
+
+These are read-only runtime probes using the existing clients and fixtures.
+They **do not** prove checkout, cart behavior, full UI functionality, API
+CRUD, or full Smoke, Contract and Integration coverage.
+
+#### Step E — Confirm identity, isolation and cleanup
+
+In the same deployment log, find the messages in this order:
+
+```text
+Checking <exact-candidate-image> in wc-staging-...
+Staging verified at http://127.0.0.1:... for <exact-candidate-image>
+Staging runtime verified: targets
+...
+Staging runtime verified: Playwright
+Removed wc-staging-... and its volumes.
+```
+
+- [ ] Image matches the full manifest reference throughout.
+- [ ] The Compose project name in `Checking` and `Removed` is identical.
+- [ ] One deployed shop and its isolated application/database storage remain
+      alive throughout the runtime checks.
+- [ ] Containers, volumes and network were removed; the step AND entire
+      Staging job are green. Cleanup alone is not proof of success.
+- [ ] Logs expose no passwords, tokens or authorization headers.
+- [ ] [GitHub Deployments](https://github.com/Kwakic/TestingWoocommerceAPI/deployments)
+      shows a successful `staging` deployment from `main` for this merge/run.
+- [ ] Independent post-merge workflows and operational report publication
+      still behave as expected; investigate any failure separately.
+
+The loopback URL belongs to the hosted runner and disappears after teardown.
+The GitHub deployment record's **Active** label does not mean Docker remains
+online.
+
+#### Step F — Make the acceptance decision
+
+| Result | Decision |
+|---|---|
+| ✅ All five runtime messages, same digest, green job and cleanup | **Accept Phase 2B.1** and proceed to Phase 2B.2. |
+| ❌ A mandatory probe fails | Investigate the first failed probe. Do not advance to 2B.2. |
+| ⚠️ A message or required result is missing, or target identity is uncertain | Mark validation **BLOCKED** until evidence is complete. |
+
+Record the run URL, full commit SHA, image digest, Compose project and outcome.
+Example review entry (replace placeholders with actual data):
+
+```text
+Milestone: Phase 2B.1
+Actions run and attempt: ...
+Commit: ...
+Candidate image (full digest reference): ...
+Staging project: ...
+Runtime probes: targets / database / REST / GraphQL / Playwright
+Cleanup: PASS / FAIL
+Decision: ACCEPTED / NOT ACCEPTED / BLOCKED
+Next step: Phase 2B.2 only after acceptance
+```
+
+> [!IMPORTANT]
+> Accepting Phase 2B.1 is not approving a Production release. No functional
+> Staging release suites have been implemented in this increment.
+
+---
+
+### Local Phase 2B.1 validation (optional)
+
+🔬 **Use this if you want to reproduce Codex's successful local rehearsal or
+troubleshoot a remote failure.** You do not need to run the rehearsal again
+just to accept unchanged code. Start Docker Desktop and run the commands
+from the repository root in Git Bash.
+
+**1. Activate the virtual environment and run the focused regression tests.**
+
+```bash
+source .venv/Scripts/activate
+
+AUTO_ALLURE_REPORT=false python -m pytest -o addopts= -o log_cli=false -n 0 -q \
+  tests/shared/unit_tests/test_staging_validation.py \
+  tests/shared/unit_tests/test_staging_deployment.py \
+  tests/shared/unit_tests/test_application_candidate.py
+```
+
+Codex reported **118 passed** with this selection after correcting a test
+isolation issue. The count may increase as new tests are added. These unit
+tests exercise invalid profiles, credentials, wrong targets, missing checks,
+timeouts and failures without requiring a live shop.
+
+**2. Pull the previously verified candidate by its immutable digest.**
+
+The image below is the already accepted Phase 2A candidate from run #4 and
+the one used in the Phase 2B.1 local rehearsal. For other candidates follow
+the [manifest verification walkthrough](README_CONTINUOUS_DELIVERY.md#verify-a-candidate-in-git-bash).
+
+```bash
+image=ghcr.io/kwakic/testingwoocommerceapi-woocommerce-candidate@sha256:3eebc93af8e790287ba5ab5d96aa33c5fb5c208ee08b50f0edb9349403ae02a9
+
+docker pull "$image"
+
+docker image inspect --format '{{index .Config.Labels "org.opencontainers.image.revision"}} {{index .Config.Labels "org.opencontainers.image.source"}}' "$image"
+```
+
+Expected revision: `1892342390c881f709fe8bcbe5616359d5cb2a33`. The source
+label identifies the TestingWoocommerceAPI GitHub repository. If the
+pull or identity check fails, stop and investigate.
+
+**3. Run Phase 2B.1.**
+
+```bash
+python scripts/staging.py "$image" --validate
+```
+
+Expect the five runtime verification messages listed in Step D, teardown
+and a successful exit. The temporary credentials are supplied through the
+subprocess environment; do not dump that environment or print secrets.
+
+See the [Staging runtime check](README_CONTINUOUS_DELIVERY.md#staging-runtime-check)
+for setup prerequisites and troubleshooting. Use `--validate` for automated
+runtime verification; use `--hold` only for the separate interactive exercise.
+
+**4. Check cleanup independently.**
+
+Copy the **new** project name printed after `Checking` into `project` below.
+Do not reuse a project name from a previous rehearsal.
+
+```bash
+project='wc-staging-replace-with-the-project-name'
+label="com.docker.compose.project=$project"
+
+docker ps -aq --filter "label=$label"
+docker volume ls -q --filter "label=$label"
+docker network ls -q --filter "label=$label"
+```
+
+Expected: all three commands succeed without printing resource IDs. Your
+ordinary local WordPress/MySQL environment should be unaffected. Never
+clean up a different Compose project.
+
+---
+
+### 2A — Review a completed deployment
+
+✅ **Phase 2A was accepted using PR #100 and run #4.** Use this section when
+checking deployment evidence for future releases or diagnosing a deployment.
+
+Reference run: [Build WooCommerce candidate #4](https://github.com/Kwakic/TestingWoocommerceAPI/actions/runs/50158182227).
+Its commit was `1892342390c881f709fe8bcbe5616359d5cb2a33`, publisher attempt 1.
+The display number **4** is different from the numeric run ID in the URL.
+
+| Done | Where to look | Expected evidence |
+|---|---|---|
+| ☐ | Actions → candidate | Build application image, verify readiness, publish verified candidate and save manifest pass. |
+| ☐ | Actions → Artifacts | Download the manifest. Commit and successful publisher attempt match the artifact name. A Staging-only retry can have a later attempt number. |
+| ☐ | Staging → Verify manifest and pull the published digest | `Verified Staging candidate` contains the exact manifest image. |
+| ☐ | Prepare pinned MySQL and WP-CLI images | Supporting images are available; no application rebuild. |
+| ☐ | Deploy, verify and clean up Staging | Dedicated `wc-staging-…` Compose project, application/database volumes and network are created. |
+| ☐ | Same step, startup | WordPress and MySQL are healthy; expected plugins, theme, served files, REST and GraphQL are verified. |
+| ☐ | Same step, after bootstrap | `Staging verified at http://127.0.0.1:…` for the expected digest, following authenticated WordPress administrator identity verification. |
+| ☐ | End of deployment step | `Removed wc-staging-… and its volumes.` matches the project created above; the overall job succeeds. |
+| ☐ | GHCR package and GitHub Deployments | Published tag/digest match the manifest; deployment record shows success for the merged commit on `main`. |
+
+For additional detail, see [Phase 2A deployment foundation](README_CONTINUOUS_DELIVERY.md#phase-2a-deployment-foundation)
+and [Validate deployment identity](#step-1--validate-deployment-identity).
+
+**Keep evidence separate.** Unit tests validate the framework. Independent
+post-merge API/UI suites use their own Docker environments. Neither proves
+that tests ran against the candidate deployed in Staging.
+
+### Optional hands-on inspection in Git Bash
+
+Use the [local rehearsal with --hold](README_CONTINUOUS_DELIVERY.md#local-rehearsal-in-git-bash)
+only if you want to inspect a live copy of the deployment. Set `image` to a
+verified digest as described above, then run:
+
+```bash
+python scripts/staging.py "$image" --hold
+```
+
+Leave this terminal open. Copy the local project name printed after
+`Checking`. In a second Git Bash terminal:
+
+```bash
+project='wc-staging-replace-with-the-local-project-name'
+label="com.docker.compose.project=$project"
+
+docker ps --filter "label=$label" --format 'table {{.Names}}\t{{.Status}}\t{{.Ports}}'
+docker volume ls --filter "label=$label"
+docker network ls --filter "label=$label"
+```
+
+Expect healthy WordPress and MySQL containers, loopback ports, project-owned
+application/database volumes and a project network. WP-CLI runs short
+commands and exits. For detailed inspection, follow Steps 1–3 below.
+
+Press Enter in the first terminal. In the second, check for leftovers:
+
+```bash
+docker ps -aq --filter "label=$label"
+docker volume ls -q --filter "label=$label"
+docker network ls -q --filter "label=$label"
+```
+
+All three commands should succeed without resource IDs. Do not print a
+container's full environment or credentials.
+
+---
+
+### Before Phase 3 — Validate the release evidence
+
+🚧 **Future acceptance checklist.** Use once Phase 2B and 2C are implemented,
+not as additional tasks to accept Phase 2B.1.
+
+- [ ] 2B — Link the candidate digest and deployment to the actual test target.
+- [ ] 2B — Smoke executes first; if it fails, dependent suites are not run.
+- [ ] 2B — Compare planned and executed test IDs: shared/entity Smoke, Contract,
+      Integration, selected UI and E2E (particularly checkout). Account for
+      duplicate selections, retries and every skip.
+- [ ] 2B — Mandatory failures remain failures, even if later tests pass.
+- [ ] 2C — Reconcile JUnit, Allure and job outcome against the same candidate.
+      Preserve sanitized evidence before teardown on success and failure.
+- [ ] 2C — Controlled negative verification proves that wrong digests, failed
+      readiness, empty mandatory selections, missing reports and failed
+      assertions cannot pass silently.
+- [ ] Existing PR Quality Gate, local/CI environments, independent workflows
+      and reporting remain healthy.
+- [ ] Document risks and recommendation using the [release review template](#copy-this-template-into-your-release-review).
+
+Phase 3 will evaluate this evidence through a Release Quality Gate. Production
+approval remains a separate decision.
+
+---
+
+## Your responsibilities as a Senior QA/SDET
+
+📚 **Reference for full release assessment (future phases).**
+
+When assessing a complete release, answer three questions: **Which build did
+we test? Which customer journeys did we verify? What risk remains?** A green
+dashboard is meaningful only if it can be tied to the exact candidate.
 
 ## Step 1 — Validate deployment identity
 
-**Are we testing the correct application build?**
-
-Start with the merged commit in GitHub. Open **Actions → Build WooCommerce
-candidate** for that commit and download the manifest from **Artifacts**.
-Record the run link. A digest is a fingerprint of a specific image manifest.
-A tag can move to another image.
+🔎 **Are we testing the correct application build?**
 
 | Compare | What must match |
 |---|---|
-| Actions summary and `candidate.json` | Repository, full commit, run ID, attempt and complete image reference. Check `status` is `candidate` and visibility matches policy. |
+| Actions summary and `candidate.json` | Repository, full commit, run ID, attempt and image reference. Confirm candidate status and configured visibility. |
 | Manifest and [version file](../../docker/dev/application/versions.env) at that commit | WordPress, theme and all three plugin versions |
-| Downloaded image and manifest | The exact `image` appears in `RepoDigests`. The source and revision labels identify the expected repository and commit. |
-| Future Staging deployment and test run | The running application uses the expected image and the tests target that deployment's URL. Record the deployment ID and environment. |
+| Downloaded image and manifest | Exact image in `RepoDigests`; revision and source labels identify the expected commit and repository. |
+| Staging and release suites | Expected image is running and clients target the deployment's URL. |
 
-For a running Compose stack, use Git Bash on the Docker host. Choose the
-WordPress container from the **correct project**. Use the same shell in which
-the Git Bash walkthrough set `image` to the verified digest reference.
+For a running stack, use Git Bash on the same Docker host and identify the
+WordPress container from the correct project. Set `image` to the verified
+digest reference.
 
 ```bash
 docker ps --format 'table {{.Names}}\t{{.Image}}\t{{.Status}}'
@@ -42,94 +438,84 @@ docker inspect --type container --format '{{.Image}}' "$container"
 docker image inspect --format '{{.Id}}' "${image:?Load the verified candidate first}"
 ```
 
-The last two commands must print the same local image ID. Compare those IDs
-on the same Docker host. The registry digest identifies a different object.
-On a hosted runner, capture this evidence in the job while the stack exists.
+The last two commands must print the same local image ID. A registry digest
+identifies a different object, so do not compare a local image ID with the
+registry digest. On a hosted runner, capture this evidence while the stack exists.
 
-**Stop on a mismatch.** If the runner pulled build B but the container still
-runs build A, even 355 passing tests leave build B unverified.
+> [!WARNING]
+> Stop on an image mismatch. Hundreds of passing tests against the wrong
+> build say nothing about the intended candidate.
 
 ## Step 2 — Validate environment isolation
 
-**Are we testing in the correct environment?** Do this before creating,
-changing or deleting any records.
+🛡️ **Are we testing the correct environment?**
 
-1. Compare the deployment URL with the API client and browser base URLs.
-   Check the final host after redirects. A Staging login that redirects to
-   Production is a reason to stop.
-2. Confirm the application points to the database allocated to this run.
-   Compare the Compose project, service and storage identifiers. A hostname
-   such as `db` alone cannot distinguish two Compose projects.
-3. Check that the job uses Staging credentials and synthetic accounts. Review
-   the credential source and account role without printing passwords or tokens.
-4. Confirm the WordPress volume belongs to this run. An old document root
-   could hide the newly packaged files. Check that payment, email and webhook
-   integrations are disabled or point to approved test destinations.
+- Confirm API and browser URLs, including any redirects, target this Staging
+  deployment, never Production.
+- Confirm the database and application volumes belong to the same Compose
+  project; a common service name such as `db` alone is not sufficient.
+- Confirm disposable Staging credentials and synthetic accounts are used.
+- Verify payment, email and webhook integrations are disabled or restricted to
+  approved test destinations.
 
-To see project and mount ownership without dumping container environment
-variables, inspect the WordPress and database containers separately.
+Inspect mount ownership without dumping credentials:
 
 ```bash
 docker inspect --type container --format '{{index .Config.Labels "com.docker.compose.project"}}' "$container"
 docker inspect --type container --format '{{range .Mounts}}{{println .Type .Name .Destination}}{{end}}' "$container"
 ```
 
-Repeat with `container` set to the database container name. Compare the output
-with the deployment record. If the target or ownership is uncertain, mark
-validation **BLOCKED** and ask the deployment owner to resolve it. Never test
-isolation by deleting a record.
+Repeat with the database container name. If ownership is uncertain, mark
+validation **BLOCKED**. Never test isolation by deleting a record.
 
 ## Step 3 — Validate application readiness
 
-**Can the application receive tests?** Use the [startup verifier](../../scripts/verify_application.py)
-for the Phase 1 exercise. For Staging, collect equivalent evidence from the
-running deployment before starting dependent suites.
+🩺 **Can the application receive tests?**
 
-| Check | Evidence of readiness |
+| Check | Evidence |
 |---|---|
-| MySQL | Database health check passes and WordPress can initialize the site. |
-| WordPress | The site starts and the installed core version matches the candidate. |
-| WooCommerce | The plugin is active at the expected version. |
-| REST API | The `wc/v3` namespace advertises the `/wc/v3/products` route. Smoke will exercise a product request. |
-| GraphQL | The products query returns a list in `data.products.nodes` without GraphQL errors. HTTP 200 alone is insufficient. |
-| Plugins and theme | WPGraphQL, its WooCommerce extension and Twenty Twenty-Four are active at their expected versions. |
-| Application files | Served files pass the packaged checksum verification. |
+| MySQL | Database health check passes; WordPress can initialize the site. |
+| WordPress | Core version matches the candidate. |
+| WooCommerce | Plugin is active at the expected version. |
+| REST | The `wc/v3` namespace advertises the `/wc/v3/products` route. |
+| GraphQL | Products query returns a list in `data.products.nodes` without GraphQL errors. HTTP 200 alone is insufficient. |
+| Plugins/theme | WPGraphQL, its WooCommerce extension and Twenty Twenty-Four are active at their expected versions. |
+| Application integrity | Served files pass packaged checksum verification. |
 
-An empty product list can be valid on a blank site. If Staging expects a
-seeded catalogue, verify the expected synthetic product exists before testing
-checkout. Record a missing fixture separately from a checkout defect.
+An empty product list can be valid on a blank site. Where checkout requires
+a product, confirm the expected synthetic fixture exists before testing.
+Record a missing fixture separately from a product defect.
 
 ## Step 4 — Execute release validation
 
-**Can customers complete the journeys affected by this release?** List the
-mandatory suites and selected scenarios before execution. Start with Smoke.
-If it fails, preserve diagnostics and mark dependent suites that never started
-as **not run**. The following are examples for Staging.
+🧪 **Can customers complete the required business journeys?** (Planned for
+Phase 2B.2 and 2B.3; not part of 2B.1.)
 
-| Coverage | Example action | What to verify |
+| Coverage | Example | Expected result |
 |---|---|---|
-| Smoke | Retrieve a known synthetic product. | The expected product ID and name are returned. |
-| Contract | Inspect the product response. | Required fields, types and error formats follow the API contract. |
-| Integration | Create a product, read it back, update its price and fetch it again. | The change persists and affects only that product. |
-| UI | Open the product detail page. | The customer sees the correct name, price and availability. |
-| End-to-end (E2E) | Browse → add to cart → check out using a test payment method. | The total is correct and exactly one test order is created. |
-| Negative | Submit invalid input. | The documented error is returned and no unintended record exists. |
-| Cleanup | Remove only resources created by this run. | Verify removal and record any leftovers, even after a failed test. |
+| Smoke | Retrieve a known synthetic product. | Expected product ID/name. |
+| Contract | Inspect the product response. | Required fields, types and error formats follow contract. |
+| Integration | Create, retrieve and update a product. | Change persists and affects only that product. |
+| UI | Open a product detail page. | Correct name, price and availability. |
+| E2E | Browse, add to cart, check out with a test payment method. | Correct total; exactly one test order is created. |
+| Negative | Submit invalid input. | Expected documented error; no unintended record. |
+| Cleanup | Remove only resources created by the run. | No unintended leftovers, including on failure. |
 
-Negative cases can belong to several suites. Cleanup is a responsibility
-throughout the run. Count each test once. Preserve sanitized diagnostics before
-tearing down the stack, including when setup or an assertion fails.
+Start with Smoke, then proceed only if dependent coverage is safe to run.
+Preserve diagnostics, count each distinct scenario once, and distinguish
+failed tests from tests that did not start.
 
 ## Step 5 — Assess release quality
 
-**What does the evidence justify?** Compare planned coverage with actual
-results in [Allure and the CI artifacts](README_ALLURE.md). Check for missing
-jobs, skipped mandatory cases, retries, incomplete reports and cleanup failures.
-Read the first failure and its evidence before assigning a cause.
+📊 **What does the evidence justify?**
+
+Compare the planned coverage and actual results in [Allure and CI artifacts](README_ALLURE.md).
+Review failed tests, skipped mandatory cases, retries, incomplete reports and
+cleanup before deciding. Green tests alone are insufficient.
 
 ### Worked example — checkout fails
 
-These are illustrative Staging results. Each row counts distinct tests.
+Illustrative Staging results (not actual results from Phase 2B.1):
 
 | Suite | Passed | Failed | Skipped |
 |---|---:|---:|---:|
@@ -140,29 +526,25 @@ These are illustrative Staging results. Each row counts distinct tests.
 | E2E | 9 | 1 | 0 |
 | **Total** | **354** | **1** | **0** |
 
-**354 of 355 tests passed (99.72%).** The failed case is “Customer cannot
-complete checkout.” The cart displayed the correct total, but submitting the
-order returned an error. No order appeared in the store. A reviewer confirmed
-the failure with valid synthetic data and a healthy payment simulator.
-
-Recommend **NO-GO**. Customers could lose the ability to purchase products.
-The other 354 tests provide no workaround for a broken checkout.
+Even with **354 of 355 (99.72%) passing**, a confirmed checkout failure
+(Customer cannot complete checkout; submitting the order returns an error
+and no order is created with valid synthetic data and a healthy payment
+simulator) justifies **NO-GO**. Customers may be unable to purchase products.
 
 | QA recommendation | When to use it | Next action |
 |---|---|---|
-| **BLOCKED** | The wrong build ran, MySQL never started, a required suite was skipped or evidence is missing. | Hold promotion. Resolve the blocker and collect the missing evidence against the intended digest. |
-| **NO-GO** | A confirmed defect or failed mandatory check makes promotion unacceptable. | Hold promotion. Link the defect and specify what must pass after correction. |
-| **GO** | Identity and isolation are confirmed, mandatory checks and cleanup passed, and residual risks are documented and acceptable. | Submit the evidence for the next approval step. |
+| ✅ **GO** | Identity, isolation, mandatory checks and cleanup are confirmed; residual risk is acceptable. | Submit evidence for the next approval step. |
+| 🛑 **NO-GO** | Confirmed defect or failed mandatory check makes promotion unacceptable. | Hold promotion; link defect and revalidation criteria. |
+| ⚠️ **BLOCKED** | Wrong build, infrastructure failure, missing/skipped mandatory coverage or missing evidence. | Resolve blocker and collect missing evidence against the intended digest. |
 
-If MySQL never starts, say “Infrastructure blocked execution. Checkout was
-not run.” Reporting a failed checkout test would send developers to debug
-the wrong problem.
+If MySQL never starts, report “Infrastructure blocked execution; checkout was
+not run,” not “Checkout failed.”
 
 ## Step 6 — Communicate the release recommendation
 
-**Can another engineer reproduce the decision?** Link to the exact workflow
-attempt, deployment, report and defect. Use full identifiers in a real record.
-The example below uses fictional results and shortened identifiers.
+📝 **Could another engineer reproduce the decision?** Link the exact
+workflow attempt, deployment, reports and defects. This is a future release
+assessment example with fictional results and shortened identifiers.
 
 ```text
 QA recommendation    NO-GO — hold promotion
@@ -176,7 +558,7 @@ Critical defect      Checkout returns an error and creates no order
 Business impact      Customers cannot complete a purchase
 Evidence             Example run 42, checkout trace and defect SHOP-123
 Required action      Fix checkout and publish a corrected candidate.
-Revalidation         Verify the new digest, repeat checkout and run mandatory suites.
+Revalidation         Verify new digest, repeat checkout and mandatory suites.
 ```
 
 ### Copy this template into your release review
@@ -193,7 +575,19 @@ Cleanup              <result and any remaining resources>
 Next action          <owner, required correction and revalidation scope>
 ```
 
-QA recommends whether to proceed. The planned automated Release Quality Gate
-will enforce mandatory technical checks. A designated approver will make the
-separate Production deployment decision. A QA recommendation alone grants no
-deployment permission.
+QA recommends whether to proceed. The future automated Release Quality Gate
+enforces mandatory technical checks; a designated approver makes the separate
+Production deployment decision.
+
+---
+
+## 🔗 Related documentation
+
+- [Continuous Delivery Guide](README_CONTINUOUS_DELIVERY.md) — publication,
+  candidate manifest, Staging deployment and runtime checks.
+- [CI Architecture](README_CI_ARCHITECTURE.md) — PR validation and GitHub Actions.
+- [Docker Infrastructure](README_DOCKER_INFRASTRUCTURE.md) — images,
+  environment ownership and Compose lifecycle.
+- [Git Workflow Handbook](README_GIT_WORKFLOW_HANDBOOK.md) — branching and PRs.
+- [Staging validation unit tests](../../tests/shared/unit_tests/test_staging_validation.py) —
+  runtime safety and failure-handling coverage.
