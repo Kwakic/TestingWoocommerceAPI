@@ -1,0 +1,1 @@
+ERROR    EcommerceAPI.src.clients.protocols:protocols.py:115 GraphQL query InvalidProductField → HTTP 200 (0.177s), errors=1

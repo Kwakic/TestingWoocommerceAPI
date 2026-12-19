@@ -1,0 +1,3 @@
+INFO     EcommerceAPI.src.clients.protocols:protocols.py:115 GraphQL mutation CreateErrorHandlingProduct → HTTP 200 (0.155s), errors=0
+INFO     EcommerceAPI.src.clients.protocols:protocols.py:115 GraphQL mutation DeleteErrorHandlingProduct → HTTP 200 (0.146s), errors=0
+ERROR    EcommerceAPI.src.clients.protocols:protocols.py:115 GraphQL mutation UpdateDeletedProduct → HTTP 200 (0.113s), errors=1
