@@ -141,7 +141,12 @@ def test_incomplete_collection_never_passes(monkeypatch, exit_code, skipped):
     """A successful exit alone cannot rule out collection-level skips."""
 
     def fake_collect(args, plugins):
+        # CI holds the checkout lock throughout the parent unit job. Only the
+        # isolated, collection-only child may omit the stack lock plugin.
         assert "--collect-only" in args
+        assert ("-p", "no:EcommerceAPI.plugins.test_execution_lock") in zip(
+            args, args[1:]
+        )
         plugins[0].items = [object()]
         plugins[0].pytest_collectreport(
             SimpleNamespace(passed=not skipped, nodeid="tests/example.py")

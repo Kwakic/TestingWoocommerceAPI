@@ -1006,6 +1006,15 @@ workflow. They also check matrix discovery and the critical journey policy.
 python -m pytest tests/shared/unit_tests/test_selection_equivalence.py -n 0 -q
 ```
 
+To reproduce the PR job's lock behavior in Git Bash, run the guard with
+the CI profile and two workers. The parent pytest session owns the checkout
+lock. Only the isolated `--collect-only` child omits the stack lock plugin.
+Real test executions still require the normal lock.
+
+```bash
+API_ENV=ci python -m pytest tests/shared/unit_tests/test_selection_equivalence.py::test_mandatory_post_merge_coverage -n 2 -q
+```
+
 | Comparison exit | Meaning and QA action |
 |---|---|
 | 0 | Mandatory selection is covered. Review browser differences and target risks separately. |

@@ -249,6 +249,11 @@ def main() -> int:
                     "log_cli=false",
                     "-p",
                     "no:cacheprovider",
+                    # The parent CI pytest process owns the checkout lock.
+                    # This child only collects items and uses private output
+                    # directories. It never needs the mutable application stack.
+                    "-p",
+                    "no:EcommerceAPI.plugins.test_execution_lock",
                     "-p",
                     "no:EcommerceAPI.plugins.allure_autogen",
                     "-p",
@@ -266,7 +271,7 @@ def main() -> int:
             )
     if code or inventory.incomplete or not inventory.items:
         print(
-            f"Incomplete pytest collection (exit {int(code)}). Check imports and module skips."
+            f"Incomplete pytest collection (exit {int(code)}). Check pytest startup, imports and module skips."
         )
         for node in inventory.incomplete:
             print(f"Check collection of {node}")
