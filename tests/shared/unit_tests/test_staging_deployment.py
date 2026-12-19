@@ -141,7 +141,7 @@ def test_staging_workflow_consumes_same_run():
     steps = job["steps"]
     assert "needs.candidate.outputs.attempt" in steps[1]["with"]["name"]
     assert "needs.candidate.outputs.digest" in steps[2]["env"]["CANDIDATE_DIGEST"]
-    assert "steps.pull.outputs.image" in steps[-1]["env"]["STAGING_IMAGE"]
+    assert "steps.pull.outputs.image" in steps[-2]["env"]["STAGING_IMAGE"]
     assert all(
         "continue-on-error" not in step and "docker build" not in step.get("run", "")
         for step in steps

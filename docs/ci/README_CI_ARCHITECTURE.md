@@ -498,7 +498,9 @@ requires a successful hosted Actions run and cleanup. The
 uses the same job and shop to verify QA client access. The
 [Staging API suites](README_CONTINUOUS_DELIVERY.md#staging-api-validation)
 run serially. If all pass, [five Chromium journeys](README_CONTINUOUS_DELIVERY.md#staging-browser-validation)
-exercise the same deployment before teardown. The PR Quality Gate remains independent.
+exercise the same deployment before teardown. [Staging release evidence](README_CONTINUOUS_DELIVERY.md#staging-release-evidence)
+is saved separately from operational reporting on success and failure.
+The PR Quality Gate remains independent.
 The main candidate is not yet a Production-approved release. See the
 [candidate publication flow](README_CONTINUOUS_DELIVERY.md#candidate-publication-flow)
 and [Phase 1 acceptance checklist](README_CONTINUOUS_DELIVERY.md#phase-1-acceptance-checklist)

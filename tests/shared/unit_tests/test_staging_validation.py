@@ -178,9 +178,21 @@ def test_workflow_uses_the_validated_digest_and_single_runtime():
     assert any(
         step.get("uses") == "./.github/actions/setup-python-project" for step in steps
     )
-    assert "playwright install --with-deps chromium" in steps[-2]["run"]
-    assert "steps.pull.outputs.image" in steps[-1]["env"]["STAGING_IMAGE"]
-    assert steps[-1]["run"] == 'python scripts/staging.py "$STAGING_IMAGE" --release'
+    assert "playwright install --with-deps chromium" in steps[-3]["run"]
+    assert "steps.pull.outputs.image" in steps[-2]["env"]["STAGING_IMAGE"]
+    assert (
+        steps[-2]["run"]
+        == 'python scripts/staging.py "$STAGING_IMAGE" --release --evidence-dir "$RUNNER_TEMP/staging-evidence"'
+    )
+    upload = steps[-1]
+    assert "always()" in upload["if"] and "failure" in upload["if"]
+    assert upload["with"]["if-no-files-found"] == "error"
+    assert {line.split("/")[-1] for line in upload["with"]["path"].splitlines()} == {
+        "summary.md",
+        "staging.json",
+        "junit.xml",
+    }
+    assert "github.run_attempt" in upload["with"]["name"]
 
 
 @pytest.mark.parametrize(

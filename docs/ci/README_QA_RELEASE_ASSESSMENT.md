@@ -5,15 +5,16 @@ one phase at a time. Follow the active phase first; the reference sections
 later in this document explain how to assess a complete release.
 
 > [!IMPORTANT]
-> **Current milestone — Phase 2B.3 selected UI and end-to-end validation.**
-> Phase 2B.2 was accepted following PR #102. Use a new hosted run that
-> invokes `--release` to assess the five browser journeys.
+> **Current milestone — Phase 2B.4 consolidated release evidence.**
+> The PR #103 log confirms all five browser journeys passed. Review a new
+> hosted run containing the evidence upload step for this milestone.
 
 ## 🚦 Quick navigation
 
 | I want to… | Go to |
 |---|---|
-| Accept the current implementation | [Phase 2B.3 — Browser release acceptance](#browser-release-acceptance) |
+| Accept the current implementation | [Phase 2B.4 — Release evidence](#release-evidence-acceptance) |
+| Check browser coverage | [Phase 2B.3 — Browser release acceptance](#browser-release-acceptance) |
 | Review Smoke, Contract and Integration | [Phase 2B.2 — API release acceptance](#api-release-acceptance) |
 | Rehearse locally in Git Bash | [Run Staging browser validation](README_CONTINUOUS_DELIVERY.md#staging-browser-validation) |
 | Interpret a failed or incomplete run | [Staging failure handling](README_CONTINUOUS_DELIVERY.md#staging-failure-handling) |
@@ -33,8 +34,8 @@ later in this document explain how to assess a complete release.
 | Phase 2A — Deployment | The exact published image can start in isolation and be cleaned up. | ✅ Accepted (PR #100, run #4) |
 | Phase 2B.1 — Runtime | The existing QA clients can reach that same deployment safely. | ✅ Accepted (PR #101) |
 | Phase 2B.2 — API release suites | Smoke, Contract and Integration validate the deployed business functionality. | ✅ Accepted (PR #102) |
-| Phase 2B.3 — UI/E2E | Selected critical customer journeys work on the deployed candidate. | 🟡 Hosted acceptance pending |
-| Phase 2B.4 — Evidence | Suite-level results, failure handling and regression coverage are retained. | ⏳ Planned |
+| Phase 2B.3 — UI/E2E | Selected critical customer journeys work on the deployed candidate. | ✅ Accepted (PR #103) |
+| Phase 2B.4 — Evidence | Review the Actions summary and retained results. | 🟡 Hosted acceptance pending |
 | Phase 2C — Consolidation | Release evidence and post-merge workflow coordination are reconciled. | ⏳ Planned |
 | Phase 3 — Release gate | A Release Quality Gate evaluates evidence before Production approval. | ⏳ Planned |
 
@@ -55,6 +56,7 @@ flowchart TD
     J -->|All API suites passed| K["Five Chromium journeys"]
     J -->|Any API failure| G
     K --> G
+    G --> L["Publish Staging evidence (2B.4)"]
     style B fill:#d4edda,color:#000
     style E fill:#d4edda,color:#000
     style F fill:#cce5ff,color:#000
@@ -65,11 +67,36 @@ Phase 2A starts the shop. Phase 2B.1 checks that the framework can use it.
 Phase 2B.2 exercises API behavior. Phase 2B.3 verifies five browser journeys,
 including an authenticated purchase through order confirmation.
 
+### Release evidence acceptance
+
+1. Open **Actions → Build WooCommerce candidate → Summary**. Compare the
+   commit and full GHCR digest in **Staging validation** with the candidate
+   summary and `candidate.json`. Check the run ID and attempt number.
+2. Check deployment, runtime and teardown. Review each suite using the
+   [failure policy](README_CONTINUOUS_DELIVERY.md#staging-failure-handling).
+   Confirm every required scope ran and explain every skip.
+3. Under **Artifacts**, download the matching [Staging evidence](README_CONTINUOUS_DELIVERY.md#staging-release-evidence).
+   Compare `summary.md` with the Actions table and `staging.json`. For a
+   completed run, reconcile selected cases with JUnit results, including
+   skips. Check the checkout case explicitly.
+4. Check **Save Staging release evidence** and the final job conclusion.
+   If a suite failed, check that the report retained the failure and shows
+   blocked suites as `NOT_RUN`. Missing evidence blocks acceptance. Never
+   break a live workflow to simulate failure. The [offline tests](../../tests/shared/unit_tests/test_staging_evidence.py)
+   exercise these cases.
+5. Record the run link, digest, evidence name, unexplained gaps and QA
+   recommendation. A green report alone grants no Production approval.
+
+**Worked example from PR #103.** The log showed 19 Smoke, 66 Contract,
+92 Integration and 5 browser cases executed. Three Integration cases were
+skipped. A report for that selection would show 185 selected, 182 executed,
+3 skipped and 0 failed. Use the actual selection for each new candidate.
+
 ### Browser release acceptance
 
 1. Open **Actions → Build WooCommerce candidate → Deploy temporary Staging**.
    Expand **Deploy, verify and clean up Staging**. Check that the command
-   ends in `--release`. The earlier `--release-api` mode ends after Integration.
+   includes `--release`. The earlier `--release-api` mode ends after Integration.
    The suite counts appear in this step's log. GHCR shows the packaged image
    and the candidate job summary shows the commit and digest.
 2. Match the candidate digest to the deployment, then check the
