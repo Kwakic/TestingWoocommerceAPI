@@ -918,9 +918,215 @@ and assess customer impact. The guide includes a worked checkout failure and a
 [reusable recommendation template](README_QA_RELEASE_ASSESSMENT.md#copy-this-template-into-your-release-review).
 Use the local rehearsal above to practise identity and isolation checks.
 
+## Phase 2C.1 coverage equivalence
+
+**Decision for this phase — keep all triggers and reporting unchanged.**
+The [target delivery flow](README_CI_ARCHITECTURE.md#target-delivery-flow)
+separates PR, release and operational responsibilities. Before removing a
+post-merge run, check both the tests it selects and the system it exercises.
+
+### Compare the two targets
+
+| Dimension | Standalone post-merge workflows | Staging release validation |
+|---|---|---|
+| Application | Fresh CI stack provisioned from the merged checkout for each job | Published WooCommerce image pulled by the digest in `candidate.json` |
+| State | Separate setup, database and fixtures per job | One isolated application and database shared across the release sequence |
+| API selection | Per-entity and shared Smoke, shared Contract and per-entity Integration. A case may run twice. | Full release API selection. Each case belongs to one suite. |
+| UI selection | Full UI on Chromium, Firefox and WebKit | Critical only. Five Chromium journeys from [the release list](../../scripts/staging_ui.py) |
+| Evidence | Job results, diagnostics and eligible operational Allure reports | Candidate identity, deployment, runtime, cases and teardown in [Staging evidence](#staging-release-evidence) |
+
+Equal test IDs demonstrate selection overlap. The fresh setup path, packaged
+plugins, seed data, state shared between suites and failure handling can all
+change the result. A successful Staging run cannot establish fresh-stack
+equivalence. Record whether losing that independent check is acceptable.
+
+### Reproduce the comparison
+
+From the repository root in Git Bash, activate the environment with the
+project's development dependencies. Docker and browser binaries are unnecessary.
+
+```bash
+source .venv/Scripts/activate
+python -m scripts.compare_selection
+# Optional list of differences within each suite
+python -m scripts.compare_selection --details
+```
+
+The [comparison](../../scripts/compare_selection.py) checks the modeled
+workflow inputs, then uses pytest collection hooks to read items after
+directory markers and parameters have been applied. It collects the test tree
+once with the three Playwright browser options. It runs no test bodies.
+Temporary output stays separate from developer traces and Allure results.
+
+- Standalone uses `smoke and pr` for shared and discovered entities,
+  `contract` under shared, `integration` under each entity and `ui` across
+  the test tree. These are the push choices. PR filtering is different.
+- Staging reuses [API assignment](../../scripts/staging_api.py) and the
+  [browser selection checks](../../scripts/staging_ui.py). Each API key uses
+  the complete pytest node ID, including any parameter suffix. UI keys use
+  `(nodeid, browser)` even when the browser is supplied only by the CLI.
+  Printed names omit parameter values, so multiple rows can look alike.
+- Read **Only CI** and **Only Staging** within each row. **Unique API**
+  compares the union across suites. A difference in one row may be covered
+  by another suite. Review both directions when selectors change.
+
+### Baseline for commit `41cc82c7f`
+
+These are offline selections, not pass counts or fixed limits for future PRs.
+
+| Scope | Standalone fresh CI | Staging by digest | Common in this row | Standalone only in this row | Staging only |
+|---|---:|---:|---:|---:|---:|
+| Smoke | 19 | 19 | 19 | 0 | 0 |
+| Contract | 66 | 66 | 66 | 0 | 0 |
+| Integration | 110 | 95 | 95 | 15 | 0 |
+| **Unique API** | **180** | **180** | **180** | **0** | **0** |
+| UI Chromium | 39 | 5 | 5 | 34 | 0 |
+| UI Firefox | 39 | 0 | 0 | 39 | 0 |
+| UI WebKit | 39 | 0 | 0 | 39 | 0 |
+
+All 15 additional standalone Integration cases also run in Smoke. For
+example, `test_get_product_by_id` runs in both standalone jobs and once in
+Staging Smoke. All 180 unique API cases have a release suite. The five
+critical Chromium journeys cover home, product discovery, cart, My Account
+and checkout. **112 of 117 browser-specific selections remain exclusive to
+standalone UI.** Keep its push trigger.
+
+For comparison, [hosted run #8](https://github.com/Kwakic/TestingWoocommerceAPI/actions/runs/50500100609)
+selected 185 Staging cases and executed 182 with three Integration skips.
+Inspect skips and the deployment digest in the retained evidence. Offline
+collection cannot prove execution, authentication, cleanup or a release pass.
+
+### Permanent guard and review
+
+The [shared unit tests](../../tests/shared/unit_tests/test_selection_equivalence.py)
+carry `unit` and `pr`, so the existing PR job runs the guard without a new
+workflow. They also check matrix discovery and the critical journey policy.
+
+```bash
+python -m pytest tests/shared/unit_tests/test_selection_equivalence.py -n 0 -q
+```
+
+To reproduce the PR job's lock behavior in Git Bash, run the guard with
+the CI profile and two workers. The parent pytest session owns the checkout
+lock. Only the isolated `--collect-only` child omits the stack lock plugin.
+Real test executions still require the normal lock.
+
+```bash
+API_ENV=ci python -m pytest tests/shared/unit_tests/test_selection_equivalence.py::test_mandatory_post_merge_coverage -n 2 -q
+```
+
+| Comparison exit | Meaning and QA action |
+|---|---|
+| 0 | Mandatory selection is covered. Review browser differences and target risks separately. |
+| 1 | A standalone API case has no release suite, a required scope is empty or browser coverage is inconsistent. Inspect the named scope and markers. |
+| 2 | The comparison is invalid. Review changed workflow inputs, imports, skipped modules, duplicates or incomplete critical journeys before trusting counts. |
+
+New registered entities need Smoke and Integration coverage. Shared Smoke
+and Contract remain mandatory. Review deletions and marker changes in the PR
+as well. A test removed from both inventories cannot be detected by comparing
+them alone.
+
+### Before changing any trigger
+
+1. Compare actual hosted outcomes at the same commit, including skips,
+   failures, setup differences and cleanup. Decide which fresh-stack checks
+   must survive. Keep the existing Staging sequence and failure rules.
+2. Verify each report consumer, artifact, owner and history path. Preserve
+   operational Allure history separately from Staging JSON, Markdown and
+   JUnit. Check publisher eligibility per workflow, including shared Contract.
+3. Measure total runner minutes across browser jobs and merge frequency
+   before proposing a full UI schedule. Require explicit acceptance of
+   delayed feedback and the lost per-merge attribution before changing UI.
+4. For any proposed schedule, record the tested commit SHA, run ID and attempt
+   in every report. [GitHub scheduled events](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#schedule)
+   use the default branch and can be delayed or dropped. Define a deadline
+   and grace period. Route failures to the QA suite owner and have DevOps
+   monitor missing or stale reports independently of the scheduled job.
+   A job that never starts cannot send its own alert.
+5. Once coverage and reporting are accepted, change one trigger per
+   reversible PR. Verify the next merge and publication. Restore that
+   trigger if coverage, feedback or reporting regresses. Preserve manual
+   diagnostics and the existing PR Quality Gate throughout.
+
+## Phase 2C.2 operational reporting equivalence
+
+**Keep every existing trigger.** The same tests can produce different
+evidence. Staging answers whether one image passed release validation.
+The existing QA Portal shows quality over time on freshly provisioned CI
+stacks. The [reporting inventory and migration boundary](README_ALLURE.md#phase-2c2-operational-reporting-review)
+describe what would be lost if a producer stopped today.
+
+The hybrid target keeps broader operational testing independent. A future
+Staging exporter can reuse the same execution for a **separate** trend.
+It must never append release results to existing CI history. Contract remains
+artifact-only. No public Contract dashboard is planned.
+
+```mermaid
+flowchart TD
+    A[Staging validation on one digest] --> B[Attempt teardown and finalize release evidence]
+    B --> C[Required release result and evidence upload]
+    A -. Future optional export before upload .-> D[Check private Allure files with live credential values]
+    D -->|Rejected| E[Discard export and flag reporting failure]
+    D -->|Accepted| F[Separate reporting job validates identity and renders]
+    F -->|Success| G[New Staging history]
+    F -->|Failure| E
+    H[Eligible standalone CI jobs] --> I[Existing CI history]
+```
+
+### Two independent outcomes
+
+Dashboard publication must never determine the release verdict. Keep
+mandatory evidence generation and upload in the release path. Future
+optional export errors must be isolated inside the runner and signaled to
+a separate reporting job. That job can fail visibly without becoming a
+dependency of release approval. A failed release must stay failed even if
+its diagnostic report publishes successfully.
+
+| Scenario | Release decision | Future operational reporting action |
+|---|---|---|
+| Mandatory checks, teardown and required evidence succeed | Staging passes. Production approval remains separate. | Publish only complete, verified exports to the Staging series. |
+| Assertion or cleanup failure | Fail validation. Preserve mandatory evidence. | Report the actual failure when complete and safe. Never convert a blocked suite to a pass. |
+| Missing mandatory evidence, deployment failure or cancellation | Block promotion. Treat missing results as incomplete. | Identify the affected run. Never substitute a previous report or a zero-test success. |
+| Optional Allure generation, credential check or identity check fails | Keep the independently established release outcome. | Reject the optional export before upload, record a reporting failure and preserve the last good dashboard. |
+| Rendering or Pages publication fails | Keep the independently established release outcome. | Fail the reporting job, alert DevOps and retry publication from verified artifacts without rerunning business tests. |
+
+### Freshness and ownership
+
+Today the [portal](../../.github/portal/generate_portal.py) marks Regression
+and Performance stale after the next expected slot plus two hours. Regression
+runs daily at 02:00 UTC and Performance on Sundays at 04:00 UTC. A stale
+badge requires someone to look. It does not open an issue.
+
+**Proposed alerting, pending implementation.** DevOps owns an independent
+hourly check of expected runs and publication records. Compare each expected
+destination's source SHA, run and attempt with the latest eligible execution.
+Use the existing two-hour schedule grace period. For push-driven reports,
+start the two-hour deadline at the eligible run's completion. A quiet branch
+alone is no reason to alert. Track missing scheduled runs independently of
+the workflow they monitor. For artifact-only suites check the expected
+workflow and artifacts instead of a Pages URL.
+
+Open or update one GitHub issue per environment, suite and affected scope
+or browser. Include the deadline, last good source, current SHA and run link
+when available. Route failed tests to the QA owner from entity metadata
+or the shared QA maintainer. Route missing runs, blocked exports and
+publication failures to DevOps. Report known failures immediately. Close
+the issue after verifying a fresh replacement. Never attach rejected files.
+
+### Consolidation roadmap
+
+| Phase | Deliverable and exit condition |
+|---|---|
+| 2C.1 | Compare test selection, deployment targets and browsers. Keep the offline guard. |
+| 2C.2 | Review the reporting inventory, history boundary, failure policy, offline credential guard and [QA acceptance criteria](README_QA_RELEASE_ASSESSMENT.md#operational-reporting-review). No runtime changes. |
+| 2C.3 | In a separate PR, implement an isolated optional Staging export. Scan before upload, preserve required evidence and keep publication independent. |
+| 2C.4 | Verify hosted reporting side by side, including attempts, timings, attribution, rejected exports, history isolation, alerts and rollback. Record the migration boundary. |
+| 2C.5 | Consider one approved trigger removal per reversible PR. Verify fresh-stack coverage, reporting and the next merge. Restore that trigger if any required signal is lost. |
+| 2C.6 | Evaluate broader regression and UI frequency using measured runner minutes. Keep full UI on push until delayed feedback is explicitly accepted. |
+
 ## What remains future work?
 
 The current workflow finishes with the Staging evidence upload.
-Post-merge workflow coordination, a Release
+Post-merge trigger changes, a Release
 Quality Gate, manual deployment approval, promotion of the same digest,
 Production-safe checks, monitoring and rollback are future phases.

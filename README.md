@@ -111,7 +111,10 @@ flowchart TD
     A3 --> A4[Save candidate.json with immutable digest]
     A4 --> A5[Phase 2A - retrieve and validate exact candidate]
     A5 --> A6[Deploy and verify temporary Staging]
-    A6 --> A7[Clean up Staging]
+    A6 --> A7[Verify QA access and run API suites]
+    A7 -->|API pass| A8[Five critical Chromium journeys]
+    A7 -->|Failure| A9[Attempt cleanup and retain Staging evidence]
+    A8 --> A9
 ```
 
 Each live pytest job provisions its own temporary WooCommerce stack and checks
@@ -269,6 +272,13 @@ checks five Chromium journeys on the same deployment, including checkout. Restri
 GitHub environment `staging` to `main`. Use the [Phase 2 QA checklist](./docs/ci/README_QA_RELEASE_ASSESSMENT.md#phase-2-acceptance-checklist)
 to review the hosted run. [Phase 2B.4](./docs/ci/README_CONTINUOUS_DELIVERY.md#staging-release-evidence)
 adds an Actions summary and downloadable Markdown, JSON and JUnit results.
+The [target delivery flow](./docs/ci/README_CI_ARCHITECTURE.md#target-delivery-flow)
+separates PR checks, release validation and operational reporting.
+[Phase 2C.1](./docs/ci/README_CONTINUOUS_DELIVERY.md#phase-2c1-coverage-equivalence)
+compares post-merge and Staging selections offline.
+[Phase 2C.2](./docs/ci/README_CONTINUOUS_DELIVERY.md#phase-2c2-operational-reporting-equivalence)
+documents how to preserve CI history and check a future Staging export.
+All triggers and live reporting remain unchanged.
 Approval and Production promotion remain future work.
 
 📚 See the [Continuous Delivery Guide](./docs/ci/README_CONTINUOUS_DELIVERY.md)

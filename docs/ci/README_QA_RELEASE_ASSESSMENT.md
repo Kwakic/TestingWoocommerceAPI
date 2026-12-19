@@ -5,15 +5,17 @@ one phase at a time. Follow the active phase first; the reference sections
 later in this document explain how to assess a complete release.
 
 > [!IMPORTANT]
-> **Current milestone — Phase 2B.4 consolidated release evidence.**
-> The PR #103 log confirms all five browser journeys passed. Review a new
-> hosted run containing the evidence upload step for this milestone.
+> **Current milestone — Phase 2C.2 operational reporting review.**
+> PR #104 established the Staging evidence baseline. Both post-merge paths
+> remain active. This review covers the migration plan and offline guard.
 
 ## 🚦 Quick navigation
 
 | I want to… | Go to |
 |---|---|
-| Accept the current implementation | [Phase 2B.4 — Release evidence](#release-evidence-acceptance) |
+| Accept the current analysis | [Phase 2C.2 — Operational reporting review](#operational-reporting-review) |
+| Compare test coverage | [Phase 2C.1 — Selection review](#selection-review) |
+| Check retained evidence | [Phase 2B.4 — Release evidence](#release-evidence-acceptance) |
 | Check browser coverage | [Phase 2B.3 — Browser release acceptance](#browser-release-acceptance) |
 | Review Smoke, Contract and Integration | [Phase 2B.2 — API release acceptance](#api-release-acceptance) |
 | Rehearse locally in Git Bash | [Run Staging browser validation](README_CONTINUOUS_DELIVERY.md#staging-browser-validation) |
@@ -35,8 +37,10 @@ later in this document explain how to assess a complete release.
 | Phase 2B.1 — Runtime | The existing QA clients can reach that same deployment safely. | ✅ Accepted (PR #101) |
 | Phase 2B.2 — API release suites | Smoke, Contract and Integration validate the deployed business functionality. | ✅ Accepted (PR #102) |
 | Phase 2B.3 — UI/E2E | Selected critical customer journeys work on the deployed candidate. | ✅ Accepted (PR #103) |
-| Phase 2B.4 — Evidence | Review the Actions summary and retained results. | 🟡 Hosted acceptance pending |
-| Phase 2C — Consolidation | Release evidence and post-merge workflow coordination are reconciled. | ⏳ Planned |
+| Phase 2B.4 — Evidence | Review the Actions summary and retained results. | ✅ Accepted (PR #104, run #8) |
+| Phase 2C.1 — Selection | Compare standalone and release coverage, including target and browser. | Under review |
+| Phase 2C.2 — Reporting | Identify missing reports, define separate histories and test the offline export check. | Under review |
+| Phases 2C.3–2C.6 | [Implement and validate reporting before considering trigger changes](README_CONTINUOUS_DELIVERY.md#consolidation-roadmap). | ⏳ Planned |
 | Phase 3 — Release gate | A Release Quality Gate evaluates evidence before Production approval. | ⏳ Planned |
 
 ### How the current workflow works
@@ -66,6 +70,48 @@ flowchart TD
 Phase 2A starts the shop. Phase 2B.1 checks that the framework can use it.
 Phase 2B.2 exercises API behavior. Phase 2B.3 verifies five browser journeys,
 including an authenticated purchase through order confirmation.
+
+### Operational reporting review
+
+Use the [reporting inventory](README_ALLURE.md#phase-2c2-operational-reporting-review)
+and [failure policy](README_CONTINUOUS_DELIVERY.md#two-independent-outcomes)
+to review Phase 2C.2.
+
+- [ ] In **Actions**, compare a standalone Smoke or Integration run with
+      **Build WooCommerce candidate** for the same SHA. Identify the raw
+      results, previews, Pages destinations and retained Staging evidence.
+      Confirm Contract remains artifact-only.
+- [ ] Check that the migration plan preserves CI history, starts Staging
+      separately and records the cutover SHA, image digest, run and attempt.
+      Explain how browser scope and parallel versus serial timing affect trends.
+- [ ] Review the [offline guard tests](README_ALLURE.md#offline-staging-export-check)
+      in the shared Unit job or run them locally. Clean output must pass.
+      Missing inputs, an injected credential and unsupported attachments
+      must be rejected without exposing the value.
+- [ ] Walk through two examples. A failed checkout blocks release even when
+      reporting succeeds. A failed optional dashboard publication leaves
+      a valid Staging pass intact and raises a separate reporting failure.
+- [ ] Confirm the [freshness proposal](README_CONTINUOUS_DELIVERY.md#freshness-and-ownership)
+      specifies deadlines, issue ownership and recovery for a missed run.
+- [ ] In **Files changed**, verify that no workflow, live reporter, portal,
+      deployment or history file changed. Confirm existing PR checks pass.
+
+Acceptance covers analysis and offline tests only. Hosted export enforcement,
+alert delivery and recovery drills belong to later phases. No trigger removal
+is authorized by this checklist.
+
+### Selection review
+
+- [ ] Follow the [offline comparison and baseline](README_CONTINUOUS_DELIVERY.md#phase-2c1-coverage-equivalence).
+      Confirm that each standalone API case has a release suite. Trace any
+      differences across suites before calling a case missing.
+- [ ] Check each browser separately. Five critical Chromium journeys leave
+      broader Chromium, Firefox and WebKit coverage with standalone UI.
+- [ ] Record the commit and compare fresh CI setup with the actual candidate
+      digest. Review skips, incomplete suites and cleanup in hosted evidence.
+- [ ] Confirm the shared unit guard passes and existing triggers and report
+      destinations remain intact. Record any residual risk before proposing
+      a trigger change. A green comparison alone cannot authorize removal.
 
 ### Release evidence acceptance
 
@@ -492,8 +538,7 @@ container's full environment or credentials.
 
 ### Before Phase 3 — Validate the release evidence
 
-🚧 **Future acceptance checklist.** Use once Phase 2B and 2C are implemented,
-not as additional tasks to accept Phase 2B.1.
+🚧 **Future acceptance checklist.** Use after workflow consolidation.
 
 - [ ] 2B — Link the candidate digest and deployment to the actual test target.
 - [ ] 2B — Smoke executes first; if it fails, dependent suites are not run.
@@ -501,8 +546,9 @@ not as additional tasks to accept Phase 2B.1.
       Integration, selected UI and E2E (particularly checkout). Account for
       duplicate selections, retries and every skip.
 - [ ] 2B — Mandatory failures remain failures, even if later tests pass.
-- [ ] 2C — Reconcile JUnit, Allure and job outcome against the same candidate.
-      Preserve sanitized evidence before teardown on success and failure.
+- [ ] 2C — Reconcile Staging JSON, Markdown, JUnit and job outcome against
+      the same candidate, including teardown. Check operational Allure
+      history separately against its own source commit and run.
 - [ ] 2C — Controlled negative verification proves that wrong digests, failed
       readiness, empty mandatory selections, missing reports and failed
       assertions cannot pass silently.

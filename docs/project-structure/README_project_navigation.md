@@ -380,7 +380,9 @@ Test workflows produce raw evidence and downloadable HTML independently. Only th
 | CI — PR validation | Validate changes before merging, including selected application builds | Implemented |
 | CD Phase 1 — candidate publication | Build from `main`, verify, publish to GHCR and save the immutable digest in `candidate.json` | Implemented |
 | CD Phase 2A — deployment foundation | Retrieve the candidate, verify its digest and own the temporary shop through cleanup | Accepted |
-| CD Phase 2B — release validation | Check client access, run API suites and validate [five browser journeys](../ci/README_CONTINUOUS_DELIVERY.md#staging-browser-validation) on the same shop | [Consolidated release evidence](../ci/README_CONTINUOUS_DELIVERY.md#staging-release-evidence) awaits hosted acceptance. |
+| CD Phase 2B — release validation | Check client access, run API suites and validate [five browser journeys](../ci/README_CONTINUOUS_DELIVERY.md#staging-browser-validation) on the same shop | [Consolidated release evidence](../ci/README_CONTINUOUS_DELIVERY.md#staging-release-evidence) accepted in PR #104 |
+| CD Phase 2C.1 — coverage analysis | [Compare API and browser selections](../ci/README_CONTINUOUS_DELIVERY.md#phase-2c1-coverage-equivalence) on distinct targets | Offline guard, no trigger changes |
+| CD Phase 2C.2 — reporting analysis | [Review reporting gaps and future export checks](../ci/README_ALLURE.md#phase-2c2-operational-reporting-review) | Offline guard, no publication changes |
 | Production | Release approval and promotion of the validated digest, smoke, monitoring and rollback | Planned |
 
 Independent post-merge test workflows still run. Staging validation does
@@ -409,7 +411,9 @@ Shared project utilities and helpers.
 
 ```text
 scripts/
+├── check_allure_sanitization.py      ← Offline credential check for proposed Staging Allure exports
 ├── check_parallel_stacks.sh          ← Parallel stack checks
+├── compare_selection.py              ← Offline comparison of standalone and Staging coverage
 ├── local_stack.sh                    ← Local stack configuration and lifecycle helpers
 ├── seed_test_products.sh             ← Seed UI products
 ├── seed_test_users.sh                ← Seed UI users
@@ -814,7 +818,9 @@ TestEcommerceAPI
 │   └── project-structure
 │       └── README_project_navigation.md
 ├── scripts
+│   ├── check_allure_sanitization.py
 │   ├── check_parallel_stacks.sh
+│   ├── compare_selection.py
 │   ├── local_stack.sh
 │   ├── seed_test_products.sh
 │   ├── seed_test_users.sh
@@ -936,6 +942,7 @@ TestEcommerceAPI
 │   │   ├── unit_tests
 │   │   │   ├── test_data_infrastructure
 │   │   │   ├── __init__.py
+│   │   │   ├── test_allure_sanitization.py
 │   │   │   ├── test_api_client_retries.py
 │   │   │   ├── test_application_candidate.py
 │   │   │   ├── test_async_transport.py
@@ -950,6 +957,7 @@ TestEcommerceAPI
 │   │   │   ├── test_portal_publication.py
 │   │   │   ├── test_pr_impact.py
 │   │   │   ├── test_pr_quality_gate.py
+│   │   │   ├── test_selection_equivalence.py
 │   │   │   ├── test_staging_deployment.py
 │   │   │   ├── test_staging_evidence.py
 │   │   │   ├── test_staging_validation.py
