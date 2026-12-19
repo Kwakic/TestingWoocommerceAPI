@@ -154,6 +154,7 @@ tests/
 │       ├── test_pr_impact.py
 │       ├── test_pr_quality_gate.py
 │       ├── test_staging_deployment.py
+│       ├── test_staging_evidence.py
 │       ├── test_staging_validation.py
 │       ├── test_team_ownership.py
 │       └── ...
@@ -379,7 +380,7 @@ Test workflows produce raw evidence and downloadable HTML independently. Only th
 | CI — PR validation | Validate changes before merging, including selected application builds | Implemented |
 | CD Phase 1 — candidate publication | Build from `main`, verify, publish to GHCR and save the immutable digest in `candidate.json` | Implemented |
 | CD Phase 2A — deployment foundation | Retrieve the candidate, verify its digest and own the temporary shop through cleanup | Accepted |
-| CD Phase 2B — release validation | Check client access, run API suites and validate [five browser journeys](../ci/README_CONTINUOUS_DELIVERY.md#staging-browser-validation) on the same shop | Browser checks await hosted acceptance. Consolidated reporting is planned. |
+| CD Phase 2B — release validation | Check client access, run API suites and validate [five browser journeys](../ci/README_CONTINUOUS_DELIVERY.md#staging-browser-validation) on the same shop | [Consolidated release evidence](../ci/README_CONTINUOUS_DELIVERY.md#staging-release-evidence) awaits hosted acceptance. |
 | Production | Release approval and promotion of the validated digest, smoke, monitoring and rollback | Planned |
 
 Independent post-merge test workflows still run. Staging validation does
@@ -414,6 +415,7 @@ scripts/
 ├── seed_test_users.sh                ← Seed UI users
 ├── setup.sh                          ← Ordinary WordPress/WooCommerce bootstrap
 ├── staging.py                        ← Isolated Staging deployment, verification and cleanup
+├── staging_evidence.py               ← Staging summary and sanitized JSON and JUnit reports
 ├── staging_api.py                    ← API selection and shared release execution checks
 ├── staging_ui.py                     ← Required Chromium journeys and Staging browser isolation
 ├── staging_probe.py                  ← Read-only pytest checks for the four QA clients
@@ -819,6 +821,7 @@ TestEcommerceAPI
 │   ├── setup.sh
 │   ├── staging.py
 │   ├── staging_api.py
+│   ├── staging_evidence.py
 │   ├── staging_ui.py
 │   ├── staging_probe.py
 │   ├── staging_validation.py
@@ -948,6 +951,7 @@ TestEcommerceAPI
 │   │   │   ├── test_pr_impact.py
 │   │   │   ├── test_pr_quality_gate.py
 │   │   │   ├── test_staging_deployment.py
+│   │   │   ├── test_staging_evidence.py
 │   │   │   ├── test_staging_validation.py
 │   │   │   ├── test_sync_transport_contracts.py
 │   │   │   ├── test_team_ownership.py

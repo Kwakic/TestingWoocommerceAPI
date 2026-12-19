@@ -267,8 +267,9 @@ GraphQL, MySQL and Chromium. [Phase 2B.2](./docs/ci/README_CONTINUOUS_DELIVERY.m
 runs Smoke, Contract and Integration. [Phase 2B.3](./docs/ci/README_CONTINUOUS_DELIVERY.md#staging-browser-validation)
 checks five Chromium journeys on the same deployment, including checkout. Restrict the
 GitHub environment `staging` to `main`. Use the [Phase 2 QA checklist](./docs/ci/README_QA_RELEASE_ASSESSMENT.md#phase-2-acceptance-checklist)
-to review the hosted run. Consolidated release
-evidence, approval and Production promotion remain future work.
+to review the hosted run. [Phase 2B.4](./docs/ci/README_CONTINUOUS_DELIVERY.md#staging-release-evidence)
+adds an Actions summary and downloadable Markdown, JSON and JUnit results.
+Approval and Production promotion remain future work.
 
 📚 See the [Continuous Delivery Guide](./docs/ci/README_CONTINUOUS_DELIVERY.md)
 for implementation details, local builds, artifact inspection and release

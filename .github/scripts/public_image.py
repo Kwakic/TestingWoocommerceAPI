@@ -77,6 +77,7 @@ def verify_public_image(image, repository, sha):
         != {
             "org.opencontainers.image.source": f"https://github.com/{repository}",
             "org.opencontainers.image.revision": sha,
+            "org.opencontainers.image.description": "WooCommerce release candidate with WordPress, WPGraphQL and WooGraphQL for automated Staging validation. Production approval is separate.",
         }
         or actual != APPROVED
     ):

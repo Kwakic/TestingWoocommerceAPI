@@ -153,8 +153,10 @@ def run_validation(runtime: dict[str, str]) -> None:
         )
 
 
-def _run_suite(suite: str, env: dict[str, str]) -> bool:
+def _run_suite(suite: str, env: dict[str, str], evidence=None) -> bool:
     """Return whether assertions passed. Raise on unsafe or incomplete execution."""
+    if evidence:
+        evidence.start(suite)
     print(f"Starting Staging {suite}", flush=True)
     with TemporaryDirectory(prefix="wc-staging-qa-") as directory:
         # Isolate even fallback report paths from ordinary CI and local history.
@@ -175,6 +177,8 @@ def _run_suite(suite: str, env: dict[str, str]) -> bool:
                 timeout=600 if suite == "UI" else API_TIMEOUTS[suite],
             )
         except subprocess.TimeoutExpired:
+            if evidence:
+                evidence.suites[suite]["status"] = "TIMEOUT"
             raise ValidationError(f"Staging {suite} timed out") from None
         except OSError:
             raise ValidationError(f"Could not start Staging {suite}") from None
@@ -197,6 +201,8 @@ def _run_suite(suite: str, env: dict[str, str]) -> bool:
         f"failed={failed} cleanup_failures={cleanup} missing_scopes={missing} pytest_exit={code}",
         flush=True,
     )
+    if evidence and not evidence.collect(suite, result.stdout.splitlines(), counts[0]):
+        raise ValidationError(f"Staging {suite} incomplete case evidence")
     if (
         result.returncode not in (0, 1)
         or result.returncode != code
@@ -208,15 +214,17 @@ def _run_suite(suite: str, env: dict[str, str]) -> bool:
         or bool(failed) != bool(code)
     ):
         raise ValidationError(f"Staging {suite} incomplete or unsafe to continue")
+    if evidence:
+        evidence.suites[suite]["status"] = "FAIL" if failed else "PASS"
     return not failed
 
 
-def run_api_validation(runtime: dict[str, str]) -> None:
+def run_api_validation(runtime: dict[str, str], evidence=None) -> None:
     """Run after the probe. Smoke gates later suites, and failures stay failures."""
     env = validation_environment(runtime)
     failed = []
     for suite in API_TIMEOUTS:
-        if not _run_suite(suite, env):
+        if not _run_suite(suite, env, evidence):
             failed.append(suite)
             if suite == "Smoke":
                 break
@@ -224,7 +232,7 @@ def run_api_validation(runtime: dict[str, str]) -> None:
         raise ValidationError("Staging API validation failed: " + ", ".join(failed))
 
 
-def run_ui_validation(runtime: dict[str, str]) -> None:
+def run_ui_validation(runtime: dict[str, str], evidence=None) -> None:
     """Check all required journeys after API success, before releasing the shop."""
-    if not _run_suite("UI", validation_environment(runtime)):
+    if not _run_suite("UI", validation_environment(runtime), evidence):
         raise ValidationError("Staging UI/E2E validation failed")

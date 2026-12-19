@@ -13,14 +13,17 @@ import subprocess
 from contextlib import contextmanager
 from http.client import HTTPConnection
 
+from staging_evidence import Evidence
 from verify_application import ROOT, packaged_store
 from staging_validation import (
+    API_TIMEOUTS,
     ValidationError,
     run_api_validation,
     run_ui_validation,
     run_validation,
 )
 
+IMAGE_PATTERN = r"ghcr\.io/[a-z0-9-]+/[a-z0-9._-]+@sha256:[0-9a-f]{64}"
 BOOTSTRAP = ROOT / "docker/devops/environments/staging/bootstrap.php"
 
 
@@ -51,11 +54,12 @@ def check_access(runtime: dict) -> None:
 
 
 @contextmanager
-def deploy(image: str):
+def deploy(image: str, evidence=None):
     """Yield a live shop's runtime settings for validation within this job only."""
-    if not re.fullmatch(r"ghcr\.io/[a-z0-9-]+/[a-z0-9._-]+@sha256:[0-9a-f]{64}", image):
+    if not re.fullmatch(IMAGE_PATTERN, image):
         raise ValueError("Staging requires a GHCR digest")
-    with packaged_store(image, staging=True) as (wp, runtime):
+    observer = {"on_removed": evidence.removed} if evidence else {}
+    with packaged_store(image, staging=True, **observer) as (wp, runtime):
         print("Configuring synthetic store and disposable credentials.", flush=True)
         credentials = json.loads(
             wp("eval-file", "-", stdin=BOOTSTRAP.read_text(encoding="utf-8"))
@@ -95,25 +99,44 @@ def main(argv=None):
         action="store_true",
         help="Run the runtime probe, API and selected Chromium journeys on one shop",
     )
+    parser.add_argument(
+        "--evidence-dir",
+        help="New directory for --release JSON, Markdown and JUnit results",
+    )
     args = parser.parse_args(argv)
+    evidence = None
+    if args.evidence_dir:
+        if not args.release or not re.fullmatch(IMAGE_PATTERN, args.image):
+            parser.error("Evidence requires --release with a GHCR digest")
+        evidence = Evidence(args.evidence_dir, args.image, [*API_TIMEOUTS, "UI"])
+    options = {"evidence": evidence} if evidence else {}
+    completed = False
     if args.hold and os.environ.get("GITHUB_ACTIONS"):
         parser.error("--hold is local only")
     try:
-        with deploy(args.image) as runtime:
+        with deploy(args.image, **options) as runtime:
+            if evidence:
+                evidence.data.update(deployment="PASS", runtime="INCOMPLETE")
             if args.validate or args.release_api or args.release:
                 run_validation(runtime)
+                if evidence:
+                    evidence.data["runtime"] = "PASS"
             if args.release_api or args.release:
-                run_api_validation(runtime)
+                run_api_validation(runtime, **options)
             if args.release:
-                run_ui_validation(runtime)
+                run_ui_validation(runtime, **options)
             if args.hold:
                 input("Press Enter to remove this temporary Staging project. ")
+        completed = True
     except ValidationError as error:
         raise SystemExit(str(error)) from None
     except subprocess.SubprocessError:
         raise SystemExit(
             "Staging Docker operation failed. Check provisioning and cleanup."
         ) from None
+    finally:
+        if evidence:
+            evidence.save(completed)
 
 
 if __name__ == "__main__":

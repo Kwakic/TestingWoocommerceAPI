@@ -44,6 +44,7 @@ class SuiteEvidence:
         self.skipped = set()
         self.failed = set()
         self.cleanup_failures = 0
+        self.errors = set()
         self.unsafe = False
 
     @pytest.hookimpl(trylast=True)
@@ -81,6 +82,7 @@ class SuiteEvidence:
                 or not call.excinfo
                 or not call.excinfo.errisinstance(AssertionError)
             ):
+                self.errors.add(item.nodeid)
                 self.unsafe = True
                 item.session.shouldstop = "Staging execution error"
         return report
@@ -92,6 +94,21 @@ class SuiteEvidence:
     def pytest_sessionfinish(self, session):
         """Read the same teardown counters as the existing cleanup summary."""
         self.cleanup_failures = cleanup_failure_count(session.config)
+        # Emit static source names only. Parameter IDs may contain synthetic
+        # account details or tokens, even when pytest output is captured.
+        for item in session.items:
+            node = item.nodeid
+            if node not in self.selected:
+                continue
+            if node in self.failed:
+                status = "ERROR" if node in self.errors else "FAIL"
+            elif node in self.skipped:
+                status = "SKIP"
+            elif node in self.executed:
+                status = "PASS"
+            else:
+                status = "NOT_RUN"
+            print(f"\nSTAGING_CASE {status} {item.path.stem} {item.originalname}")
 
     def outcome(self, code: int) -> int:
         """Return 0 for pass, 1 for completed assertions failing, 2 for incomplete."""

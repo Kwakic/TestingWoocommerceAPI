@@ -57,6 +57,7 @@ flowchart TD
     V2 --> API[Phase 2B.2 - Smoke, Contract and Integration]
     API -->|Pass| UI[Phase 2B.3 - selected Chromium journeys]
     UI --> X[Clean up Staging]
+    X --> Y[Phase 2B.4 - save Staging evidence]
     API -->|Fail| X
 ```
 
@@ -323,7 +324,7 @@ The [public image check](../../.github/scripts/public_image.py) reads a temporar
 Docker archive before registry login. It compares SHA-256 fingerprints of the
 base layer identities, configuration (including environment and command history)
 and file paths and bytes in each of the two added layers. Only the expected
-GitHub source URL and commit labels are accepted. Timestamps can vary.
+GitHub source URL, commit and fixed description labels are accepted. Timestamps can vary.
 The candidate build explicitly sets `--provenance=false --sbom=false` for both
 visibility policies so unreviewed provenance or software inventory documents
 do not accompany the image. This is a current limitation: reviewed build
@@ -344,16 +345,22 @@ with the reviewed values in the script.
 $sha = git rev-parse HEAD
 docker build --provenance=false --sbom=false --platform linux/amd64 --tag wc-local:check `
   --label "org.opencontainers.image.source=https://github.com/Kwakic/TestingWoocommerceAPI" `
+  --label "org.opencontainers.image.description=WooCommerce release candidate with WordPress, WPGraphQL and WooGraphQL for automated Staging validation. Production approval is separate." `
   --label "org.opencontainers.image.revision=$sha" docker/dev/application
 python .github/scripts/public_image.py wc-local:check
 ```
 
 This local inspection command checks fingerprints and returns a nonzero exit
 code on mismatch; it does not update the allowlist. CI additionally validates
-the two exact labels and requires a public source repository for a public upload.
+the three exact labels and requires a public source repository for a public upload.
 Review differences before updating any allowlist entry in a PR. Never approve
 an unexplained difference. The check detects changes against a trusted build.
 It cannot determine whether arbitrary new business data is safe to publish.
+The workflow sets `org.opencontainers.image.description` when it builds
+the application. Open the **new** GHCR version to see its purpose. Older
+versions retain their original labels. Changing a description creates a
+different image digest. The description carries no approval status.
+
 Keep secrets out of build arguments, labels, archives, logs and Actions artifacts.
 
 ### Troubleshoot a failed publication
@@ -726,7 +733,7 @@ that message. A successful teardown never clears a failed validation.
 
 Use the [API acceptance checklist](README_QA_RELEASE_ASSESSMENT.md#api-release-acceptance)
 to review the job log. Routine reporting hooks that clear local Allure results
-are disabled for this run. Detailed release artifacts follow in Phase 2B.4.
+are disabled for this run. See [Staging release evidence](#staging-release-evidence) for the retained results.
 
 ## Staging browser validation
 
@@ -767,6 +774,52 @@ Keep `--validate` for runtime diagnostics and `--release-api` for API-only
 checks. Browser validation has a ten-minute timeout. Traces, screenshots
 and videos are off. See the [browser acceptance checklist](README_QA_RELEASE_ASSESSMENT.md#browser-release-acceptance)
 and [failure handling table](#staging-failure-handling).
+
+## Staging release evidence
+
+Phase 2B.4 answers **Which candidate did we test, what ran and what prevented completion?**
+Open the **Build WooCommerce candidate** run. The candidate summary identifies
+the published image. The **Staging validation** summary records what happened
+on that image. Check the commit, full digest and run attempt before comparing
+counts. A Staging retry can use the original publisher attempt.
+
+The [evidence writer](../../scripts/staging_evidence.py) combines sanitized
+pytest results in memory and writes the following files after the teardown
+attempt. Download `staging-evidence-<commit>-<run ID>-<attempt>` under
+**Artifacts**. The workflow requests 30 days of retention.
+
+| File | How QA uses it |
+|---|---|
+| `summary.md` | Read the same table as the Actions summary. Check deployment, runtime, suite counts, durations, skipped or failed cases and teardown. |
+| `staging.json` | Trace this attempt to the image and inspect the complete recorded case list. Use the overall status when assessing incomplete runs. |
+| `junit.xml` | Import case results into a JUnit reader. Each case uses a static module and test name with a sequence number to distinguish parameter sets. |
+
+**Example.** A Contract assertion fails and Integration passes. Contract stays
+`FAIL`, UI shows `NOT_RUN` and the overall result is `FAIL`. An interrupted
+suite can show `INCOMPLETE` or `TIMEOUT`. A dash means no count was reported.
+A test cleanup failure or unconfirmed infrastructure teardown can fail the
+run even with green JUnit cases. Check both the summary and job outcome.
+
+Only numeric counts, fixed states, validated identifiers and static test names
+are retained. Raw parameters, traces, exception messages and application
+responses stay out of these files. Existing Allure trends remain independent.
+A failure before the deployment step starts, runner termination or upload
+failure may leave no artifact. Treat missing evidence as incomplete and
+inspect the first failing step.
+
+For a **local** Git Bash rehearsal, prepare the verified image and helpers as
+in [runtime setup](#rehearse-phase-2b1-in-git-bash). Use a new directory each time.
+
+```bash
+out="reports/staging-$(date +%Y%m%d-%H%M%S)"
+python scripts/staging.py "${image:?Load the verified candidate first}" --release --evidence-dir "$out"
+cat "$out/summary.md"
+```
+
+Local runs without GitHub metadata show `local` in the summary and null
+identifiers in JSON. The digest still identifies the image. Use the
+[QA checklist](README_QA_RELEASE_ASSESSMENT.md#release-evidence-acceptance)
+to review hosted evidence.
 
 ## How the components will interact in Staging
 
@@ -817,7 +870,7 @@ flowchart TD
 
 This is the full target sequence. Phase 2A implements deployment, startup
 verification and teardown. Phase 2B.1 checks client access. Phase 2B.2
-executes Smoke, Contract and Integration. Phase 2B.3 runs selected Chromium journeys. Dotted lines show future work.
+executes Smoke, Contract and Integration. Phase 2B.3 runs selected Chromium journeys. Phase 2B.4 retains the results.
 A fresh runner must retrieve the manifest from
 the successful candidate job and pull its exact image. Keep the stack alive
 through validation. Suites run sequentially on one isolated database.
@@ -849,9 +902,8 @@ flowchart TD
     E --> F --> G --> I --> H --> J --> K --> L
     L --> V --> M --> N --> O
     O -->|All API suites passed| P
-    P -->|Current teardown| R
-    P -.-> Q
-    Q -.-> R
+    P --> R
+    R --> Q
     style B fill:#d4edda,color:#000
     style C fill:#d4edda,color:#000
     style D fill:#d4edda,color:#000
@@ -868,7 +920,7 @@ Use the local rehearsal above to practise identity and isolation checks.
 
 ## What remains future work?
 
-The current workflow finishes after browser validation and cleanup.
-Consolidated reporting, a Release
+The current workflow finishes with the Staging evidence upload.
+Post-merge workflow coordination, a Release
 Quality Gate, manual deployment approval, promotion of the same digest,
 Production-safe checks, monitoring and rollback are future phases.

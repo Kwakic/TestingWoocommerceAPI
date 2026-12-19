@@ -338,19 +338,30 @@ def test_public_safety_failure_stops_before_login(
     publication[0].assert_not_called()
 
 
-@pytest.mark.parametrize("change", ["metadata", "inputs", "distribution", "labels"])
+@pytest.mark.parametrize(
+    "change", ["metadata", "inputs", "distribution", "labels", "description"]
+)
 def test_public_image_rejects_unreviewed_content(monkeypatch, publisher, change):
     """Any new file content, command, environment variable or extra label blocks release."""
     guard = import_module("public_image")
     labels = {
         "org.opencontainers.image.source": "https://github.com/Example/Shop",
         "org.opencontainers.image.revision": "abc",
+        # Exercise the actual build flag so a workflow/policy mismatch fails offline.
+        "org.opencontainers.image.description": re.search(
+            r'--label "org\.opencontainers\.image\.description=([^"]+)"',
+            (ROOT / ".github/workflows/continuous-delivery.yml").read_text(
+                encoding="utf-8"
+            ),
+        ).group(1),
     }
     hashes = guard.APPROVED.copy()
     monkeypatch.setattr(guard, "inspect_image", Mock(return_value=(labels, hashes)))
     guard.verify_public_image("local", "Example/Shop", "abc")
     if change == "labels":
         labels["unexpected"] = "private data"
+    elif change == "description":
+        labels["org.opencontainers.image.description"] = "unreviewed data"
     else:
         hashes[change] = "changed"
     with pytest.raises(ValueError):

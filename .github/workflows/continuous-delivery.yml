@@ -78,6 +78,7 @@ jobs:
         run: |
           python3 .github/scripts/docker_hub.py docker build --provenance=false --sbom=false --platform linux/amd64 --tag "wc-candidate:$GITHUB_SHA" \
             --label "org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" \
+            --label "org.opencontainers.image.description=WooCommerce release candidate with WordPress, WPGraphQL and WooGraphQL for automated Staging validation. Production approval is separate." \
             --label "org.opencontainers.image.revision=$GITHUB_SHA" \
             docker/dev/application
 
@@ -172,6 +173,21 @@ jobs:
         run: python -m playwright install --with-deps chromium
 
       - name: Deploy, verify and clean up Staging
+        id: validation
         env:
+          CANDIDATE_ATTEMPT: ${{ needs.candidate.outputs.attempt }}
           STAGING_IMAGE: ${{ steps.pull.outputs.image }}
-        run: python scripts/staging.py "$STAGING_IMAGE" --release
+        run: python scripts/staging.py "$STAGING_IMAGE" --release --evidence-dir "$RUNNER_TEMP/staging-evidence"
+
+      # Only the parent runner's allowlisted files may leave this machine.
+      - name: Save Staging release evidence
+        if: always() && (steps.validation.outcome == 'success' || steps.validation.outcome == 'failure')
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: staging-evidence-${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            ${{ runner.temp }}/staging-evidence/staging.json
+            ${{ runner.temp }}/staging-evidence/summary.md
+            ${{ runner.temp }}/staging-evidence/junit.xml
+          if-no-files-found: error
+          retention-days: 30

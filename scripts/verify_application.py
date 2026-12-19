@@ -75,11 +75,13 @@ def check_stack(config: dict, project: str, image: str) -> None:
 
 
 @contextmanager
-def packaged_store(image: str, *, staging: bool = False):
+def packaged_store(image: str, *, staging: bool = False, on_removed=None):
     """Own one isolated deployment until its caller finishes using it.
 
     Yield the WP-CLI helper and connection details in memory. The Phase 1
     caller exits immediately. Staging can configure the shop before teardown.
+    The optional on_removed callback records successful Compose cleanup even
+    when startup or validation raised an error.
     """
     project = ("wc-staging-" if staging else "wc-check-") + secrets.token_hex(10)
     versions_file = PACKAGE / "versions.env"
@@ -225,6 +227,8 @@ def packaged_store(image: str, *, staging: bool = False):
         yield wp, runtime
     finally:
         compose("down", "--volumes")
+        if on_removed:
+            on_removed()
         print(f"Removed {project} and its volumes.", flush=True)
 
 
