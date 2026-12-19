@@ -1,5 +1,5 @@
 "Status","Start Time","Stop Time","Duration in ms","Parent Suite","Suite","Sub Suite","Test Class","Test Method","Name","Description"
-"passed","Sat Dec 19 14:43:40 UTC 2026","Sat Dec 19 14:43:40 UTC 2026","225","tests.coupons.api","test_create_coupons","","","","test_create_single_coupon","
+"passed","Sat Dec 19 23:46:09 UTC 2026","Sat Dec 19 23:46:10 UTC 2026","321","tests.coupons.api","test_create_coupons","","","","test_create_single_coupon","
 Create a Coupon using the minimum scenario-specific input.
 
 The test does not build or provision the Coupon directly. The
@@ -54,7 +54,7 @@ As with Products, Orders and Customers, this payload is prepared in memory first
 The coupon is created when the provisioner sends it to WooCommerce.
 
 "
-"passed","Sat Dec 19 14:43:40 UTC 2026","Sat Dec 19 14:43:40 UTC 2026","211","tests.coupons.api","test_get_coupon","","","","test_get_coupon_by_id","
+"passed","Sat Dec 19 23:46:09 UTC 2026","Sat Dec 19 23:46:10 UTC 2026","306","tests.coupons.api","test_get_coupon","","","","test_get_coupon_by_id","
 Verify that a coupon can be retrieved by ID.
 
 Endpoint tested:
