@@ -32,6 +32,7 @@ def test_customer_can_complete_checkout(
     page: Page,
     ui_base_url: str,
     dynamic_customer_factory,
+    ui_resources,
     create_valid_product,
 ) -> None:
     """
@@ -113,6 +114,8 @@ def test_customer_can_complete_checkout(
 
     # Assert: Verify WooCommerce created and displayed the order confirmation.
     confirmation_page = OrderConfirmationPage(customer_page)
+    # Register only the order created in this checkout, before further assertions.
+    ui_resources("orders", confirmation_page.order_id())
     confirmation_page.should_be_loaded()
     confirmation_page.should_contain_product(product_name)
     confirmation_page.should_show_order_note(order_note)

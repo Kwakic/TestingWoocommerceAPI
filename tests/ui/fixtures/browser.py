@@ -21,6 +21,12 @@ from tests.ui.config.config_ui import UI_HOSTS
 
 
 @pytest.fixture(scope="session")
+def store_currency_symbol() -> str:
+    """Expect the configured store currency independently of the rendered price."""
+    return "€" if active_profile() == "staging" else "$"
+
+
+@pytest.fixture(scope="session")
 def ui_base_url() -> str:
     """Return the storefront URL configured for the active UI environment.
 

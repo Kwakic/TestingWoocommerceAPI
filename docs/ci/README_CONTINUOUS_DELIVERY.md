@@ -55,7 +55,9 @@ flowchart TD
     A --> D[Phase 2A - deploy and verify temporary Staging]
     D --> V2[Phase 2B.1 - check QA client access]
     V2 --> API[Phase 2B.2 - Smoke, Contract and Integration]
-    API --> X[Clean up Staging]
+    API -->|Pass| UI[Phase 2B.3 - selected Chromium journeys]
+    UI --> X[Clean up Staging]
+    API -->|Fail| X
 ```
 
 ### Candidate publication flow
@@ -573,8 +575,8 @@ first avoids GitHub implicitly creating it without branch protection. See
    credentials. A host request confirms the temporary administrator's identity.
    Runtime settings stay in memory. The Staging profile skips checkout dotenv
    files and requires the deployment's project name and port.
-5. **Validate.** The hosted job uses `--release-api` to run the [runtime check](#staging-runtime-check)
-   and [API suites](#staging-api-validation) before releasing the shop.
+5. **Validate.** The hosted job uses `--release` to run the [runtime check](#staging-runtime-check),
+   [API suites](#staging-api-validation) and [browser journeys](#staging-browser-validation) before releasing the shop.
 6. **Remove.** On completion or ordinary failure, the job attempts to remove
    only its own containers, volumes and network. Check the removal message.
    The GitHub deployment record remains. The shop does not stay online.
@@ -701,22 +703,76 @@ entry point. Do not pass a running shop URL or reuse a developer database.
 python scripts/staging.py "${image:?Load the verified candidate first}" --release-api
 ```
 
-**Failure handling.** A Smoke failure blocks the remaining suites. A completed
-Contract assertion failure allows Integration to gather more evidence, and
-the job still fails. An invalid target, missing mandatory scope, timeout,
-fixture error, recorded deletion failure or incomplete execution stops the
-sequence. Review skips even when the suite passes. Infrastructure teardown
-is attempted when the deployment context exits.
+### Staging failure handling
+
+An assertion checks application behavior. A fixture prepares or cleans up
+test data. When setup or cleanup breaks, later results may be unreliable.
+
+| Scenario | Runner behavior |
+|---|---|
+| Smoke fails | Block Contract, Integration and browser journeys. |
+| Contract assertion fails | Continue with Integration if execution is safe. Retain the failure even if Integration passes. |
+| Integration fails | Fail Staging validation. Browser validation requires successful API validation. |
+| Mandatory coverage is missing | Fail validation. An empty selection or missing summary cannot pass. |
+| An entire required scope is skipped | Fail validation even if pytest exits successfully. Review individual API skips separately. |
+| Fixture or infrastructure error | Stop dependent execution. Investigate the environment before attributing the failure to application behavior. |
+| Resource deletion failure is recorded | Fail validation and stop subsequent suites. |
+| Suite times out | Fail validation and attempt to remove the temporary deployment. |
+| A required browser journey fails or is skipped | Fail validation. A successful storefront load cannot substitute for checkout. |
+
+The deployment context attempts teardown on success and ordinary failure.
+Check the removal message separately. Abrupt runner termination can prevent
+that message. A successful teardown never clears a failed validation.
 
 Use the [API acceptance checklist](README_QA_RELEASE_ASSESSMENT.md#api-release-acceptance)
 to review the job log. Routine reporting hooks that clear local Allure results
 are disabled for this run. Detailed release artifacts follow in Phase 2B.4.
 
+## Staging browser validation
+
+Phase 2B.3 runs five existing Playwright tests in headless Chromium after all
+three API suites pass. A fresh browser context gives each test its own cookies
+and cart. The application container, database and verified digest stay the same.
+
+| Required journey | Evidence |
+|---|---|
+| Storefront | The guest sees the home page. |
+| Product discovery | A guest opens a freshly created product and verifies price, SKU and related products. |
+| Cart | Adding a product shows its name and expected euro price. |
+| Login | A disposable customer signs in and reaches My Account. |
+| Checkout | A customer buys a new product using the synthetic store's cash-on-delivery option. The confirmation shows the product and order note. |
+
+The [Staging UI selector](../../scripts/staging_ui.py) names each required
+test explicitly. This includes checkout even though its markers are shared
+with PR Smoke. Missing, skipped or duplicate cases fail validation. The
+standalone UI workflow keeps its own browser matrix. Test fixtures generate
+the customers and products, and the checkout case registers its own order
+for cleanup. No real payment details or seeded customer secrets are needed.
+
+The browser checks the temporary storefront only. The runner verifies the
+site URL against the Staging database, removes service credentials from
+the browser's launch environment and restricts requests to the shop's
+loopback port. For example, a €15.00 product must show €15.00 on the product
+page and in the cart. The ordinary CI store still expects $15.00.
+
+For a complete local rehearsal, follow the [runtime setup](#rehearse-phase-2b1-in-git-bash)
+through image verification and helper preparation. Run this one command in
+Git Bash. It includes the earlier phases and removes the shop on exit.
+
+```bash
+python scripts/staging.py "${image:?Load the verified candidate first}" --release
+```
+
+Keep `--validate` for runtime diagnostics and `--release-api` for API-only
+checks. Browser validation has a ten-minute timeout. Traces, screenshots
+and videos are off. See the [browser acceptance checklist](README_QA_RELEASE_ASSESSMENT.md#browser-release-acceptance)
+and [failure handling table](#staging-failure-handling).
+
 ## How the components will interact in Staging
 
 The deployment foundation (GHCR application, Docker Hub helpers, Compose,
 temporary Staging and startup verification) is implemented in Phase 2A.
-Phase 2B.1 checks QA access and Phase 2B.2 executes API tests. Ordinary CI jobs
+Phase 2B.1 checks QA access, 2B.2 executes API tests and 2B.3 checks browser journeys. Ordinary CI jobs
 continue running independently.
 The [QA Dockerfile](../../docker/qa/Dockerfile) offers a separate, optional
 way to package QA tools.
@@ -737,7 +793,7 @@ flowchart TD
         G[WooCommerce application container]
         H[(Staging database)]
         I[WP-CLI initialization]
-        J[QA runtime probe and API suites on the runner]
+        J[QA runtime probe, API and browser suites]
     end
     A -->|Pull by digest| G
     B --> H
@@ -761,7 +817,7 @@ flowchart TD
 
 This is the full target sequence. Phase 2A implements deployment, startup
 verification and teardown. Phase 2B.1 checks client access. Phase 2B.2
-executes Smoke, Contract and Integration. Dotted lines show future work.
+executes Smoke, Contract and Integration. Phase 2B.3 runs selected Chromium journeys. Dotted lines show future work.
 A fresh runner must retrieve the manifest from
 the successful candidate job and pull its exact image. Keep the stack alive
 through validation. Suites run sequentially on one isolated database.
@@ -792,8 +848,8 @@ flowchart TD
     D --> E
     E --> F --> G --> I --> H --> J --> K --> L
     L --> V --> M --> N --> O
-    O -->|Current teardown| R
-    O -.-> P
+    O -->|All API suites passed| P
+    P -->|Current teardown| R
     P -.-> Q
     Q -.-> R
     style B fill:#d4edda,color:#000
@@ -812,7 +868,7 @@ Use the local rehearsal above to practise identity and isolation checks.
 
 ## What remains future work?
 
-The current workflow finishes after API validation and cleanup.
-Selected UI journeys, consolidated reporting, a Release
+The current workflow finishes after browser validation and cleanup.
+Consolidated reporting, a Release
 Quality Gate, manual deployment approval, promotion of the same digest,
 Production-safe checks, monitoring and rollback are future phases.

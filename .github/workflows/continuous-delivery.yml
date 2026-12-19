@@ -8,7 +8,7 @@ name: Build WooCommerce candidate
 # integrated main branch.
 #
 # Publication does not constitute approval to deploy to Production.
-# Phase 2B.2 runs the runtime check and three API suites before teardown.
+# Runtime checks, API suites and selected UI journeys share one deployment.
 
 on:
   push:
@@ -136,7 +136,7 @@ jobs:
     environment: staging
     runs-on: ubuntu-latest
     # Serial suites share one shop. Leave time for teardown after a suite timeout.
-    timeout-minutes: 55
+    timeout-minutes: 65
     permissions:
       contents: read
       packages: read
@@ -168,10 +168,10 @@ jobs:
 
       - uses: ./.github/actions/setup-python-project
 
-      - name: Install Chromium for the Staging runtime check
+      - name: Install Chromium for Staging validation
         run: python -m playwright install --with-deps chromium
 
       - name: Deploy, verify and clean up Staging
         env:
           STAGING_IMAGE: ${{ steps.pull.outputs.image }}
-        run: python scripts/staging.py "$STAGING_IMAGE" --release-api
+        run: python scripts/staging.py "$STAGING_IMAGE" --release

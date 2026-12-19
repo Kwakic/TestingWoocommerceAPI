@@ -27,7 +27,10 @@ class CartPage:
             "link",
             name="View cart",
         )
-        self.product_price = page.get_by_text("$").first
+        # Match the item price, so a matching subtotal cannot hide a bad price.
+        self.product_price = page.locator(
+            ".wc-block-cart-items__row .wc-block-components-product-price"
+        ).first
         self.quantity_input = page.get_by_role("spinbutton").first
 
         self.add_coupon_button = page.get_by_role(

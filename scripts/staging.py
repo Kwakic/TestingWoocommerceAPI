@@ -14,7 +14,12 @@ from contextlib import contextmanager
 from http.client import HTTPConnection
 
 from verify_application import ROOT, packaged_store
-from staging_validation import ValidationError, run_api_validation, run_validation
+from staging_validation import (
+    ValidationError,
+    run_api_validation,
+    run_ui_validation,
+    run_validation,
+)
 
 BOOTSTRAP = ROOT / "docker/devops/environments/staging/bootstrap.php"
 
@@ -85,15 +90,22 @@ def main(argv=None):
         action="store_true",
         help="Check framework access, then run Staging Smoke, Contract and Integration",
     )
+    mode.add_argument(
+        "--release",
+        action="store_true",
+        help="Run the runtime probe, API and selected Chromium journeys on one shop",
+    )
     args = parser.parse_args(argv)
     if args.hold and os.environ.get("GITHUB_ACTIONS"):
         parser.error("--hold is local only")
     try:
         with deploy(args.image) as runtime:
-            if args.validate or args.release_api:
+            if args.validate or args.release_api or args.release:
                 run_validation(runtime)
-            if args.release_api:
+            if args.release_api or args.release:
                 run_api_validation(runtime)
+            if args.release:
+                run_ui_validation(runtime)
             if args.hold:
                 input("Press Enter to remove this temporary Staging project. ")
     except ValidationError as error:

@@ -264,9 +264,10 @@ pulls the published digest on a fresh runner, starts a temporary Staging shop,
 and checks identity and access. [Phase 2B.1](./docs/ci/README_CONTINUOUS_DELIVERY.md#staging-runtime-check)
 then checks that the QA framework can reach the same shop through REST,
 GraphQL, MySQL and Chromium. [Phase 2B.2](./docs/ci/README_CONTINUOUS_DELIVERY.md#staging-api-validation)
-runs Smoke, Contract and Integration against that deployment before teardown. Restrict the
+runs Smoke, Contract and Integration. [Phase 2B.3](./docs/ci/README_CONTINUOUS_DELIVERY.md#staging-browser-validation)
+checks five Chromium journeys on the same deployment, including checkout. Restrict the
 GitHub environment `staging` to `main`. Use the [Phase 2 QA checklist](./docs/ci/README_QA_RELEASE_ASSESSMENT.md#phase-2-acceptance-checklist)
-to review the hosted run. Selected Staging UI journeys, consolidated release
+to review the hosted run. Consolidated release
 evidence, approval and Production promotion remain future work.
 
 📚 See the [Continuous Delivery Guide](./docs/ci/README_CONTINUOUS_DELIVERY.md)

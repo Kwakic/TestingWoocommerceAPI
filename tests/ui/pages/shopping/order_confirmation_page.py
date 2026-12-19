@@ -5,6 +5,7 @@ The Page Object encapsulates confirmation-page verification only.
 """
 
 import re
+from urllib.parse import urlsplit
 
 from playwright.sync_api import Page, expect
 
@@ -32,6 +33,15 @@ class OrderConfirmationPage:
             name="UI Seed – Album",
             exact=True,
         )
+
+    def order_id(self) -> str:
+        """Read the created order ID without exposing the private confirmation key."""
+        match = re.search(
+            r"/order-received/([1-9][0-9]*)/?$", urlsplit(self.page.url).path
+        )
+        if not match:
+            raise AssertionError("Expected an order ID in the confirmation path")
+        return match.group(1)
 
     def should_be_loaded(self) -> None:
         """Verify that WooCommerce displayed the order confirmation page."""

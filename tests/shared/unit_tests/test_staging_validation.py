@@ -14,6 +14,7 @@ import yaml
 
 from scripts import staging_probe as probe
 from scripts import staging_api as api
+from scripts import staging_ui as ui
 from scripts import staging_validation as runner
 
 pytestmark = [pytest.mark.shared, pytest.mark.unit, pytest.mark.pr]
@@ -179,9 +180,7 @@ def test_workflow_uses_the_validated_digest_and_single_runtime():
     )
     assert "playwright install --with-deps chromium" in steps[-2]["run"]
     assert "steps.pull.outputs.image" in steps[-1]["env"]["STAGING_IMAGE"]
-    assert (
-        steps[-1]["run"] == 'python scripts/staging.py "$STAGING_IMAGE" --release-api'
-    )
+    assert steps[-1]["run"] == 'python scripts/staging.py "$STAGING_IMAGE" --release'
 
 
 @pytest.mark.parametrize(
@@ -341,9 +340,18 @@ def test_missing_or_untrustworthy_api_summary(runtime, monkeypatch, code, counts
     child.assert_called_once()
 
 
-@pytest.mark.parametrize("fail_at", ["probe", "api", None])
+@pytest.mark.parametrize(
+    "mode,fail_at",
+    [
+        ("--release-api", None),
+        ("--release", "probe"),
+        ("--release", "api"),
+        ("--release", "ui"),
+        ("--release", None),
+    ],
+)
 def test_release_mode_probes_before_suites_and_always_tears_down(
-    runtime, monkeypatch, fail_at
+    runtime, monkeypatch, mode, fail_at
 ):
     monkeypatch.syspath_prepend(str(runner.ROOT / "scripts"))
     staging = import_module("staging")
@@ -366,14 +374,138 @@ def test_release_mode_probes_before_suites_and_always_tears_down(
     monkeypatch.setattr(staging, "deploy", deploy)
     monkeypatch.setattr(staging, "run_validation", lambda env: run("probe", env))
     monkeypatch.setattr(staging, "run_api_validation", lambda env: run("api", env))
+    monkeypatch.setattr(staging, "run_ui_validation", lambda env: run("ui", env))
     if fail_at:
         with pytest.raises(SystemExit, match="blocked"):
-            staging.main([IMAGE, "--release-api"])
+            staging.main([IMAGE, mode])
     else:
-        staging.main([IMAGE, "--release-api"])
-    assert events == (["probe"] if fail_at == "probe" else ["probe", "api"]) + [
-        "removed"
+        staging.main([IMAGE, mode])
+    expected = ["probe", "api"] if mode == "--release-api" else ["probe", "api", "ui"]
+    if fail_at:
+        expected = expected[: expected.index(fail_at) + 1]
+    assert events == expected + ["removed"]
+
+
+@pytest.mark.parametrize("problem", [None, "missing", "duplicate", "browser", "marker"])
+def test_browser_selection_requires_exact_journeys(problem):
+    evidence = ui.BrowserEvidence()
+    items = [
+        SimpleNamespace(
+            nodeid=name + "[chromium]",
+            get_closest_marker=lambda name: True,
+            callspec=SimpleNamespace(params={"browser_name": "chromium"}),
+        )
+        for name in ui.JOURNEYS
     ]
+    assert len(items) == 5
+    assert any(
+        "::test_customer_can_complete_checkout[" in item.nodeid for item in items
+    )
+    if problem == "missing":
+        items.pop()
+    elif problem == "duplicate":
+        items[-1] = items[0]
+    elif problem == "browser":
+        items[0].callspec.params["browser_name"] = "firefox"
+    elif problem == "marker":
+        items[0].get_closest_marker = lambda name: None
+    if problem:
+        with pytest.raises(pytest.UsageError):
+            evidence.pytest_collection_modifyitems(None, items)
+    else:
+        evidence.pytest_collection_modifyitems(None, items)
+        assert evidence.selected == {item.nodeid for item in items}
+
+
+@pytest.mark.parametrize(
+    "counts,code",
+    [
+        ("5 4 1 0 0 0 0", 0),
+        ("5 5 0 1 0 0 1", 1),
+        ("5 5 0 0 1 0 0", 2),
+        ("5 5 0 0 0 0 0", 0),
+    ],
+)
+def test_browser_validation_rejects_skips_errors_and_failed_cleanup(
+    runtime, monkeypatch, counts, code
+):
+    child = Mock(
+        return_value=CompletedProcess([], code, f"STAGING_COUNTS {counts}".encode())
+    )
+    monkeypatch.setattr(runner.subprocess, "run", child)
+    if code or counts.startswith("5 4"):
+        with pytest.raises(runner.ValidationError):
+            runner.run_ui_validation(runtime)
+    else:
+        runner.run_ui_validation(runtime)
+    assert child.call_args.args[0][-1] == "UI"
+    assert child.call_args.kwargs["timeout"] == 600
+
+
+def test_private_playwright_output(tmp_path, monkeypatch):
+    monkeypatch.setenv("LOG_DIR", str(tmp_path / "logs"))
+    args = ui.browser_args()
+    assert args[args.index("--output") + 1] == str(tmp_path / "browser")
+    for option in ("--tracing", "--video", "--screenshot"):
+        assert args[args.index(option) + 1] == "off"
+
+
+def test_browser_starts_without_service_secrets(configured, database, runtime):
+    """Only the pytest fixtures need the temporary REST and database credentials."""
+    launch, context = {}, {}
+
+    def get_fixture(name):
+        assert all(key not in os.environ for key in runner.SECRETS)
+        if name == "browser":
+            assert "--proxy-bypass-list=<-loopback>;127.0.0.1:49153" in launch["args"]
+            return Mock()
+        return {"browser_type_launch_args": launch, "browser_context_args": context}[
+            name
+        ]
+
+    plugin = ui.BrowserEvidence()
+    request = SimpleNamespace(getfixturevalue=get_fixture)
+    plugin.isolated_browser.__wrapped__(plugin, request, configured, database)
+    assert context["service_workers"] == "block"
+    assert all(os.environ[key] == runtime[key] for key in runner.SECRETS)
+
+
+@pytest.mark.parametrize(
+    "target,allowed",
+    [
+        (ORIGIN + "/checkout/", True),
+        (ORIGIN + ".example.invalid/", False),
+        ("http://127.0.0.1:8080/", False),
+        ("https://example.invalid/", False),
+    ],
+)
+def test_browser_routes_only_this_storefront(target, allowed):
+    context, route = Mock(), Mock()
+    route.request.url = target
+    plugin = ui.BrowserEvidence()
+    plugin.storefront_only.__wrapped__(plugin, context, ORIGIN + "/")
+    context.route.call_args.args[1](route)
+    assert route.continue_.called is allowed
+    assert route.abort.called is not allowed
+
+
+@pytest.mark.parametrize(
+    "path,expected",
+    [
+        ("/checkout/order-received/123/?key=example", "123"),
+        ("/checkout/?next=/order-received/123/", None),
+        ("/checkout/order-received/0/", None),
+    ],
+)
+def test_checkout_cleanup_uses_only_the_confirmed_order(path, expected):
+    from tests.ui.pages.shopping.order_confirmation_page import OrderConfirmationPage
+
+    confirmation = OrderConfirmationPage(Mock(url=ORIGIN + path))
+    if expected:
+        assert confirmation.order_id() == expected
+    else:
+        with pytest.raises(AssertionError, match="order ID"):
+            confirmation.order_id()
 
 
 @pytest.fixture

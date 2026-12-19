@@ -1,4 +1,4 @@
-"""Staging-only pytest selection and completion checks for one API suite.
+"""Staging-only pytest selection and completion checks for one release suite.
 
 Invoked in a separate process by staging_validation after the runtime probe.
 Ordinary pytest sessions never register this plugin. Only counts and static
@@ -72,7 +72,7 @@ class SuiteEvidence:
             print(f"\nSTAGING_SKIPPED {item.path.stem} {item.originalname}")
         elif report.when == "call":
             self.executed.add(item.nodeid)
-            self.required.discard(item.nodeid.split("/")[1])
+            self.required.discard(self.coverage_key(item))
         if report.failed:
             self.failed.add(item.nodeid)
             print(f"\nSTAGING_FAILED {item.path.stem} {item.originalname}")
@@ -84,6 +84,10 @@ class SuiteEvidence:
                 self.unsafe = True
                 item.session.shouldstop = "Staging execution error"
         return report
+
+    def coverage_key(self, item):
+        """Require API execution per scope. Browser coverage is per journey."""
+        return item.nodeid.split("/")[1]
 
     def pytest_sessionfinish(self, session):
         """Read the same teardown counters as the existing cleanup summary."""
@@ -108,9 +112,20 @@ def main(suite: str) -> int:
     """Run one serial suite against the deployment supplied by the parent."""
     validation_environment(os.environ)
     entities = discover_framework_entities()
-    if not entities or suite not in {"Smoke", "Contract", "Integration"}:
+    if not entities or suite not in {"Smoke", "Contract", "Integration", "UI"}:
         return 2
-    evidence = SuiteEvidence(suite, entities)
+    if suite == "UI":
+        from scripts.staging_ui import BrowserEvidence, browser_args
+
+        evidence = BrowserEvidence()
+        targets = browser_args()
+    else:
+        evidence = SuiteEvidence(suite, entities)
+        targets = [
+            "--ignore=tests/shared/unit_tests",
+            "tests/shared",
+            *(str(Path("tests") / entity) for entity in entities),
+        ]
     # No normal Allure session startup here. It would clear the developer's
     # results. Enable asyncio explicitly because plugin autoload is disabled.
     code = pytest.main(
@@ -128,9 +143,7 @@ def main(suite: str) -> int:
             "--strict-markers",
             "--tb=no",
             "-q",
-            "--ignore=tests/shared/unit_tests",
-            "tests/shared",
-            *(str(Path("tests") / entity) for entity in entities),
+            *targets,
         ],
         plugins=[evidence],
     )
