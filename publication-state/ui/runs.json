@@ -429,6 +429,45 @@
           "requires_source_record": true
         }
       ]
+    },
+    {
+      "commit": "41cc82c7fe646a4c3c625991fd5706971b6facb5",
+      "source_run_id": "50500100635",
+      "run_number": 202,
+      "source_attempt": 1,
+      "published_at": "2026-12-19T14:46:01+00:00",
+      "artifacts": [
+        {
+          "id": 17315175515,
+          "name": "ui-chromium-allure-results",
+          "digest": "sha256:d186636483191ae89fffd6bd2aa16673fe2005c85b3c18e59bcfc68ffaf1320a",
+          "created_at": "2026-12-19T14:44:22Z",
+          "expired": false,
+          "job_id": 155821330888,
+          "source_attempt": 1,
+          "requires_source_record": true
+        },
+        {
+          "id": 17315160507,
+          "name": "ui-firefox-allure-results",
+          "digest": "sha256:2b59bb4d0fc4a79092aef140e4ffd84daf387554e9382eeb155f5be40ab49949",
+          "created_at": "2026-12-19T14:44:39Z",
+          "expired": false,
+          "job_id": 155821330804,
+          "source_attempt": 1,
+          "requires_source_record": true
+        },
+        {
+          "id": 17314956669,
+          "name": "ui-webkit-allure-results",
+          "digest": "sha256:bb09901a642a037146581e9972262ce8050321719f3518d12fb618862e28e511",
+          "created_at": "2026-12-19T14:45:03Z",
+          "expired": false,
+          "job_id": 155821330624,
+          "source_attempt": 1,
+          "requires_source_record": true
+        }
+      ]
     }
   ]
 }
