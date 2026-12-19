@@ -21,6 +21,7 @@ pytestmark = [pytest.mark.ui, pytest.mark.smoke, pytest.mark.pr]
 
 def test_guest_can_open_product(
     guest_page: Page,
+    store_currency_symbol: str,
     ui_base_url: str,
     create_valid_product: Callable[..., dict],
 ) -> None:
@@ -37,7 +38,7 @@ def test_guest_can_open_product(
 
     product_page = shop_page.open_product(product["name"])
     product_page.should_be_loaded()
-    product_page.should_show_price("$15.00")
+    product_page.should_show_price(f"{store_currency_symbol}15.00")
     product_page.should_show_sku(product["sku"])
     product_page.should_show_related_products()
 

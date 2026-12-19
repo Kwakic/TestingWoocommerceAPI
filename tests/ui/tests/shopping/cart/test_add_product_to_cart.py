@@ -24,6 +24,7 @@ pytestmark = [pytest.mark.ui, pytest.mark.smoke, pytest.mark.pr]
 )
 def test_add_product_to_cart(
     ui_role_page: Page,
+    store_currency_symbol: str,
     ui_base_url: str,
     create_valid_product: Callable[..., dict],
 ) -> None:
@@ -36,7 +37,7 @@ def test_add_product_to_cart(
         regular_price="15.00",
     )
     product_name = product["name"]
-    product_price = "$15.00"
+    product_price = f"{store_currency_symbol}15.00"
 
     # Arrange: Navigate to the newly created product through the storefront.
     home_page = HomePage(ui_role_page, ui_base_url)

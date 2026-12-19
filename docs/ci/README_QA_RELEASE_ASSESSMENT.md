@@ -5,16 +5,18 @@ one phase at a time. Follow the active phase first; the reference sections
 later in this document explain how to assess a complete release.
 
 > [!IMPORTANT]
-> **Current milestone — Phase 2B.2 API release validation.**
-> Phase 2B.1 was accepted following PR #101. Use the first hosted run
-> containing the new API runner to assess Phase 2B.2.
+> **Current milestone — Phase 2B.3 selected UI and end-to-end validation.**
+> Phase 2B.2 was accepted following PR #102. Use a new hosted run that
+> invokes `--release` to assess the five browser journeys.
 
 ## 🚦 Quick navigation
 
 | I want to… | Go to |
 |---|---|
-| Accept the current implementation | [Phase 2B.2 — API release acceptance](#api-release-acceptance) |
-| Rehearse locally in Git Bash | [Run Staging API validation](README_CONTINUOUS_DELIVERY.md#staging-api-validation) |
+| Accept the current implementation | [Phase 2B.3 — Browser release acceptance](#browser-release-acceptance) |
+| Review Smoke, Contract and Integration | [Phase 2B.2 — API release acceptance](#api-release-acceptance) |
+| Rehearse locally in Git Bash | [Run Staging browser validation](README_CONTINUOUS_DELIVERY.md#staging-browser-validation) |
+| Interpret a failed or incomplete run | [Staging failure handling](README_CONTINUOUS_DELIVERY.md#staging-failure-handling) |
 | Check the five runtime messages | [Phase 2B.1 — Runtime acceptance](#runtime-acceptance) |
 | Review the original deployment checks | [Phase 2A — Review a completed deployment](#2a--review-a-completed-deployment) |
 | Check a running Docker environment manually | [Optional hands-on inspection in Git Bash](#optional-hands-on-inspection-in-git-bash) |
@@ -30,8 +32,8 @@ later in this document explain how to assess a complete release.
 | Phase 1 — Candidate | The application image is built, verified and published to GHCR. | ✅ Accepted |
 | Phase 2A — Deployment | The exact published image can start in isolation and be cleaned up. | ✅ Accepted (PR #100, run #4) |
 | Phase 2B.1 — Runtime | The existing QA clients can reach that same deployment safely. | ✅ Accepted (PR #101) |
-| Phase 2B.2 — API release suites | Smoke, Contract and Integration validate the deployed business functionality. | 🟡 Hosted acceptance pending |
-| Phase 2B.3 — UI/E2E | Selected critical customer journeys work on the deployed candidate. | ⏳ Planned |
+| Phase 2B.2 — API release suites | Smoke, Contract and Integration validate the deployed business functionality. | ✅ Accepted (PR #102) |
+| Phase 2B.3 — UI/E2E | Selected critical customer journeys work on the deployed candidate. | 🟡 Hosted acceptance pending |
 | Phase 2B.4 — Evidence | Suite-level results, failure handling and regression coverage are retained. | ⏳ Planned |
 | Phase 2C — Consolidation | Release evidence and post-merge workflow coordination are reconciled. | ⏳ Planned |
 | Phase 3 — Release gate | A Release Quality Gate evaluates evidence before Production approval. | ⏳ Planned |
@@ -50,7 +52,9 @@ flowchart TD
     I -->|Safe to continue| J["Integration"]
     H -->|Fail| G["Remove temporary containers, volumes and network"]
     I -->|Unsafe or incomplete| G
-    J --> G
+    J -->|All API suites passed| K["Five Chromium journeys"]
+    J -->|Any API failure| G
+    K --> G
     style B fill:#d4edda,color:#000
     style E fill:#d4edda,color:#000
     style F fill:#cce5ff,color:#000
@@ -58,13 +62,39 @@ flowchart TD
 ```
 
 Phase 2A starts the shop. Phase 2B.1 checks that the framework can use it.
-Phase 2B.2 exercises API behavior. The browser check still loads only the
-storefront document. Customer checkout remains a future Staging check.
+Phase 2B.2 exercises API behavior. Phase 2B.3 verifies five browser journeys,
+including an authenticated purchase through order confirmation.
+
+### Browser release acceptance
+
+1. Open **Actions → Build WooCommerce candidate → Deploy temporary Staging**.
+   Expand **Deploy, verify and clean up Staging**. Check that the command
+   ends in `--release`. The earlier `--release-api` mode ends after Integration.
+   The suite counts appear in this step's log. GHCR shows the packaged image
+   and the candidate job summary shows the commit and digest.
+2. Match the candidate digest to the deployment, then check the
+   [runtime messages](#runtime-acceptance) and [three API results](#api-release-acceptance).
+   The earlier `Staging runtime verified: Playwright` checks a page load only.
+3. After Integration look for `Starting Staging UI` and the following line.
+
+```text
+Staging UI: selected=5 executed=5 skipped=0 failed=0 cleanup_failures=0 missing_scopes=0 pytest_exit=0
+```
+
+4. Confirm the original project was removed and the job passed. Record the
+   run, commit, image digest and outcome. No second deployment should appear.
+5. If any journey is skipped or missing, block acceptance. If API validation
+   failed first, record UI as **not run**. Use the [failure handling table](README_CONTINUOUS_DELIVERY.md#staging-failure-handling)
+   to distinguish an assertion failure from incomplete execution.
+
+The [journey list](README_CONTINUOUS_DELIVERY.md#staging-browser-validation)
+explains what checkout proves. This exercise uses synthetic customers and
+cash on delivery. Live payment processing is outside its scope.
 
 ### API release acceptance
 
 1. In **Actions → Build WooCommerce candidate**, open the run for the merge
-   containing `--release-api`. Record the run URL, attempt, commit and full
+   containing `--release-api` or `--release`. Record the run URL, attempt, commit and full
    digest from `candidate.json`.
 2. Open **Deploy temporary Staging → Deploy, verify and clean up Staging**.
    Confirm the same digest, one `wc-staging-…` project and all five
@@ -78,7 +108,7 @@ storefront document. Customer checkout remains a future Staging check.
    only runs on the local test profile. Investigate changed skip counts.
 5. Confirm the same project's removal message, green job and deployment
    record. Check that the independent workflows still run. Record API
-   acceptance separately from the future browser journeys and release gate.
+   acceptance separately from browser results and the future release gate.
 
 **Worked example from the local rehearsal.** The candidate from PR #101
 (`0c0b30c02`) produced the following results on one disposable shop. Use
@@ -97,7 +127,8 @@ discovered entity. Contract requires shared coverage. Integration requires
 each discovered entity. Check the markers and skip guards before accepting
 the results. Never remove an environment safety guard just to reduce skips.
 
-**If something fails**, use the first failing suite and test name to
+**If something fails**, follow the [Staging failure handling table](README_CONTINUOUS_DELIVERY.md#staging-failure-handling).
+Use the first failing suite and test name to
 investigate. If Smoke fails, record Contract and Integration as unrun.
 A later green Integration result cannot override a Contract failure.
 Missing required coverage or uncertain isolation blocks acceptance.
@@ -204,7 +235,7 @@ In the same workflow run, click **Deploy temporary Staging** in the left menu.
 | ☐ | Verify manifest and pull the published digest | `Verified Staging candidate` shows the exact image from this run's manifest. |
 | ☐ | Prepare pinned MySQL and WP-CLI images | The image pull succeeds. No application rebuild occurs in Staging. |
 | ☐ | Setup Python Project | Python and the existing QA framework dependencies install successfully. |
-| ☐ | Install Chromium for the Staging runtime check | Chromium installation succeeds. |
+| ☐ | Install Chromium for Staging validation | Chromium installation succeeds. |
 | ☐ | Deploy, verify and clean up Staging | Expand the logs and continue to Step D. |
 
 #### Step D — Verify the five NEW runtime messages ⭐
@@ -538,7 +569,7 @@ Record a missing fixture separately from a product defect.
 ## Step 4 — Execute release validation
 
 🧪 **Can customers complete the required business journeys?** API suites
-are part of Phase 2B.2. Browser journeys follow in Phase 2B.3.
+are part of Phase 2B.2. Selected browser journeys run in Phase 2B.3.
 
 | Coverage | Example | Expected result |
 |---|---|---|

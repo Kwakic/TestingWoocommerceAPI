@@ -1,7 +1,7 @@
 """Run QA checks while the caller owns the temporary Staging deployment.
 
 Each child starts with a fresh framework configuration cache. The runtime
-probe and API suites share the same deployed site and database.
+probe, API suites and selected browser journeys share the same deployed site and database.
 """
 
 import os
@@ -172,7 +172,7 @@ def _run_suite(suite: str, env: dict[str, str]) -> bool:
                 stdin=subprocess.DEVNULL,
                 stdout=subprocess.PIPE,
                 stderr=subprocess.DEVNULL,
-                timeout=API_TIMEOUTS[suite],
+                timeout=600 if suite == "UI" else API_TIMEOUTS[suite],
             )
         except subprocess.TimeoutExpired:
             raise ValidationError(f"Staging {suite} timed out") from None
@@ -201,6 +201,7 @@ def _run_suite(suite: str, env: dict[str, str]) -> bool:
         result.returncode not in (0, 1)
         or result.returncode != code
         or not executed
+        or (suite == "UI" and skipped)
         or executed + skipped != selected
         or missing
         or cleanup
@@ -221,3 +222,9 @@ def run_api_validation(runtime: dict[str, str]) -> None:
                 break
     if failed:
         raise ValidationError("Staging API validation failed: " + ", ".join(failed))
+
+
+def run_ui_validation(runtime: dict[str, str]) -> None:
+    """Check all required journeys after API success, before releasing the shop."""
+    if not _run_suite("UI", validation_environment(runtime)):
+        raise ValidationError("Staging UI/E2E validation failed")
