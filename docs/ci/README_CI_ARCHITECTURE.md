@@ -63,7 +63,10 @@ flowchart TD
     A3 --> A4[Save candidate.json with immutable digest]
     A4 --> A5[Phase 2A - validate manifest and pull exact digest]
     A5 --> A6[Deploy and verify temporary Staging]
-    A6 --> A7[Clean up Staging]
+    A6 --> A7[Check QA runtime and run Smoke, Contract and Integration]
+    A7 -->|API pass| A8[Five critical Chromium journeys]
+    A7 -->|Failure| A9[Attempt cleanup and retain Staging evidence]
+    A8 --> A9
 ```
 
 **Before live validation**, the runner prepares public Docker Hub images with
@@ -95,8 +98,44 @@ The [candidate publication flow](README_CONTINUOUS_DELIVERY.md#candidate-publica
 expands the post-merge job, including the public-image review, both visibility
 checks and pull-by-digest verification. Phase 2A then retrieves the candidate
 from the successful job attempt on a fresh runner, deploys and verifies
-temporary Staging, and attempts cleanup. These post-merge steps do not belong
-to the PR Quality Gate, and Phase 2B release validation is not yet implemented.
+temporary Staging, runs Phase 2B validation and attempts cleanup. These
+post-merge results are separate from the PR Quality Gate.
+
+## Target delivery flow
+
+The diagram above shows today's triggers. The target below separates three
+decisions. Phase 2C.1 measures coverage while the two post-merge paths still
+run side by side. The release gate and Production steps are future work.
+
+```mermaid
+flowchart TD
+    L[Local pre-commit, feature commit and push] --> PR[Open or update PR]
+    PR --> CI[Per-job setup, static checks, Unit, offline Preflight and impact analysis]
+    CI --> Live[Isolated PR stacks for mandatory and selected checks]
+    Live --> Gate[PR Quality Gate]
+    Gate --> Merge[Merge to main after required review]
+    Merge --> Build[Build once, verify and publish candidate to GHCR]
+    Build --> Deploy[Deploy by digest and verify one isolated Staging stack]
+    Deploy --> Tests[Smoke, Contract, Integration and critical Chromium journeys]
+    Tests --> Evidence[Attempt teardown and retain release evidence]
+    Evidence -. Future .-> Release[Release Quality Gate]
+    Release -->|Pass| Human[Human deployment approval]
+    Human -->|Approved| Prod[Promote the same digest]
+    Prod --> Monitor[Production-safe smoke, monitoring and rollback if needed]
+    Ops[Operational runs on main] --> History[Allure history and report freshness]
+    Manual[Manual investigation] --> Artifacts[Run-specific artifacts]
+```
+
+| Role | Decision and evidence |
+|---|---|
+| PR | Can we merge? Local hooks check formatting, lint, file integrity and private keys. CI preserves mandatory shared checks, conservative entity selection, the conditional application build and the exact `PR Quality Gate` check. Required reviews remain separate. |
+| Release | What passed on this specific image? Staging owns the sequence on one deployment and database. Smoke failure blocks dependent suites. Only an API pass unlocks UI. Review [failure handling](README_CONTINUOUS_DELIVERY.md#staging-failure-handling) and retained evidence before considering promotion. |
+| Operational | Is the broader system healthy over time? Keep full browser coverage, scheduled suites and published trends independently attributable. PR and manual artifacts stay out of public history. |
+
+No polling coordinator is needed. The Staging runner already knows which
+suites ran and whether cleanup succeeded. A future trigger change requires
+[coverage and reporting review](README_CONTINUOUS_DELIVERY.md#phase-2c1-coverage-equivalence)
+for that suite, including the risk of losing feedback on each merge.
 
 ## Run an entity suite on demand
 
