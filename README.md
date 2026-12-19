@@ -275,7 +275,10 @@ adds an Actions summary and downloadable Markdown, JSON and JUnit results.
 The [target delivery flow](./docs/ci/README_CI_ARCHITECTURE.md#target-delivery-flow)
 separates PR checks, release validation and operational reporting.
 [Phase 2C.1](./docs/ci/README_CONTINUOUS_DELIVERY.md#phase-2c1-coverage-equivalence)
-compares post-merge and Staging selections offline. All triggers remain active.
+compares post-merge and Staging selections offline.
+[Phase 2C.2](./docs/ci/README_CONTINUOUS_DELIVERY.md#phase-2c2-operational-reporting-equivalence)
+documents how to preserve CI history and check a future Staging export.
+All triggers and live reporting remain unchanged.
 Approval and Production promotion remain future work.
 
 📚 See the [Continuous Delivery Guide](./docs/ci/README_CONTINUOUS_DELIVERY.md)

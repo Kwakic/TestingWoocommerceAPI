@@ -283,6 +283,133 @@ for the complete steps and local viewing commands.
 
 ---
 
+## Phase 2C.2 operational reporting review
+
+**Decision — preserve the existing CI history and start a separate Staging
+history if publication is approved.** The current Staging runner still disables
+Allure. Phase 2C.2 adds an offline credential check and documents the migration.
+No new report leaves the runner and no publication or alert workflow has changed.
+
+### What would disappear if we removed a push trigger?
+
+| Producer today | What QA receives | What Staging can replace today | Decision |
+|---|---|---|---|
+| Shared and entity Smoke | Per-scope Actions artifacts, HTML and Pages history | Case outcomes on the packaged image, without per-scope Allure history | Keep both CI paths until the reporting gap is resolved |
+| Entity Integration | Per-entity results, diagnostics, HTML and Pages history | Serial release results with a different suite split and timing | Keep the CI series intact |
+| Shared Contract | Actions summary, JUnit, raw Allure and available logs. No Pages dashboard | Contract outcomes in consolidated release evidence | Verify diagnostic needs before changing the trigger. Creating a public Contract dashboard is out of scope |
+| Full UI | Browser-specific artifacts and a combined UI report with history | Five critical Chromium journeys only | Retain the full UI push trigger and separate its trends from critical UI |
+| Regression and Performance | Scheduled entity reports, history and portal freshness | Neither suite is part of Staging | Preserve both schedules and histories |
+| Security and Preflight | Actions artifacts, no public dashboard | No equivalent release suite | Keep independent |
+| PR checks and Manual Entity Tests | Run-specific results and available previews | Different selection and purpose | Keep outside operational history |
+
+The [CI test runner](../../.github/workflows/reusable-test-runner.yml) attempts
+to upload raw Allure, structured logs and JUnit for 14 days. Optional failed
+UI traces have a seven-day retention period. The [preview job](../../.github/workflows/reusable-allure-report.yml)
+retains generated HTML for 30 days where configured. The [Pages publisher](../../.github/workflows/dashboard-publisher.yml)
+uses eligible raw results from the default branch. It checks the source
+workflow, commit and attempt, then matches artifacts to producing jobs.
+It regenerates reports with history independently of the HTML previews.
+Compare the [publication and replay rules](#publication-order-and-retention)
+before changing producer names, artifact names or report destinations.
+
+The [Staging workflow](../../.github/workflows/continuous-delivery.yml) retains
+`staging.json`, `summary.md` and `junit.xml` for 30 days. These describe the
+candidate, suite outcomes and cleanup. The sanitized case names omit parameter
+values. They cannot reconstruct Allure test identity, per-test timings, labels,
+steps or attachments. Converting that JUnit file into a replacement trend
+would lose information.
+
+For comparison, today's Allure plugin writes `ENV` and available Git and
+CI metadata to `environment.properties`. The publisher records the source
+SHA and attempt in its ledger and builds `executor.json` with run number
+and URL. Neither establishes the deployed image digest. The following
+requirements apply to the future migration, not to existing published files.
+
+### History boundary and attribution
+
+The following design applies to a **future** exporter. Keep existing
+`<entity>/<suite>/`, `shared/smoke/`, `ui/` and their publication state
+intact. Use a new `staging/` namespace for both reports and replay state,
+for example `staging/products/integration/` and
+`publication-state/staging/products/integration/`. Start with empty history.
+Do not copy checkpoints, merge counts, backfill from JUnit or overwrite CI
+paths. A new prefix alone is insufficient. The current publisher does not
+accept the CD producer or its consolidated artifacts.
+
+Record the last CI and first Staging run links, UTC times, full commit SHAs,
+first candidate digest and selection differences at cutover. Keep earlier
+CI reports accessible and mark a retired series with its last refresh date.
+Preserve one history point per logical run within each series. Rehearse
+duplicate publication, partial reruns, missing inputs and rollback separately.
+
+| Future report field | Source and validation |
+|---|---|
+| Environment and source | Set `ENV=ci` or `ENV=staging` and full `git_commit` in `environment.properties`. Include the tested SHA even for scheduled runs. Compare with the source run, never the publisher checkout. |
+| Candidate | Include `image_digest=sha256:…` for Staging. Match the validated manifest and release evidence. CI uses `not_applicable` when no candidate was deployed. |
+| Traceability | Include source run ID, attempt and publisher attempt where applicable. Generate `executor.json` from trusted metadata with source run URL, build order and an environment-specific build name. Show the same identity in the portal and summaries. |
+| Ownership and scope | Preserve entity, team, criticality and suite separately using framework metadata. Retain the actual browser and distinguish full UI from critical UI. |
+| Timing | Label matrix versus serial execution. Compare per-case durations within each series. Record wall time and total runner minutes separately. |
+
+CI distributes work across jobs and can use multiple pytest workers.
+Staging runs sequentially against one database. Setup cost, shared state and
+parallelism can all move duration trends. The [2C.1 collection baseline](README_CONTINUOUS_DELIVERY.md#phase-2c1-coverage-equivalence)
+also found 15 standalone Integration selections assigned to Staging Smoke.
+That is a measured selection difference. It says nothing about a historical
+drop in passes or a change in application performance.
+
+### Offline Staging export check
+
+The current [Staging runner](../../scripts/staging_validation.py) disables
+plugin autoload and the [suite child](../../scripts/staging_api.py) disables
+normal Allure startup and clears default pytest arguments. Enabling Allure
+would change the release execution path. It requires a separate review.
+
+The normal [Allure plugin](../../EcommerceAPI/plugins/allure_autogen.py)
+can attach framework configuration, summaries and CI links. The current
+configuration model excludes credential fields, but parameters, exception
+messages, captured output, URLs and request or response bodies may still
+contain sensitive data. The [existing publisher](../../.github/portal/allure_results.py)
+checks paths, records and attachment references. Those checks do not inspect
+attachment contents for live credentials.
+
+Run the [offline tests](../../tests/shared/unit_tests/test_allure_sanitization.py)
+in Git Bash with the project environment active. They create synthetic data
+and exercise the installed Allure pytest adapter in a temporary directory.
+They require no deployment, real credentials or existing results.
+
+```bash
+python -m pytest tests/shared/unit_tests/test_allure_sanitization.py -n 0 -q
+```
+
+For future integration, the deployment owner must call
+[`check_allure_results(directory, runtime)`](../../scripts/check_allure_sanitization.py)
+on the finished private export **before any artifact upload**, while the
+same deployment's credential values are still available in memory. An
+isolated child can instead run `python -m scripts.check_allure_sanitization <directory>`
+with those values supplied by the parent environment. Never paste secrets into
+commands, store them in artifacts or send them to the Pages publisher.
+
+- The check uses the five required values from the Staging runner's `SECRETS`
+  list. It examines file names, raw text, decoded JSON keys and strings,
+  URL-encoded values and common Base64 and HTTP Basic representations.
+  Harmless terms such as `password` and `authorization` can appear in test names.
+- Only flat UTF-8 Allure result and container records, environment and executor
+  metadata, and text or JSON attachments are eligible. Unreferenced files
+  are checked too. Missing credentials or results, malformed records, links,
+  subdirectories, binary files, screenshots, traces, HTML and unknown files
+  block the whole export. The command returns 0 on success and 1 on rejection.
+  Errors omit file names, matched content and values.
+- This check detects known values. It cannot certify arbitrary encodings,
+  personal data, cookies or unrelated tokens. Build an allowlisted export
+  without raw payloads, logs or browser recordings. Verify references, expected
+  producers, counts and identity separately. Publish only the exact checked
+  files. Discard local raw files on every outcome.
+
+The [QA review checklist](README_QA_RELEASE_ASSESSMENT.md#operational-reporting-review)
+separates this offline proof from future hosted enforcement.
+
+---
+
 ## 📦 CI artifacts
 
 ### Ownership and execution metadata

@@ -104,8 +104,8 @@ post-merge results are separate from the PR Quality Gate.
 ## Target delivery flow
 
 The diagram above shows today's triggers. The target below separates three
-decisions. Phase 2C.1 measures coverage while the two post-merge paths still
-run side by side. The release gate and Production steps are future work.
+decisions. Phases 2C.1 and 2C.2 compare coverage and reporting while both
+post-merge paths still run. The release gate and Production steps are future work.
 
 ```mermaid
 flowchart TD
@@ -122,7 +122,9 @@ flowchart TD
     Release -->|Pass| Human[Human deployment approval]
     Human -->|Approved| Prod[Promote the same digest]
     Prod --> Monitor[Production-safe smoke, monitoring and rollback if needed]
-    Ops[Operational runs on main] --> History[Allure history and report freshness]
+    Ops[Operational runs on main] --> History[CI Allure history and report freshness]
+    Tests -. Future checked export .-> Reports[Independent Staging reporting job]
+    Reports --> Trends[Separate Staging history]
     Manual[Manual investigation] --> Artifacts[Run-specific artifacts]
 ```
 
@@ -133,7 +135,10 @@ flowchart TD
 | Operational | Is the broader system healthy over time? Keep full browser coverage, scheduled suites and published trends independently attributable. PR and manual artifacts stay out of public history. |
 
 No polling coordinator is needed. The Staging runner already knows which
-suites ran and whether cleanup succeeded. A future trigger change requires
+suites ran and whether cleanup succeeded. Only required release evidence
+feeds the future release gate. An optional dashboard failure has its own
+status and owner. See the [reporting decisions and roadmap](README_CONTINUOUS_DELIVERY.md#phase-2c2-operational-reporting-equivalence).
+A future trigger change requires
 [coverage and reporting review](README_CONTINUOUS_DELIVERY.md#phase-2c1-coverage-equivalence)
 for that suite, including the risk of losing feedback on each merge.
 

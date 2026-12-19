@@ -1039,6 +1039,82 @@ them alone.
    trigger if coverage, feedback or reporting regresses. Preserve manual
    diagnostics and the existing PR Quality Gate throughout.
 
+## Phase 2C.2 operational reporting equivalence
+
+**Keep every existing trigger.** The same tests can produce different
+evidence. Staging answers whether one image passed release validation.
+The existing QA Portal shows quality over time on freshly provisioned CI
+stacks. The [reporting inventory and migration boundary](README_ALLURE.md#phase-2c2-operational-reporting-review)
+describe what would be lost if a producer stopped today.
+
+The hybrid target keeps broader operational testing independent. A future
+Staging exporter can reuse the same execution for a **separate** trend.
+It must never append release results to existing CI history. Contract remains
+artifact-only. No public Contract dashboard is planned.
+
+```mermaid
+flowchart TD
+    A[Staging validation on one digest] --> B[Attempt teardown and finalize release evidence]
+    B --> C[Required release result and evidence upload]
+    A -. Future optional export before upload .-> D[Check private Allure files with live credential values]
+    D -->|Rejected| E[Discard export and flag reporting failure]
+    D -->|Accepted| F[Separate reporting job validates identity and renders]
+    F -->|Success| G[New Staging history]
+    F -->|Failure| E
+    H[Eligible standalone CI jobs] --> I[Existing CI history]
+```
+
+### Two independent outcomes
+
+Dashboard publication must never determine the release verdict. Keep
+mandatory evidence generation and upload in the release path. Future
+optional export errors must be isolated inside the runner and signaled to
+a separate reporting job. That job can fail visibly without becoming a
+dependency of release approval. A failed release must stay failed even if
+its diagnostic report publishes successfully.
+
+| Scenario | Release decision | Future operational reporting action |
+|---|---|---|
+| Mandatory checks, teardown and required evidence succeed | Staging passes. Production approval remains separate. | Publish only complete, verified exports to the Staging series. |
+| Assertion or cleanup failure | Fail validation. Preserve mandatory evidence. | Report the actual failure when complete and safe. Never convert a blocked suite to a pass. |
+| Missing mandatory evidence, deployment failure or cancellation | Block promotion. Treat missing results as incomplete. | Identify the affected run. Never substitute a previous report or a zero-test success. |
+| Optional Allure generation, credential check or identity check fails | Keep the independently established release outcome. | Reject the optional export before upload, record a reporting failure and preserve the last good dashboard. |
+| Rendering or Pages publication fails | Keep the independently established release outcome. | Fail the reporting job, alert DevOps and retry publication from verified artifacts without rerunning business tests. |
+
+### Freshness and ownership
+
+Today the [portal](../../.github/portal/generate_portal.py) marks Regression
+and Performance stale after the next expected slot plus two hours. Regression
+runs daily at 02:00 UTC and Performance on Sundays at 04:00 UTC. A stale
+badge requires someone to look. It does not open an issue.
+
+**Proposed alerting, pending implementation.** DevOps owns an independent
+hourly check of expected runs and publication records. Compare each expected
+destination's source SHA, run and attempt with the latest eligible execution.
+Use the existing two-hour schedule grace period. For push-driven reports,
+start the two-hour deadline at the eligible run's completion. A quiet branch
+alone is no reason to alert. Track missing scheduled runs independently of
+the workflow they monitor. For artifact-only suites check the expected
+workflow and artifacts instead of a Pages URL.
+
+Open or update one GitHub issue per environment, suite and affected scope
+or browser. Include the deadline, last good source, current SHA and run link
+when available. Route failed tests to the QA owner from entity metadata
+or the shared QA maintainer. Route missing runs, blocked exports and
+publication failures to DevOps. Report known failures immediately. Close
+the issue after verifying a fresh replacement. Never attach rejected files.
+
+### Consolidation roadmap
+
+| Phase | Deliverable and exit condition |
+|---|---|
+| 2C.1 | Compare test selection, deployment targets and browsers. Keep the offline guard. |
+| 2C.2 | Review the reporting inventory, history boundary, failure policy, offline credential guard and [QA acceptance criteria](README_QA_RELEASE_ASSESSMENT.md#operational-reporting-review). No runtime changes. |
+| 2C.3 | In a separate PR, implement an isolated optional Staging export. Scan before upload, preserve required evidence and keep publication independent. |
+| 2C.4 | Verify hosted reporting side by side, including attempts, timings, attribution, rejected exports, history isolation, alerts and rollback. Record the migration boundary. |
+| 2C.5 | Consider one approved trigger removal per reversible PR. Verify fresh-stack coverage, reporting and the next merge. Restore that trigger if any required signal is lost. |
+| 2C.6 | Evaluate broader regression and UI frequency using measured runner minutes. Keep full UI on push until delayed feedback is explicitly accepted. |
+
 ## What remains future work?
 
 The current workflow finishes with the Staging evidence upload.

@@ -5,15 +5,16 @@ one phase at a time. Follow the active phase first; the reference sections
 later in this document explain how to assess a complete release.
 
 > [!IMPORTANT]
-> **Current milestone — Phase 2C.1 coverage equivalence.**
-> PR #104 established the Staging evidence baseline. Keep the independent
-> post-merge runs while reviewing selection, deployment targets and reporting.
+> **Current milestone — Phase 2C.2 operational reporting review.**
+> PR #104 established the Staging evidence baseline. Both post-merge paths
+> remain active. This review covers the migration plan and offline guard.
 
 ## 🚦 Quick navigation
 
 | I want to… | Go to |
 |---|---|
-| Review the current comparison | [Phase 2C.1 — Selection review](#selection-review) |
+| Accept the current analysis | [Phase 2C.2 — Operational reporting review](#operational-reporting-review) |
+| Compare test coverage | [Phase 2C.1 — Selection review](#selection-review) |
 | Check retained evidence | [Phase 2B.4 — Release evidence](#release-evidence-acceptance) |
 | Check browser coverage | [Phase 2B.3 — Browser release acceptance](#browser-release-acceptance) |
 | Review Smoke, Contract and Integration | [Phase 2B.2 — API release acceptance](#api-release-acceptance) |
@@ -38,7 +39,8 @@ later in this document explain how to assess a complete release.
 | Phase 2B.3 — UI/E2E | Selected critical customer journeys work on the deployed candidate. | ✅ Accepted (PR #103) |
 | Phase 2B.4 — Evidence | Review the Actions summary and retained results. | ✅ Accepted (PR #104, run #8) |
 | Phase 2C.1 — Selection | Compare standalone and release coverage, including target and browser. | Under review |
-| Phase 2C — Consolidation | Reconcile reporting and decide which triggers can change. | ⏳ Planned |
+| Phase 2C.2 — Reporting | Identify missing reports, define separate histories and test the offline export check. | Under review |
+| Phases 2C.3–2C.6 | [Implement and validate reporting before considering trigger changes](README_CONTINUOUS_DELIVERY.md#consolidation-roadmap). | ⏳ Planned |
 | Phase 3 — Release gate | A Release Quality Gate evaluates evidence before Production approval. | ⏳ Planned |
 
 ### How the current workflow works
@@ -68,6 +70,35 @@ flowchart TD
 Phase 2A starts the shop. Phase 2B.1 checks that the framework can use it.
 Phase 2B.2 exercises API behavior. Phase 2B.3 verifies five browser journeys,
 including an authenticated purchase through order confirmation.
+
+### Operational reporting review
+
+Use the [reporting inventory](README_ALLURE.md#phase-2c2-operational-reporting-review)
+and [failure policy](README_CONTINUOUS_DELIVERY.md#two-independent-outcomes)
+to review Phase 2C.2.
+
+- [ ] In **Actions**, compare a standalone Smoke or Integration run with
+      **Build WooCommerce candidate** for the same SHA. Identify the raw
+      results, previews, Pages destinations and retained Staging evidence.
+      Confirm Contract remains artifact-only.
+- [ ] Check that the migration plan preserves CI history, starts Staging
+      separately and records the cutover SHA, image digest, run and attempt.
+      Explain how browser scope and parallel versus serial timing affect trends.
+- [ ] Review the [offline guard tests](README_ALLURE.md#offline-staging-export-check)
+      in the shared Unit job or run them locally. Clean output must pass.
+      Missing inputs, an injected credential and unsupported attachments
+      must be rejected without exposing the value.
+- [ ] Walk through two examples. A failed checkout blocks release even when
+      reporting succeeds. A failed optional dashboard publication leaves
+      a valid Staging pass intact and raises a separate reporting failure.
+- [ ] Confirm the [freshness proposal](README_CONTINUOUS_DELIVERY.md#freshness-and-ownership)
+      specifies deadlines, issue ownership and recovery for a missed run.
+- [ ] In **Files changed**, verify that no workflow, live reporter, portal,
+      deployment or history file changed. Confirm existing PR checks pass.
+
+Acceptance covers analysis and offline tests only. Hosted export enforcement,
+alert delivery and recovery drills belong to later phases. No trigger removal
+is authorized by this checklist.
 
 ### Selection review
 
