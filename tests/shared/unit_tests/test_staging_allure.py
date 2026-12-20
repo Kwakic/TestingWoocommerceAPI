@@ -1,5 +1,6 @@
 """Rehearse optional reporting with the release evidence writer and no live shop."""
 
+from hashlib import sha256
 import json
 from pathlib import Path
 import shutil
@@ -9,6 +10,7 @@ from unittest.mock import Mock
 import pytest
 import yaml
 
+from scripts import compare_staging_rehearsals as rehearsals
 from scripts import staging_allure as report
 from scripts.staging_evidence import Evidence
 from scripts.staging_validation import SECRETS
@@ -82,7 +84,17 @@ def export(tmp_path, sample):
 
 def test_checked_results_are_minimal_and_reconcile(tmp_path, sample):
     evidence, cases, runtime = sample
+    # Simulate the parent receiving one separately checked payload per suite.
+    observations = []
+    for suite in report.SUITES:
+        payload, digest = report.encode_suite([c for c in cases if c.suite == suite])
+        observations.extend(report.decode_suite(payload, digest, suite))
+    sample = evidence, observations, runtime
     outcome = export(tmp_path, sample)
+    assert outcome.status == "OK" and outcome.complete
+    marker = json.loads(outcome.status_path.read_bytes())
+    assert marker["complete"] is True and marker["reason"] is None
+    assert marker["observations"] == len(cases)
     assert not outcome.rejections and outcome.inspected == 7
     folder = report.approved_results(outcome.directory, evidence.data)
     assert report.check_allure_results(folder, runtime) == 7
@@ -177,7 +189,7 @@ def test_reject_arbitrary_fields(changes):
     "problem",
     ["missing", "duplicate", "counts", "status", "identity", "secret", "credentials"],
 )
-def test_failed_export_leaves_no_files(tmp_path, sample, problem):
+def test_rejection_retains_only_private_status(tmp_path, sample, problem):
     evidence, cases, runtime = sample
     if problem == "missing":
         cases.pop()
@@ -196,7 +208,14 @@ def test_failed_export_leaves_no_files(tmp_path, sample, problem):
     result = export(tmp_path, sample)
     assert result.rejections and result.directory is None
     assert report.approved_results(result.directory, evidence.data) is None
-    assert list(tmp_path.iterdir()) == [evidence.directory]
+    assert result.status == "REJECTED" and not result.complete
+    assert list(tmp_path.rglob("*.*")) == [result.status_path]
+    assert json.loads(result.status_path.read_bytes()) == {
+        "status": "REJECTED",
+        "reason": result.reason,
+        "safe": False,
+        "complete": False,
+    }
 
 
 @pytest.mark.parametrize(
@@ -254,6 +273,7 @@ def test_optional_exception_cannot_change_release_or_cleanup(
         evidence.save(passed)
     failure.assert_called_once()
     assert outcome.rejections == {"export_error": 1}
+    assert outcome.status == "FAILED" and not outcome.complete
     saved = json.loads((evidence.directory / "staging.json").read_bytes())
     assert saved["teardown"] == "PASS"
     assert saved["status"] == ("PASS" if passed else "FAIL")
@@ -277,9 +297,298 @@ def test_smoke_failure_keeps_only_completed_results(tmp_path, sample):
     evidence.suites["Smoke"]["cases"][0]["status"] = "FAIL"
     for suite in ("Contract", "Integration", "UI"):
         evidence.suites[suite] = {"status": "NOT_RUN", "cases": []}
-    folder = report.approved_results(export(tmp_path, sample).directory, evidence.data)
+    outcome = export(tmp_path, sample)
+    marker = json.loads(outcome.status_path.read_bytes())
+    assert marker["status"] == outcome.status == "PARTIAL"
+    assert marker["reason"] == "SMOKE_FAILED"
+    assert marker["complete"] is False
+    folder = report.approved_results(outcome.directory, evidence.data)
     (result,) = folder.glob("*-result.json")
     assert json.loads(result.read_bytes())["status"] == "failed"
+    assert (
+        report.approved_results(outcome.directory, evidence.data, require_complete=True)
+        is None
+    )
+    cases.clear()
+    assert export(tmp_path, sample).status == "REJECTED"
+
+
+def test_not_requested_has_no_files():
+    status = report.Export()
+    assert status.status == "NOT_REQUESTED"
+    assert not status.complete and status.status_path is None
+
+
+@pytest.mark.parametrize("problem", ["totals", "teardown"])
+def test_saved_evidence_must_agree_with_suite_rows(tmp_path, sample, problem):
+    evidence = sample[0]
+    evidence.removed()
+    evidence.save(True)
+    if problem == "totals":
+        evidence.data["totals"]["selected"] += 1
+    else:
+        evidence.data["teardown"] = "UNCONFIRMED"
+    assert export(tmp_path, sample).status == "REJECTED"
+
+
+def test_private_roundtrip_and_checksum(sample):
+    _, cases, _ = sample
+    payload, checksum = report.encode_suite(cases[2:4])
+    assert b"private" not in payload and b"tests/" not in payload
+    observations = report.decode_suite(payload, checksum, "Integration")
+    assert [c.evidence_line() for c in observations] == [
+        c.evidence_line() for c in cases[2:4]
+    ]
+    assert len({c.name for c in observations}) == 2
+    assert all(c.source_name == "test_shop::test_read" for c in observations)
+    assert observations[0].name.endswith(f"[{cases[2].history_id[:16]}]")
+    assert observations[0].result()["historyId"] == cases[2].history_id
+    changed, _ = report.encode_suite(cases[2:4][::-1])
+    with pytest.raises(ValueError):
+        report.decode_suite(changed, checksum, "Integration")
+    with pytest.raises(ValueError):
+        report.decode_suite(payload, checksum, "Contract")
+
+
+@pytest.mark.parametrize(
+    "problem",
+    [
+        "extra",
+        "missing",
+        "unknown_category",
+        "bad_name",
+        "too_long",
+        "bad_suffix",
+        "timestamp",
+        "bad_hash",
+        "duplicate_case",
+        "duplicate_key",
+        "bad_version",
+        "extra_envelope",
+        "invalid_json",
+        "oversize",
+        "empty",
+    ],
+)
+def test_closed_observation_schema(sample, problem):
+    payload, _ = report.encode_suite([sample[1][0]])
+    data = json.loads(payload)
+    row = data["cases"][0]
+    if problem == "extra":
+        row["team"] = "private"
+    elif problem == "missing":
+        del row["category"]
+    elif problem == "unknown_category":
+        row.update(category="private", status="FAIL")
+    elif problem == "bad_name":
+        row["name"] += "@private"
+    elif problem == "too_long":
+        row["name"] += "a" * 256
+    elif problem == "bad_suffix":
+        row["name"] += "[private]"
+    elif problem == "timestamp":
+        row["start_ms"] = True
+    elif problem == "bad_hash":
+        row["history_id"] = "x" * 64
+    elif problem == "duplicate_case":
+        data["cases"].append(row)
+    elif problem == "bad_version":
+        data["version"] = 2
+    elif problem == "extra_envelope":
+        data["private"] = True
+    elif problem == "empty":
+        data["cases"] = []
+    payload = json.dumps(data, sort_keys=True, separators=(",", ":")).encode()
+    if problem == "duplicate_key":
+        payload = payload.replace(b'"version":1', b'"version":1,"version":1')
+    elif problem == "invalid_json":
+        payload = b"private"
+    elif problem == "oversize":
+        payload = b" " * (4 * 1024 * 1024 + 1)
+    with pytest.raises(ValueError, match="^Invalid suite observations$"):
+        report.decode_suite(payload, sha256(payload).hexdigest(), "Smoke")
+
+
+@pytest.mark.parametrize("suite", ["Contract", "Integration", "UI"])
+def test_assertion_retains_real_skips_and_all_safe_outcomes(tmp_path, sample, suite):
+    evidence, cases, _ = sample
+    index = {"Contract": 1, "Integration": 2, "UI": 4}[suite]
+    old = cases[index]
+    cases[index] = report.Observation(
+        **(vars(old) | {"status": "FAIL", "category": "assertion"})
+    )
+    evidence.suites[suite].update(status="FAIL", failed=1, pytest_exit=1)
+    evidence.suites[suite]["cases"][0]["status"] = "FAIL"
+    if suite != "UI":
+        cases.pop()
+        evidence.suites["UI"] = {"status": "NOT_RUN", "cases": []}
+    outcome = export(tmp_path, sample)
+    assert outcome.complete == (suite == "UI")
+    assert outcome.reason == (None if suite == "UI" else f"{suite.upper()}_FAILED")
+    folder = report.approved_results(outcome.directory, evidence.data)
+    results = [json.loads(p.read_bytes()) for p in folder.glob("*-result.json")]
+    assert len(results) == len(cases)
+    assert sum(r["status"] == "skipped" for r in results) == 1
+    if suite == "Contract":
+        evidence.suites["Integration"] = {"status": "NOT_RUN", "cases": []}
+        del cases[2:]
+        assert export(tmp_path, sample).status == "REJECTED"
+
+
+def test_setup_error_omits_not_run_but_requires_every_final_case(tmp_path, sample):
+    evidence, cases, _ = sample
+    cases[2:] = [
+        report.Case(
+            "tests/products/api/test_shop.py::test_read[private-a]",
+            "Integration",
+            "ERROR",
+            1,
+            2,
+            "setup_error",
+        )
+    ]
+    row = evidence.suites["Integration"]
+    row.update(status="INCOMPLETE", executed=0, failed=1, skipped=0, pytest_exit=2)
+    row["cases"][0]["status"] = "ERROR"
+    row["cases"][1]["status"] = "NOT_RUN"
+    evidence.suites["UI"] = {"status": "NOT_RUN", "cases": []}
+    outcome = export(tmp_path, sample)
+    assert outcome.status == "PARTIAL" and outcome.reason == "SUITE_ERROR"
+    folder = report.approved_results(outcome.directory, evidence.data)
+    statuses = [
+        json.loads(p.read_bytes())["status"] for p in folder.glob("*-result.json")
+    ]
+    assert sorted(statuses) == ["broken", "passed", "passed"]
+    cases.pop()
+    assert export(tmp_path, sample).status == "REJECTED"
+
+
+@pytest.mark.parametrize(
+    "key,value",
+    [
+        ("status", "OK"),
+        ("reason", "UNKNOWN"),
+        ("complete", True),
+        ("observations", 0),
+    ],
+)
+def test_changed_partial_approval_is_rejected(tmp_path, sample, key, value):
+    evidence, cases, _ = sample
+    cases[0] = report.Case(
+        "tests/shared/test_shop.py::test_health", "Smoke", "FAIL", 10, 12, "assertion"
+    )
+    del cases[1:]
+    evidence.suites["Smoke"].update(status="FAIL", failed=1, pytest_exit=1)
+    evidence.suites["Smoke"]["cases"][0]["status"] = "FAIL"
+    for suite in report.SUITES[1:]:
+        evidence.suites[suite] = {"status": "NOT_RUN", "cases": []}
+    outcome = export(tmp_path, sample)
+    marker = json.loads(outcome.status_path.read_bytes())
+    marker[key] = value
+    outcome.status_path.write_text(json.dumps(marker, sort_keys=True), encoding="utf-8")
+    assert report.approved_results(outcome.directory, evidence.data) is None
+
+
+@pytest.mark.parametrize(
+    "filename", ["uuid-attachment.txt", "a-attachment.json", ".hidden", "a.zip"]
+)
+def test_unexpected_files_rejected_before_and_after_scan(
+    tmp_path, sample, monkeypatch, filename
+):
+    outcome = export(tmp_path, sample)
+    (outcome.directory / "results" / filename).write_text("extra")
+    assert report.approved_results(outcome.directory, sample[0].data) is None
+    original = report._write_results
+
+    def add_unexpected(folder, *args):
+        original(folder, *args)
+        (folder / filename).write_text("extra")
+
+    monkeypatch.setattr(report, "_write_results", add_unexpected)
+    result = export(tmp_path, sample)
+    assert result.status == "REJECTED" and result.directory is None
+    assert not list(tmp_path.glob("private-*"))
+
+
+def test_timeout_never_authorizes_partial_output(tmp_path, sample, monkeypatch):
+    monkeypatch.setattr(
+        report,
+        "_write_results",
+        Mock(side_effect=subprocess.TimeoutExpired("private", 1)),
+    )
+    outcome = export(tmp_path, sample)
+    assert outcome.status == "FAILED" and outcome.reason == "TIMEOUT"
+    assert not list(tmp_path.rglob("*-result.json"))
+    assert "private" not in outcome.status_path.read_text()
+    assert report.approved_results(outcome.status_path.parent, sample[0].data) is None
+
+
+def test_exporter_uses_no_command_line_for_secrets(tmp_path, sample, monkeypatch):
+    """The offline exporter must keep the credential check in process."""
+    launch = Mock(side_effect=AssertionError)
+    monkeypatch.setattr(subprocess, "Popen", launch)
+    assert export(tmp_path, sample).status == "OK"
+    launch.assert_not_called()
+
+
+def test_timeout_in_release_evidence_is_not_a_completed_suite(tmp_path, sample):
+    sample[0].suites["UI"] = {"status": "TIMEOUT", "cases": []}
+    sample[1].pop()
+    assert export(tmp_path, sample).status == "FAILED"
+
+
+def test_rehearsal_comparison_preserves_verdict_and_stable_ids(tmp_path, sample):
+    """Exercise three independent report files. No running shop is required."""
+    evidence, cases, _ = sample
+    evidence.removed()
+    evidence.save(True)
+    baseline = evidence.directory / "staging.json"
+    first, second = tmp_path / "B.json", tmp_path / "C.json"
+    evidence.suites["Smoke"]["seconds"] = 4.12
+    first.write_text(json.dumps(evidence.data))
+    b = export(tmp_path, sample)
+    evidence.data["attempt"] = "3"
+    second.write_text(json.dumps(evidence.data))
+    c = export(tmp_path, sample)
+    assert rehearsals.compare(baseline, first, b.directory, second, c.directory) == len(
+        cases
+    )
+    with pytest.raises(ValueError, match="separate"):
+        rehearsals.compare(baseline, first, b.directory, first, b.directory)
+    cases[2] = report.Case(
+        "tests/products/api/test_shop.py::test_read[private-a2]",
+        "Integration",
+        "PASS",
+        13,
+        30,
+    )
+    drift = export(tmp_path, sample)
+    with pytest.raises(ValueError, match="History IDs"):
+        rehearsals.compare(baseline, first, b.directory, second, drift.directory)
+    second.write_text(json.dumps(evidence.data | {"teardown": "UNCONFIRMED"}))
+    with pytest.raises(ValueError, match="evidence mismatch"):
+        rehearsals.compare(baseline, first, b.directory, second, c.directory)
+
+
+def test_different_candidate_keeps_history_and_invalidates_old_approval(
+    tmp_path, sample
+):
+    evidence, cases, _ = sample
+    first = export(tmp_path, sample)
+    ids = rehearsals.history_ids(evidence.data, first.directory)
+    evidence.data.update(
+        image="ghcr.io/example/shop@sha256:" + "e" * 64, commit="b" * 40
+    )
+    cases[2] = report.Case(
+        "tests/products/api/test_shop.py::test_read[private-a]",
+        "Integration",
+        "PASS",
+        71,
+        80,
+    )
+    second = export(tmp_path, sample)
+    assert ids == rehearsals.history_ids(evidence.data, second.directory)
+    assert report.approved_results(first.directory, evidence.data) is None
 
 
 def test_existing_cd_uploads_are_explicit():

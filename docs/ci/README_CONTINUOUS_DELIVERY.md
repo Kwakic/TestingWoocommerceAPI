@@ -1120,8 +1120,8 @@ the issue after verifying a fresh replacement. Never attach rejected files.
 | 2C.1 | Compare test selection, deployment targets and browsers. Keep the offline guard. |
 | 2C.2 | Review the reporting inventory, history boundary, failure policy, offline credential guard and [QA acceptance criteria](README_QA_RELEASE_ASSESSMENT.md#operational-reporting-review). No runtime changes. |
 | 2C.3.1 | [Build and test the isolated Allure exporter](README_ALLURE.md#phase-2c31-isolated-staging-allure-export) offline. Use the [QA checklist](README_QA_RELEASE_ASSESSMENT.md#isolated-export-acceptance). |
-| 2C.3.2 | Connect one case capture point to both evidence formats. Rehearse isolation and teardown with the same deployed candidate. |
-| 2C.3.3 | Require positive approval before uploading only the checked results. Treat the artifact as public and use seven-day retention. Show failures under **Staging reporting**. |
+| 2C.3.2 | [Verify the reporting contracts offline](README_ALLURE.md#phase-2c32-offline-contracts). Live wiring and three isolated rehearsals with the same digest remain pending. |
+| 2C.3.3 | Require positive approval before uploading only the checked results. Use seven-day retention. Acceptance requires a passing release with a rejected export to fail **Staging reporting**, keep the release green and upload no Allure files. |
 | 2C.4 | Verify hosted reporting side by side, including attempts, timings, attribution, rejected exports, history isolation, alerts and rollback. Record the migration boundary. |
 | 2C.5 | Consider one approved trigger removal per reversible PR. Verify fresh-stack coverage, reporting and the next merge. Restore that trigger if any required signal is lost. |
 | 2C.6 | Evaluate broader regression and UI frequency using measured runner minutes. Keep full UI on push until delayed feedback is explicitly accepted. |

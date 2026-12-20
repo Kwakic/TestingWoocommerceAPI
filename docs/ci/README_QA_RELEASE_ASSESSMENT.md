@@ -5,14 +5,14 @@ one phase at a time. Follow the active phase first; the reference sections
 later in this document explain how to assess a complete release.
 
 > [!IMPORTANT]
-> **Current milestone — Phase 2C.3.1 isolated Allure export.**
+> **Current milestone — Phase 2C.3.2 offline reporting contracts.**
 > This review uses synthetic cases. Live Staging execution is unchanged.
 
 ## 🚦 Quick navigation
 
 | I want to… | Go to |
 |---|---|
-| Verify the offline exporter | [Phase 2C.3.1 — Isolated export acceptance](#isolated-export-acceptance) |
+| Verify the offline exporter | [Isolated export acceptance](#isolated-export-acceptance) |
 | Review the migration | [Phase 2C.2 — Operational reporting review](#operational-reporting-review) |
 | Compare test coverage | [Phase 2C.1 — Selection review](#selection-review) |
 | Check retained evidence | [Phase 2B.4 — Release evidence](#release-evidence-acceptance) |
@@ -41,7 +41,8 @@ later in this document explain how to assess a complete release.
 | Phase 2C.1 — Selection | Compare standalone and release coverage, including target and browser. | Merged in PR #105 |
 | Phase 2C.2 — Reporting | Identify missing reports, define separate histories and test the offline export check. | Merged in PR #105 |
 | Phase 2C.3.1 — Export foundation | Verify the new exporter and strengthened guard offline. | Under review |
-| Phases 2C.3.2–2C.6 | [Integrate and validate reporting before considering trigger changes](README_CONTINUOUS_DELIVERY.md#consolidation-roadmap). | ⏳ Planned |
+| Phase 2C.3.2 — Reporting contracts | [Review offline behavior](README_ALLURE.md#phase-2c32-offline-contracts) before live integration. | Under review |
+| Remaining 2C.3.2–2C.6 work | [Integrate and validate reporting before considering trigger changes](README_CONTINUOUS_DELIVERY.md#consolidation-roadmap). | ⏳ Planned |
 | Phase 3 — Release gate | A Release Quality Gate evaluates evidence before Production approval. | ⏳ Planned |
 
 ### How the current workflow works
@@ -86,10 +87,33 @@ including an authenticated purchase through order confirmation.
 - [ ] Check that ordinary Allure capture remains disabled in Staging and
       existing upload steps contain no glob covering the private workspace.
 
-**Later hosted acceptance** requires a real teardown rehearsal, seven-day
-retention on the new artifact, a separate **Staging reporting** status,
-and proof that no rejected export reaches Actions. These checks belong to
-2C.3.2 and 2C.3.3.
+- [ ] Confirm a Smoke failure retains its result with `PARTIAL`, `SMOKE_FAILED`
+      and `complete: false`. Missing final results or a changed reason must
+      block approval. A completed UI assertion failure still has full coverage.
+- [ ] Reject invalid names, extra or missing fields, changed checksums,
+      duplicate observations, attachments and hidden files. On timeout
+      expect `FAILED` and no approved results.
+- [ ] Check that the selection guard catches UUID-style parameters and
+      prints only the source name. Verify the synthetic comparison detects
+      changed cases and keeps history IDs stable across image digests.
+
+**Pending live acceptance in 2C.3.2**
+
+- [ ] Run the same verified digest with export off once and on twice.
+      Compare [all three rehearsals](README_ALLURE.md#phase-2c32-offline-contracts).
+      Verify application and automation commits separately. For each run,
+      check containers, networks and volumes by its exact Compose project label.
+- [ ] Inspect the worker command for credentials, inject a timeout, verify
+      bounded completion and confirm the original release exit code and cleanup.
+
+**Required hosted acceptance in 2C.3.3**
+
+- [ ] Prove that release `PASS` plus reporting `REJECTED` leaves the release
+      green, turns **Staging reporting** red and uploads no Allure results.
+      A missing or unreadable approval must also block upload.
+- [ ] Verify approved results alone have seven-day retention. Exclude
+      partial diagnostics from complete trends. The future release gate
+      must read the release job outcome independently of reporting.
 
 ### Operational reporting review
 
