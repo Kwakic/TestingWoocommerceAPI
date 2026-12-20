@@ -357,6 +357,152 @@ also found 15 standalone Integration selections assigned to Staging Smoke.
 That is a measured selection difference. It says nothing about a historical
 drop in passes or a change in application performance.
 
+## Phase 2C.3.1 isolated Staging Allure export
+
+The [exporter](../../scripts/staging_allure.py) is an offline component.
+The live runner still produces only mandatory evidence. No new Actions
+artifact, public dashboard or history exists yet.
+
+```mermaid
+flowchart LR
+    A[One final case observation] --> B[Existing evidence record]
+    A --> C[New allowlisted Allure result]
+    B --> D[Compare cases and counts]
+    C --> D
+    D --> E[Inspect private files with runtime credentials]
+    E -->|Rejected| F[Discard and report categories]
+    E -->|Passed| G[Checked results and separate approval file]
+```
+
+The offline rehearsal uses one `Case` per observation. Its `evidence_line()`
+feeds the existing evidence writer and `result()` builds fresh Allure JSON.
+Phase 2C.3.2 will connect this to the existing Staging capture point. Do not
+add a second pytest run or enable ordinary Allure capture in Staging.
+
+| Allowed data | Rule |
+|---|---|
+| Identity | Static module and function, an opaque suffix for parameterized cases, a fresh UUID and a stable history ID. No raw parameters or node IDs are exported. |
+| Labels | Staging environment, suite, entity and team from framework ownership, criticality where defined and Chromium for UI. Shared and UI scopes have no invented tier. |
+| Timing and status | Unix milliseconds from setup start through teardown end. PASS, FAIL, SKIP and ERROR map to passed, failed, skipped and broken. Never divide suite time among cases. |
+| Failure categories | FAIL accepts `assertion`, `timeout` or `http_5xx`. ERROR accepts `setup_error`, `teardown_error`, `runtime_error`, `timeout` or `http_5xx`. No exception text or stack trace. |
+| Run metadata | `environment.properties` records environment, execution mode, commit, image digest, run ID and attempts. `executor.json` identifies the Actions run, workflow number and attempt. |
+
+Smoke, **Contract**, Integration and critical Chromium UI are included.
+Standalone CI Contract remains artifact-only. The Staging export includes
+Contract results without adding a separate Pages dashboard. Compare
+the case names, statuses and counts with the parent evidence before writing.
+After a blocking failure, keep completed results and omit unstarted suites.
+Consult mandatory evidence for why a suite did not run.
+
+Use a private, per-attempt temporary workspace. Call
+`export_allure(workspace, cases, evidence.data, runtime, run_number=number)`.
+On rejection, keep only the private diagnostic status. The checked directory
+contains `results/` and a sibling `safe-status.json`. Immediately before any
+future upload, call `approved_results(outcome.directory, evidence.data)`.
+Only its returned results path is eligible. A missing, unreadable, stale or
+mismatched approval returns `None`. File changes also invalidate approval.
+This check assumes a trusted runner and private workspace. Never upload
+the workspace, approval file or private scratch area. Dispose of the workspace
+even on failure.
+
+No attachments, raw messages, cookies, logs, screenshots or traces are
+exported. This limits UI diagnosis. Reproduce a failed journey locally in
+a trusted environment for visual investigation.
+
+### Phase 2C.3.2 offline contracts
+
+These rules are tested with synthetic observations. The live runner does
+not yet accept an export flag or start a reporting worker. No uploads change.
+
+**1. Which cases belong in the report?**
+
+Reconcile each suite against its recorded final outcomes, including genuine
+skips. Check source name, status and order alongside totals. Never convert
+`NOT_RUN` into a skip. A missing observation, duplicate history ID or
+unexplained gap rejects the export, even when the total looks plausible.
+The only allowed reasons for a partial report are below.
+
+| Reason | Evidence required |
+|---|---|
+| `SMOKE_FAILED` | Smoke finished with assertion failures. All later suites stayed unstarted. |
+| `CONTRACT_FAILED` | Contract assertions failed. Integration still ran and UI stayed unstarted. |
+| `INTEGRATION_FAILED` | Integration assertions failed after passing Smoke and Contract. UI stayed unstarted. |
+| `SUITE_ERROR` | An identifiable error ended execution. Only `NOT_RUN` records may follow the error, and later suites must be unstarted. |
+
+If both Contract and Integration assertions fail, retain both sets of
+results and use the first blocking failure. A suite timeout with no final
+records cannot satisfy this contract.
+
+**2. What may cross the process boundary?**
+
+The [observation format](../../scripts/staging_allure.py) uses canonical
+JSON with exactly `version` (1) and `cases`. Each case requires
+`history_id`, `name`, `suite`, `scope`, `browser`, `status`, `category`,
+`start_ms` and `stop_ms`. Use JSON null for an absent browser or category.
+The parent derives team and criticality from the registry.
+
+The name is at most 256 ASCII characters and follows
+`test_module::test_function` with an optional bracketed 16-character
+hexadecimal prefix of the history ID. Only letters, digits and underscores
+are allowed inside the source identifiers. The mandatory name stays unchanged.
+
+`encode_suite` returns the bytes and a separate checksum. The future parent
+must receive the checksum through the child control channel, read at most
+4 MiB plus one byte before removing private storage, and keep only validated
+observations in memory. `decode_suite` rejects oversized, altered, ambiguous
+or unexpected input. This detects file edits when the control channel is
+trusted. It cannot authenticate a compromised child. Mandatory evidence
+alone omits parameter IDs, so it cannot distinguish two identical source
+names and outcomes.
+
+**3. How does reporting affect a release?**
+
+| Reporting status | `complete` | Permitted use |
+|---|---|---|
+| `NOT_REQUESTED` | false | Default off. No export or status file. |
+| `OK` | true | Full coverage, including a completed failing UI suite. Eligible for complete history after approval. |
+| `PARTIAL` | false | Checked diagnostics only. Require a known stop reason. |
+| `REJECTED` | false | Unsafe or inconsistent data. Delete private results and deny upload. |
+| `FAILED` | false | Timeout or exporter failure. Deny upload. |
+
+The private `safe-status.json` binds approved output to the evidence,
+file hashes, observation count, status, reason and completeness. The export
+root accepts only that file and `results/`. Inside `results/` allow only
+`environment.properties`, `executor.json` and `<uuid>-result.json`.
+Hidden files, links, directories and **all** attachments invalidate approval.
+Call `approved_results(..., require_complete=True)` before using a trend point.
+A missing status file always denies upload.
+
+Live integration must keep release exit codes independent of reporting
+(0 pass, 1 failure, 2 command usage). Phase 2C.3.3 must demonstrate the
+[separate red reporting check](README_QA_RELEASE_ASSESSMENT.md#isolated-export-acceptance).
+
+**4. How do we keep history stable?**
+
+The Staging history ID hashes the environment, full pytest node ID and
+browser. Changing commits, image digests, outcomes or timings preserves it.
+CI retains its own history. Run `python -m scripts.compare_selection`
+to flag likely generated parameter IDs in the release selection. UUIDs,
+timestamps and email addresses need stable scenario names such as
+`ids=["valid_customer", "duplicate_email"]`. The heuristic cannot prove
+stability, so compare repeated exports too.
+
+The [comparison tool](../../scripts/compare_staging_rehearsals.py) accepts
+three saved evidence files and two checked directories. A is the baseline
+without export. B and C use the same candidate with export enabled. This
+example requires existing rehearsal files. It does not deploy anything.
+
+```bash
+python -m scripts.compare_staging_rehearsals \
+  "$A/staging.json" "$B/staging.json" "$B_CHECKED" \
+  "$C/staging.json" "$C_CHECKED"
+```
+
+Use the directories containing `safe-status.json` for the two checked paths.
+Only suite seconds, run ID and run attempt are ignored in the A/B/C evidence
+comparison. B and C must each have complete approval and identical sets of
+distinct history IDs. Different candidates are tested separately offline.
+
 ### Offline Staging export check
 
 The current [Staging runner](../../scripts/staging_validation.py) disables
@@ -378,10 +524,13 @@ and exercise the installed Allure pytest adapter in a temporary directory.
 They require no deployment, real credentials or existing results.
 
 ```bash
-python -m pytest tests/shared/unit_tests/test_allure_sanitization.py -n 0 -q
+API_ENV=ci python -m pytest -p no:EcommerceAPI.plugins.allure_autogen -o addopts= -n 0 -q -rs \
+  tests/shared/unit_tests/test_allure_sanitization.py \
+  tests/shared/unit_tests/test_staging_allure.py \
+  tests/shared/unit_tests/test_selection_equivalence.py
 ```
 
-For future integration, the deployment owner must call
+The exporter already calls
 [`check_allure_results(directory, runtime)`](../../scripts/check_allure_sanitization.py)
 on the finished private export **before any artifact upload**, while the
 same deployment's credential values are still available in memory. An
@@ -393,8 +542,14 @@ commands, store them in artifacts or send them to the Pages publisher.
   list. It examines file names, raw text, decoded JSON keys and strings,
   URL-encoded values and common Base64 and HTTP Basic representations.
   Harmless terms such as `password` and `authorization` can appear in test names.
-- Only flat UTF-8 Allure result and container records, environment and executor
-  metadata, and text or JSON attachments are eligible. Unreferenced files
+- Additional patterns reject unredacted authorization and bearer values,
+  Cookie and Set-Cookie headers, JWT-shaped strings, WooCommerce consumer
+  keys and secrets, WordPress nonces and password-bearing database URLs.
+  Diagnostics count one rejection category per unsafe file. Pattern checks
+  cannot guarantee detection of every unknown credential.
+- The generic scanner accepts flat UTF-8 Allure result and container records, environment and executor
+  metadata, and text or JSON attachments. The Staging exporter applies the
+  stricter file list above before calling this scanner. Unreferenced files
   are checked too. Missing credentials or results, malformed records, links,
   subdirectories, binary files, screenshots, traces, HTML and unknown files
   block the whole export. The command returns 0 on success and 1 on rejection.

@@ -153,6 +153,7 @@ tests/
 │       ├── test_portal_publication.py
 │       ├── test_pr_impact.py
 │       ├── test_pr_quality_gate.py
+│       ├── test_staging_allure.py
 │       ├── test_staging_deployment.py
 │       ├── test_staging_evidence.py
 │       ├── test_staging_validation.py
@@ -383,6 +384,8 @@ Test workflows produce raw evidence and downloadable HTML independently. Only th
 | CD Phase 2B — release validation | Check client access, run API suites and validate [five browser journeys](../ci/README_CONTINUOUS_DELIVERY.md#staging-browser-validation) on the same shop | [Consolidated release evidence](../ci/README_CONTINUOUS_DELIVERY.md#staging-release-evidence) accepted in PR #104 |
 | CD Phase 2C.1 — coverage analysis | [Compare API and browser selections](../ci/README_CONTINUOUS_DELIVERY.md#phase-2c1-coverage-equivalence) on distinct targets | Offline guard, no trigger changes |
 | CD Phase 2C.2 — reporting analysis | [Review reporting gaps and future export checks](../ci/README_ALLURE.md#phase-2c2-operational-reporting-review) | Offline guard, no publication changes |
+| CD Phase 2C.3.1 — isolated export | [Build and verify sanitized Allure results](../ci/README_ALLURE.md#phase-2c31-isolated-staging-allure-export) | Offline only |
+| CD Phase 2C.3.2 — reporting contracts | [Check completeness, safe observations and history](../ci/README_ALLURE.md#phase-2c32-offline-contracts) | Offline only |
 | Production | Release approval and promotion of the validated digest, smoke, monitoring and rollback | Planned |
 
 Independent post-merge test workflows still run. Staging validation does
@@ -413,13 +416,15 @@ Shared project utilities and helpers.
 scripts/
 ├── check_allure_sanitization.py      ← Offline credential check for proposed Staging Allure exports
 ├── check_parallel_stacks.sh          ← Parallel stack checks
-├── compare_selection.py              ← Offline comparison of standalone and Staging coverage
+├── compare_selection.py              ← Compare coverage and check Staging parameter IDs offline
+├── compare_staging_rehearsals.py     ← Compare mandatory evidence and checked Allure history IDs
 ├── local_stack.sh                    ← Local stack configuration and lifecycle helpers
 ├── seed_test_products.sh             ← Seed UI products
 ├── seed_test_users.sh                ← Seed UI users
 ├── setup.sh                          ← Ordinary WordPress/WooCommerce bootstrap
 ├── staging.py                        ← Isolated Staging deployment, verification and cleanup
 ├── staging_evidence.py               ← Staging summary and sanitized JSON and JUnit reports
+├── staging_allure.py                 ← Offline Allure exporter and approval verification
 ├── staging_api.py                    ← API selection and shared release execution checks
 ├── staging_ui.py                     ← Required Chromium journeys and Staging browser isolation
 ├── staging_probe.py                  ← Read-only pytest checks for the four QA clients
@@ -821,11 +826,13 @@ TestEcommerceAPI
 │   ├── check_allure_sanitization.py
 │   ├── check_parallel_stacks.sh
 │   ├── compare_selection.py
+│   ├── compare_staging_rehearsals.py
 │   ├── local_stack.sh
 │   ├── seed_test_products.sh
 │   ├── seed_test_users.sh
 │   ├── setup.sh
 │   ├── staging.py
+│   ├── staging_allure.py
 │   ├── staging_api.py
 │   ├── staging_evidence.py
 │   ├── staging_ui.py
@@ -958,6 +965,7 @@ TestEcommerceAPI
 │   │   │   ├── test_pr_impact.py
 │   │   │   ├── test_pr_quality_gate.py
 │   │   │   ├── test_selection_equivalence.py
+│   │   │   ├── test_staging_allure.py
 │   │   │   ├── test_staging_deployment.py
 │   │   │   ├── test_staging_evidence.py
 │   │   │   ├── test_staging_validation.py

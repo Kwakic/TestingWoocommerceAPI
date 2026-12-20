@@ -277,7 +277,11 @@ separates PR checks, release validation and operational reporting.
 [Phase 2C.1](./docs/ci/README_CONTINUOUS_DELIVERY.md#phase-2c1-coverage-equivalence)
 compares post-merge and Staging selections offline.
 [Phase 2C.2](./docs/ci/README_CONTINUOUS_DELIVERY.md#phase-2c2-operational-reporting-equivalence)
-documents how to preserve CI history and check a future Staging export.
+documents how to preserve CI history.
+The [Staging exporter](./docs/ci/README_ALLURE.md#phase-2c31-isolated-staging-allure-export)
+builds separate Allure results offline. The
+[Phase 2C.3.2 contracts](./docs/ci/README_ALLURE.md#phase-2c32-offline-contracts)
+distinguish complete reports, partial diagnostics and rejected exports.
 All triggers and live reporting remain unchanged.
 Approval and Production promotion remain future work.
 
