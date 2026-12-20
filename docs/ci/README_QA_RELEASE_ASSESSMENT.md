@@ -5,15 +5,15 @@ one phase at a time. Follow the active phase first; the reference sections
 later in this document explain how to assess a complete release.
 
 > [!IMPORTANT]
-> **Current milestone — Phase 2C.2 operational reporting review.**
-> PR #104 established the Staging evidence baseline. Both post-merge paths
-> remain active. This review covers the migration plan and offline guard.
+> **Current milestone — Phase 2C.3.1 isolated Allure export.**
+> This review uses synthetic cases. Live Staging execution is unchanged.
 
 ## 🚦 Quick navigation
 
 | I want to… | Go to |
 |---|---|
-| Accept the current analysis | [Phase 2C.2 — Operational reporting review](#operational-reporting-review) |
+| Verify the offline exporter | [Phase 2C.3.1 — Isolated export acceptance](#isolated-export-acceptance) |
+| Review the migration | [Phase 2C.2 — Operational reporting review](#operational-reporting-review) |
 | Compare test coverage | [Phase 2C.1 — Selection review](#selection-review) |
 | Check retained evidence | [Phase 2B.4 — Release evidence](#release-evidence-acceptance) |
 | Check browser coverage | [Phase 2B.3 — Browser release acceptance](#browser-release-acceptance) |
@@ -38,9 +38,10 @@ later in this document explain how to assess a complete release.
 | Phase 2B.2 — API release suites | Smoke, Contract and Integration validate the deployed business functionality. | ✅ Accepted (PR #102) |
 | Phase 2B.3 — UI/E2E | Selected critical customer journeys work on the deployed candidate. | ✅ Accepted (PR #103) |
 | Phase 2B.4 — Evidence | Review the Actions summary and retained results. | ✅ Accepted (PR #104, run #8) |
-| Phase 2C.1 — Selection | Compare standalone and release coverage, including target and browser. | Under review |
-| Phase 2C.2 — Reporting | Identify missing reports, define separate histories and test the offline export check. | Under review |
-| Phases 2C.3–2C.6 | [Implement and validate reporting before considering trigger changes](README_CONTINUOUS_DELIVERY.md#consolidation-roadmap). | ⏳ Planned |
+| Phase 2C.1 — Selection | Compare standalone and release coverage, including target and browser. | Merged in PR #105 |
+| Phase 2C.2 — Reporting | Identify missing reports, define separate histories and test the offline export check. | Merged in PR #105 |
+| Phase 2C.3.1 — Export foundation | Verify the new exporter and strengthened guard offline. | Under review |
+| Phases 2C.3.2–2C.6 | [Integrate and validate reporting before considering trigger changes](README_CONTINUOUS_DELIVERY.md#consolidation-roadmap). | ⏳ Planned |
 | Phase 3 — Release gate | A Release Quality Gate evaluates evidence before Production approval. | ⏳ Planned |
 
 ### How the current workflow works
@@ -70,6 +71,25 @@ flowchart TD
 Phase 2A starts the shop. Phase 2B.1 checks that the framework can use it.
 Phase 2B.2 exercises API behavior. Phase 2B.3 verifies five browser journeys,
 including an authenticated purchase through order confirmation.
+
+### Isolated export acceptance
+
+- [ ] Follow the [offline checks](README_ALLURE.md#offline-staging-export-check).
+      Verify the Allure CLI renders four passes and one skip from the synthetic
+      rehearsal when Java and Allure are available. Record a skipped render separately.
+- [ ] Confirm Smoke, Contract, Integration and UI match the mandatory case
+      records. Parameterized cases must stay distinct without leaking values.
+- [ ] Verify unsafe inputs and missing or changed approval files deny upload.
+      Errors must show only categories and counts.
+- [ ] Verify an injected exporter exception leaves both simulated release
+      verdicts and the teardown result intact.
+- [ ] Check that ordinary Allure capture remains disabled in Staging and
+      existing upload steps contain no glob covering the private workspace.
+
+**Later hosted acceptance** requires a real teardown rehearsal, seven-day
+retention on the new artifact, a separate **Staging reporting** status,
+and proof that no rejected export reaches Actions. These checks belong to
+2C.3.2 and 2C.3.3.
 
 ### Operational reporting review
 

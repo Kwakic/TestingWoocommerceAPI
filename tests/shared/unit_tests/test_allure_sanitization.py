@@ -145,6 +145,7 @@ def test_command_never_prints_value_or_filename(raw, runtime, monkeypatch, capsy
     assert (
         capsys.readouterr().out
         == "Credential detected in Allure output. Export blocked.\n"
+        "Files inspected: 2. Rejections: {'credential': 1}\n"
     )
 
 
@@ -195,3 +196,39 @@ def test_real_allure_adapter_in_isolated_process(tmp_path, runtime):
     attachment.write_text(runtime["WC_KEY"], encoding="utf-8")
     with pytest.raises(guard.UnsafeReport, match="Credential detected"):
         guard.check_allure_results(folder, runtime)
+
+
+@pytest.mark.parametrize(
+    "payload,category",
+    [
+        ("Authorization: Bearer synthetic", "authorization"),
+        ("Bearer synthetic-token", "authorization"),
+        ("cookie: session_id=synthetic", "cookie"),
+        ("Set-Cookie: login=synthetic; Secure", "cookie"),
+        ("eyJhbGciOiJub25lIn0.eyJpZCI6MX0.signature", "jwt"),
+        ("?consumer_key=unknown", "woocommerce"),
+        ("?x=1&consumer_secret=unknown", "woocommerce"),
+        ("X-WP-Nonce: unknown", "nonce"),
+        ("?_wpnonce=unknown", "nonce"),
+        ("mysql+pymysql://user:unknown@db/shop", "dsn"),
+    ],
+)
+def test_dynamic_credentials(raw, runtime, payload, category):
+    """Unknown dynamic values must be rejected even in encoded URLs."""
+    (raw / "a-attachment.txt").write_text(payload, encoding="utf-8")
+    (raw / "b-attachment.txt").write_text(quote_plus(payload), encoding="utf-8")
+    with pytest.raises(guard.UnsafeReport) as caught:
+        guard.check_allure_results(raw, runtime)
+    assert caught.value.categories == {category: 2}
+    assert caught.value.inspected == 3
+    assert payload not in str(caught.value)
+
+
+def test_json_headers_and_redactions(raw, runtime):
+    file = raw / "headers-attachment.json"
+    file.write_text(json.dumps({"Cookie": "[REDACTED]", "test_invalid_password": "ok"}))
+    assert guard.check_allure_results(raw, runtime) == 2
+    file.write_text(r'{"headers":{"X-WP-\u004eonce":"unknown"}}')
+    with pytest.raises(guard.UnsafeReport) as caught:
+        guard.check_allure_results(raw, runtime)
+    assert caught.value.categories == {"nonce": 1}
