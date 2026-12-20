@@ -1,2 +1,2 @@
 "Status","Start Time","Stop Time","Duration in ms","Parent Suite","Suite","Sub Suite","Test Class","Test Method","Name","Description"
-"passed","Sun Dec 13 18:55:27 UTC 2026","Sun Dec 13 18:55:30 UTC 2026","2938","tests.orders.performance","test_order_performance","","","","test_order_response_times","Measure GET /orders for processing orders; warm-ups are excluded."
+"passed","Sun Dec 20 09:59:32 UTC 2026","Sun Dec 20 09:59:34 UTC 2026","1904","tests.orders.performance","test_order_performance","","","","test_order_response_times","Measure GET /orders for processing orders; warm-ups are excluded."

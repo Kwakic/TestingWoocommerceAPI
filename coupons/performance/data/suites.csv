@@ -1,2 +1,2 @@
 "Status","Start Time","Stop Time","Duration in ms","Parent Suite","Suite","Sub Suite","Test Class","Test Method","Name","Description"
-"passed","Sun Dec 13 18:55:09 UTC 2026","Sun Dec 13 18:55:11 UTC 2026","2047","tests.coupons.performance","test_coupon_performance","","","","test_coupon_response_times","Measure GET /coupons for a search term; warm-ups are excluded."
+"passed","Sun Dec 20 09:59:37 UTC 2026","Sun Dec 20 09:59:39 UTC 2026","1995","tests.coupons.performance","test_coupon_performance","","","","test_coupon_response_times","Measure GET /coupons for a search term; warm-ups are excluded."

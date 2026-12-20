@@ -1,0 +1,111 @@
+INFO     EcommerceAPI.src.clients.protocols:protocols.py:39 GET /wp-json/wc/v3/system_status → HTTP 200 (0.361s)
+INFO     EcommerceAPI.plugins.allure_autogen:allure_autogen.py:539 📎 Framework configuration attached to Allure
+INFO     tests.coupons.performance.test_coupon_performance:test_coupon_performance.py:59 Warming up Coupons endpoint (3 requests; excluded)
+INFO     EcommerceAPI.src.clients.protocols:protocols.py:39 GET /wp-json/wc/v3/coupons → HTTP 200 (0.066s)
+INFO     EcommerceAPI.src.utils.performance_utils:performance_utils.py:106 📡 GET coupons?search=SUMMER&per_page=100 → 0.066s
+DEBUG    tests.coupons.performance.test_coupon_performance:test_coupon_performance.py:71 Warm-up 01 -> 0.066s (excluded)
+INFO     EcommerceAPI.src.clients.protocols:protocols.py:39 GET /wp-json/wc/v3/coupons → HTTP 200 (0.062s)
+INFO     EcommerceAPI.src.utils.performance_utils:performance_utils.py:106 📡 GET coupons?search=SUMMER&per_page=100 → 0.062s
+DEBUG    tests.coupons.performance.test_coupon_performance:test_coupon_performance.py:71 Warm-up 02 -> 0.062s (excluded)
+INFO     EcommerceAPI.src.clients.protocols:protocols.py:39 GET /wp-json/wc/v3/coupons → HTTP 200 (0.062s)
+INFO     EcommerceAPI.src.utils.performance_utils:performance_utils.py:106 📡 GET coupons?search=SUMMER&per_page=100 → 0.063s
+DEBUG    tests.coupons.performance.test_coupon_performance:test_coupon_performance.py:71 Warm-up 03 -> 0.063s (excluded)
+INFO     tests.coupons.performance.test_coupon_performance:test_coupon_performance.py:75 Coupons benchmark (30 measured requests)
+INFO     EcommerceAPI.src.clients.protocols:protocols.py:39 GET /wp-json/wc/v3/coupons → HTTP 200 (0.060s)
+INFO     EcommerceAPI.src.utils.performance_utils:performance_utils.py:106 📡 GET coupons?search=SUMMER&per_page=100 → 0.060s
+DEBUG    tests.coupons.performance.test_coupon_performance:test_coupon_performance.py:88 Run 01 -> 0.060s
+INFO     EcommerceAPI.src.clients.protocols:protocols.py:39 GET /wp-json/wc/v3/coupons → HTTP 200 (0.062s)
+INFO     EcommerceAPI.src.utils.performance_utils:performance_utils.py:106 📡 GET coupons?search=SUMMER&per_page=100 → 0.062s
+DEBUG    tests.coupons.performance.test_coupon_performance:test_coupon_performance.py:88 Run 02 -> 0.062s
+INFO     EcommerceAPI.src.clients.protocols:protocols.py:39 GET /wp-json/wc/v3/coupons → HTTP 200 (0.059s)
+INFO     EcommerceAPI.src.utils.performance_utils:performance_utils.py:106 📡 GET coupons?search=SUMMER&per_page=100 → 0.059s
+DEBUG    tests.coupons.performance.test_coupon_performance:test_coupon_performance.py:88 Run 03 -> 0.059s
+INFO     EcommerceAPI.src.clients.protocols:protocols.py:39 GET /wp-json/wc/v3/coupons → HTTP 200 (0.060s)
+INFO     EcommerceAPI.src.utils.performance_utils:performance_utils.py:106 📡 GET coupons?search=SUMMER&per_page=100 → 0.060s
+DEBUG    tests.coupons.performance.test_coupon_performance:test_coupon_performance.py:88 Run 04 -> 0.060s
+INFO     EcommerceAPI.src.clients.protocols:protocols.py:39 GET /wp-json/wc/v3/coupons → HTTP 200 (0.060s)
+INFO     EcommerceAPI.src.utils.performance_utils:performance_utils.py:106 📡 GET coupons?search=SUMMER&per_page=100 → 0.060s
+DEBUG    tests.coupons.performance.test_coupon_performance:test_coupon_performance.py:88 Run 05 -> 0.060s
+INFO     EcommerceAPI.src.clients.protocols:protocols.py:39 GET /wp-json/wc/v3/coupons → HTTP 200 (0.060s)
+INFO     EcommerceAPI.src.utils.performance_utils:performance_utils.py:106 📡 GET coupons?search=SUMMER&per_page=100 → 0.060s
+DEBUG    tests.coupons.performance.test_coupon_performance:test_coupon_performance.py:88 Run 06 -> 0.060s
+INFO     EcommerceAPI.src.clients.protocols:protocols.py:39 GET /wp-json/wc/v3/coupons → HTTP 200 (0.059s)
+INFO     EcommerceAPI.src.utils.performance_utils:performance_utils.py:106 📡 GET coupons?search=SUMMER&per_page=100 → 0.060s
+DEBUG    tests.coupons.performance.test_coupon_performance:test_coupon_performance.py:88 Run 07 -> 0.060s
+INFO     EcommerceAPI.src.clients.protocols:protocols.py:39 GET /wp-json/wc/v3/coupons → HTTP 200 (0.059s)
+INFO     EcommerceAPI.src.utils.performance_utils:performance_utils.py:106 📡 GET coupons?search=SUMMER&per_page=100 → 0.060s
+DEBUG    tests.coupons.performance.test_coupon_performance:test_coupon_performance.py:88 Run 08 -> 0.060s
+INFO     EcommerceAPI.src.clients.protocols:protocols.py:39 GET /wp-json/wc/v3/coupons → HTTP 200 (0.060s)
+INFO     EcommerceAPI.src.utils.performance_utils:performance_utils.py:106 📡 GET coupons?search=SUMMER&per_page=100 → 0.061s
+DEBUG    tests.coupons.performance.test_coupon_performance:test_coupon_performance.py:88 Run 09 -> 0.061s
+INFO     EcommerceAPI.src.clients.protocols:protocols.py:39 GET /wp-json/wc/v3/coupons → HTTP 200 (0.059s)
+INFO     EcommerceAPI.src.utils.performance_utils:performance_utils.py:106 📡 GET coupons?search=SUMMER&per_page=100 → 0.060s
+DEBUG    tests.coupons.performance.test_coupon_performance:test_coupon_performance.py:88 Run 10 -> 0.060s
+INFO     EcommerceAPI.src.clients.protocols:protocols.py:39 GET /wp-json/wc/v3/coupons → HTTP 200 (0.059s)
+INFO     EcommerceAPI.src.utils.performance_utils:performance_utils.py:106 📡 GET coupons?search=SUMMER&per_page=100 → 0.060s
+DEBUG    tests.coupons.performance.test_coupon_performance:test_coupon_performance.py:88 Run 11 -> 0.060s
+INFO     EcommerceAPI.src.clients.protocols:protocols.py:39 GET /wp-json/wc/v3/coupons → HTTP 200 (0.058s)
+INFO     EcommerceAPI.src.utils.performance_utils:performance_utils.py:106 📡 GET coupons?search=SUMMER&per_page=100 → 0.058s
+DEBUG    tests.coupons.performance.test_coupon_performance:test_coupon_performance.py:88 Run 12 -> 0.058s
+INFO     EcommerceAPI.src.clients.protocols:protocols.py:39 GET /wp-json/wc/v3/coupons → HTTP 200 (0.061s)
+INFO     EcommerceAPI.src.utils.performance_utils:performance_utils.py:106 📡 GET coupons?search=SUMMER&per_page=100 → 0.061s
+DEBUG    tests.coupons.performance.test_coupon_performance:test_coupon_performance.py:88 Run 13 -> 0.061s
+INFO     EcommerceAPI.src.clients.protocols:protocols.py:39 GET /wp-json/wc/v3/coupons → HTTP 200 (0.061s)
+INFO     EcommerceAPI.src.utils.performance_utils:performance_utils.py:106 📡 GET coupons?search=SUMMER&per_page=100 → 0.062s
+DEBUG    tests.coupons.performance.test_coupon_performance:test_coupon_performance.py:88 Run 14 -> 0.062s
+INFO     EcommerceAPI.src.clients.protocols:protocols.py:39 GET /wp-json/wc/v3/coupons → HTTP 200 (0.059s)
+INFO     EcommerceAPI.src.utils.performance_utils:performance_utils.py:106 📡 GET coupons?search=SUMMER&per_page=100 → 0.059s
+DEBUG    tests.coupons.performance.test_coupon_performance:test_coupon_performance.py:88 Run 15 -> 0.059s
+INFO     EcommerceAPI.src.clients.protocols:protocols.py:39 GET /wp-json/wc/v3/coupons → HTTP 200 (0.059s)
+INFO     EcommerceAPI.src.utils.performance_utils:performance_utils.py:106 📡 GET coupons?search=SUMMER&per_page=100 → 0.060s
+DEBUG    tests.coupons.performance.test_coupon_performance:test_coupon_performance.py:88 Run 16 -> 0.060s
+INFO     EcommerceAPI.src.clients.protocols:protocols.py:39 GET /wp-json/wc/v3/coupons → HTTP 200 (0.059s)
+INFO     EcommerceAPI.src.utils.performance_utils:performance_utils.py:106 📡 GET coupons?search=SUMMER&per_page=100 → 0.059s
+DEBUG    tests.coupons.performance.test_coupon_performance:test_coupon_performance.py:88 Run 17 -> 0.059s
+INFO     EcommerceAPI.src.clients.protocols:protocols.py:39 GET /wp-json/wc/v3/coupons → HTTP 200 (0.060s)
+INFO     EcommerceAPI.src.utils.performance_utils:performance_utils.py:106 📡 GET coupons?search=SUMMER&per_page=100 → 0.060s
+DEBUG    tests.coupons.performance.test_coupon_performance:test_coupon_performance.py:88 Run 18 -> 0.060s
+INFO     EcommerceAPI.src.clients.protocols:protocols.py:39 GET /wp-json/wc/v3/coupons → HTTP 200 (0.061s)
+INFO     EcommerceAPI.src.utils.performance_utils:performance_utils.py:106 📡 GET coupons?search=SUMMER&per_page=100 → 0.061s
+DEBUG    tests.coupons.performance.test_coupon_performance:test_coupon_performance.py:88 Run 19 -> 0.061s
+INFO     EcommerceAPI.src.clients.protocols:protocols.py:39 GET /wp-json/wc/v3/coupons → HTTP 200 (0.059s)
+INFO     EcommerceAPI.src.utils.performance_utils:performance_utils.py:106 📡 GET coupons?search=SUMMER&per_page=100 → 0.059s
+DEBUG    tests.coupons.performance.test_coupon_performance:test_coupon_performance.py:88 Run 20 -> 0.059s
+INFO     EcommerceAPI.src.clients.protocols:protocols.py:39 GET /wp-json/wc/v3/coupons → HTTP 200 (0.058s)
+INFO     EcommerceAPI.src.utils.performance_utils:performance_utils.py:106 📡 GET coupons?search=SUMMER&per_page=100 → 0.058s
+DEBUG    tests.coupons.performance.test_coupon_performance:test_coupon_performance.py:88 Run 21 -> 0.058s
+INFO     EcommerceAPI.src.clients.protocols:protocols.py:39 GET /wp-json/wc/v3/coupons → HTTP 200 (0.056s)
+INFO     EcommerceAPI.src.utils.performance_utils:performance_utils.py:106 📡 GET coupons?search=SUMMER&per_page=100 → 0.057s
+DEBUG    tests.coupons.performance.test_coupon_performance:test_coupon_performance.py:88 Run 22 -> 0.057s
+INFO     EcommerceAPI.src.clients.protocols:protocols.py:39 GET /wp-json/wc/v3/coupons → HTTP 200 (0.057s)
+INFO     EcommerceAPI.src.utils.performance_utils:performance_utils.py:106 📡 GET coupons?search=SUMMER&per_page=100 → 0.058s
+DEBUG    tests.coupons.performance.test_coupon_performance:test_coupon_performance.py:88 Run 23 -> 0.058s
+INFO     EcommerceAPI.src.clients.protocols:protocols.py:39 GET /wp-json/wc/v3/coupons → HTTP 200 (0.057s)
+INFO     EcommerceAPI.src.utils.performance_utils:performance_utils.py:106 📡 GET coupons?search=SUMMER&per_page=100 → 0.058s
+DEBUG    tests.coupons.performance.test_coupon_performance:test_coupon_performance.py:88 Run 24 -> 0.058s
+INFO     EcommerceAPI.src.clients.protocols:protocols.py:39 GET /wp-json/wc/v3/coupons → HTTP 200 (0.061s)
+INFO     EcommerceAPI.src.utils.performance_utils:performance_utils.py:106 📡 GET coupons?search=SUMMER&per_page=100 → 0.062s
+DEBUG    tests.coupons.performance.test_coupon_performance:test_coupon_performance.py:88 Run 25 -> 0.062s
+INFO     EcommerceAPI.src.clients.protocols:protocols.py:39 GET /wp-json/wc/v3/coupons → HTTP 200 (0.061s)
+INFO     EcommerceAPI.src.utils.performance_utils:performance_utils.py:106 📡 GET coupons?search=SUMMER&per_page=100 → 0.061s
+DEBUG    tests.coupons.performance.test_coupon_performance:test_coupon_performance.py:88 Run 26 -> 0.061s
+INFO     EcommerceAPI.src.clients.protocols:protocols.py:39 GET /wp-json/wc/v3/coupons → HTTP 200 (0.058s)
+INFO     EcommerceAPI.src.utils.performance_utils:performance_utils.py:106 📡 GET coupons?search=SUMMER&per_page=100 → 0.058s
+DEBUG    tests.coupons.performance.test_coupon_performance:test_coupon_performance.py:88 Run 27 -> 0.058s
+INFO     EcommerceAPI.src.clients.protocols:protocols.py:39 GET /wp-json/wc/v3/coupons → HTTP 200 (0.058s)
+INFO     EcommerceAPI.src.utils.performance_utils:performance_utils.py:106 📡 GET coupons?search=SUMMER&per_page=100 → 0.059s
+DEBUG    tests.coupons.performance.test_coupon_performance:test_coupon_performance.py:88 Run 28 -> 0.059s
+INFO     EcommerceAPI.src.clients.protocols:protocols.py:39 GET /wp-json/wc/v3/coupons → HTTP 200 (0.060s)
+INFO     EcommerceAPI.src.utils.performance_utils:performance_utils.py:106 📡 GET coupons?search=SUMMER&per_page=100 → 0.061s
+DEBUG    tests.coupons.performance.test_coupon_performance:test_coupon_performance.py:88 Run 29 -> 0.061s
+INFO     EcommerceAPI.src.clients.protocols:protocols.py:39 GET /wp-json/wc/v3/coupons → HTTP 200 (0.061s)
+INFO     EcommerceAPI.src.utils.performance_utils:performance_utils.py:106 📡 GET coupons?search=SUMMER&per_page=100 → 0.061s
+DEBUG    tests.coupons.performance.test_coupon_performance:test_coupon_performance.py:88 Run 30 -> 0.061s
+INFO     tests.coupons.performance.test_coupon_performance:test_coupon_performance.py:117 ========================================================================
+INFO     tests.coupons.performance.test_coupon_performance:test_coupon_performance.py:118 COUPONS PERFORMANCE SUMMARY | environment=CI
+INFO     tests.coupons.performance.test_coupon_performance:test_coupon_performance.py:122 CI: github_actions (50610272248)
+INFO     tests.coupons.performance.test_coupon_performance:test_coupon_performance.py:124 Git: 8fd45c9 (main)
+INFO     tests.coupons.performance.test_coupon_performance:test_coupon_performance.py:125 Average: 0.060s | P95: 0.062s
+INFO     tests.coupons.performance.test_coupon_performance:test_coupon_performance.py:126 Samples: 30 measured; 3 warm-ups excluded
+INFO     tests.coupons.performance.test_coupon_performance:test_coupon_performance.py:129 Minimum: 0.057s | Maximum: 0.062s
+INFO     tests.coupons.performance.test_coupon_performance:test_coupon_performance.py:130 ========================================================================
