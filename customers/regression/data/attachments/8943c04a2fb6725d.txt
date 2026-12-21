@@ -1,0 +1,47 @@
+INFO     tests.customers.api.test_get_all_customers:test_get_all_customers.py:195 🟢 Mocking list_customers_paginated to return empty list
+INFO     tests.customers.api.test_get_all_customers:test_get_all_customers.py:202 ✅ Successfully mocked empty customers list
+INFO     EcommerceAPI.plugins.entities:entities.py:721 🔧 Starting teardown of created test resources...
+INFO     root:cleanup_helpers.py:103 🧹 Cleaning up customer(s)... (12 queued)
+DEBUG    root:cleanup_helpers.py:125 🔄 Deleting customer ID: 20
+INFO     EcommerceAPI.src.clients.protocols:protocols.py:39 DELETE /wp-json/wc/v3/customers/20 → HTTP 200 (0.109s)
+INFO     root:cleanup_helpers.py:139 Deleted customer ID: 20
+DEBUG    root:cleanup_helpers.py:125 🔄 Deleting customer ID: 22
+INFO     EcommerceAPI.src.clients.protocols:protocols.py:39 DELETE /wp-json/wc/v3/customers/22 → HTTP 200 (0.113s)
+INFO     root:cleanup_helpers.py:139 Deleted customer ID: 22
+DEBUG    root:cleanup_helpers.py:125 🔄 Deleting customer ID: 23
+INFO     EcommerceAPI.src.clients.protocols:protocols.py:39 DELETE /wp-json/wc/v3/customers/23 → HTTP 200 (0.134s)
+INFO     root:cleanup_helpers.py:139 Deleted customer ID: 23
+DEBUG    root:cleanup_helpers.py:125 🔄 Deleting customer ID: 24
+INFO     EcommerceAPI.src.clients.protocols:protocols.py:39 DELETE /wp-json/wc/v3/customers/24 → HTTP 200 (0.111s)
+INFO     root:cleanup_helpers.py:139 Deleted customer ID: 24
+DEBUG    root:cleanup_helpers.py:125 🔄 Deleting customer ID: 25
+INFO     EcommerceAPI.src.clients.protocols:protocols.py:39 DELETE /wp-json/wc/v3/customers/25 → HTTP 200 (0.118s)
+INFO     root:cleanup_helpers.py:139 Deleted customer ID: 25
+DEBUG    root:cleanup_helpers.py:125 🔄 Deleting customer ID: 27
+INFO     EcommerceAPI.src.clients.protocols:protocols.py:39 DELETE /wp-json/wc/v3/customers/27 → HTTP 200 (0.117s)
+INFO     root:cleanup_helpers.py:139 Deleted customer ID: 27
+DEBUG    root:cleanup_helpers.py:125 🔄 Deleting customer ID: 28
+INFO     EcommerceAPI.src.clients.protocols:protocols.py:39 DELETE /wp-json/wc/v3/customers/28 → HTTP 200 (0.104s)
+INFO     root:cleanup_helpers.py:139 Deleted customer ID: 28
+DEBUG    root:cleanup_helpers.py:125 🔄 Deleting customer ID: 29
+INFO     EcommerceAPI.src.clients.protocols:protocols.py:39 DELETE /wp-json/wc/v3/customers/29 → HTTP 200 (0.136s)
+INFO     root:cleanup_helpers.py:139 Deleted customer ID: 29
+DEBUG    root:cleanup_helpers.py:125 🔄 Deleting customer ID: 30
+INFO     EcommerceAPI.src.clients.protocols:protocols.py:39 DELETE /wp-json/wc/v3/customers/30 → HTTP 200 (0.207s)
+INFO     root:cleanup_helpers.py:139 Deleted customer ID: 30
+DEBUG    root:cleanup_helpers.py:125 🔄 Deleting customer ID: 32
+INFO     EcommerceAPI.src.clients.protocols:protocols.py:39 DELETE /wp-json/wc/v3/customers/32 → HTTP 200 (0.270s)
+INFO     root:cleanup_helpers.py:139 Deleted customer ID: 32
+DEBUG    root:cleanup_helpers.py:125 🔄 Deleting customer ID: 33
+INFO     EcommerceAPI.src.clients.protocols:protocols.py:39 DELETE /wp-json/wc/v3/customers/33 → HTTP 200 (0.205s)
+INFO     root:cleanup_helpers.py:139 Deleted customer ID: 33
+DEBUG    root:cleanup_helpers.py:125 🔄 Deleting customer ID: 35
+INFO     EcommerceAPI.src.clients.protocols:protocols.py:39 DELETE /wp-json/wc/v3/customers/35 → HTTP 200 (0.233s)
+INFO     root:cleanup_helpers.py:139 Deleted customer ID: 35
+INFO     EcommerceAPI.plugins.entities:entities.py:767 
+🧹 ==================== API CLEANUP SUMMARY ====================
+INFO     EcommerceAPI.plugins.entities:entities.py:768 Module: tests/customers/api/test_get_all_customers.py
+INFO     EcommerceAPI.plugins.entities:entities.py:769 📊 Registered in this module on this worker: {'customers': 12}
+INFO     EcommerceAPI.plugins.entities:entities.py:773 🧾 Cleanup results:
+INFO     EcommerceAPI.plugins.entities:entities.py:775    • customer: 12 deleted (12 registered)
+INFO     EcommerceAPI.plugins.entities:entities.py:776 ==================== END API CLEANUP SUMMARY ====================
