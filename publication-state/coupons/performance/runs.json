@@ -57,6 +57,25 @@
           "requires_source_record": true
         }
       ]
+    },
+    {
+      "commit": "8fd45c9736c4a9c4e61e587fc66a34f6205ee28b",
+      "source_run_id": "52098206251",
+      "run_number": 39,
+      "source_attempt": 1,
+      "published_at": "2026-12-27T11:03:43+00:00",
+      "artifacts": [
+        {
+          "id": 17971931060,
+          "name": "coupons-performance-allure-results",
+          "digest": "sha256:e00bf0adfe83292ad2ec5b60872c15e4750a33f36424302a42030918ee4aefee",
+          "created_at": "2026-12-27T11:01:33Z",
+          "expired": false,
+          "job_id": 161092907617,
+          "source_attempt": 1,
+          "requires_source_record": true
+        }
+      ]
     }
   ]
 }
