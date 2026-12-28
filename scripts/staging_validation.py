@@ -153,7 +153,9 @@ def run_validation(runtime: dict[str, str]) -> None:
         )
 
 
-def _run_suite(suite: str, env: dict[str, str], evidence=None) -> bool:
+def _run_suite(
+    suite: str, env: dict[str, str], evidence=None, observations=None
+) -> bool:
     """Return whether assertions passed. Raise on unsafe or incomplete execution."""
     if evidence:
         evidence.start(suite)
@@ -166,6 +168,8 @@ def _run_suite(suite: str, env: dict[str, str], evidence=None) -> bool:
             LOG_DIR=str(Path(directory) / "logs"),
             PYTHONIOENCODING="utf-8",
         )
+        if observations is not None:
+            child["STAGING_OBSERVE"] = "1"
         try:
             result = subprocess.run(
                 [sys.executable, "-m", "scripts.staging_api", suite],
@@ -182,6 +186,15 @@ def _run_suite(suite: str, env: dict[str, str], evidence=None) -> bool:
             raise ValidationError(f"Staging {suite} timed out") from None
         except OSError:
             raise ValidationError(f"Could not start Staging {suite}") from None
+        if observations is not None:
+            try:
+                from scripts.staging_reporting import receive
+
+                observations.extend(receive(Path(directory), suite, result.stdout))
+            except Exception:
+                # A missing row is fatal to reporting only. Never let a later
+                # successful suite hide a rejected or missing observation file.
+                observations.append(None)
 
     # pytest diagnostics can contain headers, parameters and response bodies.
     # Allow only source identifiers and numeric outcomes into public logs.
@@ -219,12 +232,14 @@ def _run_suite(suite: str, env: dict[str, str], evidence=None) -> bool:
     return not failed
 
 
-def run_api_validation(runtime: dict[str, str], evidence=None) -> None:
+def run_api_validation(
+    runtime: dict[str, str], evidence=None, observations=None
+) -> None:
     """Run after the probe. Smoke gates later suites, and failures stay failures."""
     env = validation_environment(runtime)
     failed = []
     for suite in API_TIMEOUTS:
-        if not _run_suite(suite, env, evidence):
+        if not _run_suite(suite, env, evidence, observations):
             failed.append(suite)
             if suite == "Smoke":
                 break
@@ -232,7 +247,9 @@ def run_api_validation(runtime: dict[str, str], evidence=None) -> None:
         raise ValidationError("Staging API validation failed: " + ", ".join(failed))
 
 
-def run_ui_validation(runtime: dict[str, str], evidence=None) -> None:
+def run_ui_validation(
+    runtime: dict[str, str], evidence=None, observations=None
+) -> None:
     """Check all required journeys after API success, before releasing the shop."""
-    if not _run_suite("UI", validation_environment(runtime), evidence):
+    if not _run_suite("UI", validation_environment(runtime), evidence, observations):
         raise ValidationError("Staging UI/E2E validation failed")

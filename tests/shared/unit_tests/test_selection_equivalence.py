@@ -96,6 +96,35 @@ def test_browser_is_part_of_identity(comparison):
     assert "Critical Chromium journey missing from standalone UI" in comparison.errors()
 
 
+@pytest.mark.parametrize(
+    "parameter",
+    [
+        "shop-4a1f2c90-a24b-406c-88bd-154ad982c230",
+        "1713922000000",
+        "2026-03-05T12:15:30",
+        "user-7362@example.invalid",
+    ],
+)
+def test_staging_history_flags_unstable_ids_without_printing_them(
+    comparison, parameter
+):
+    source = "tests/new/test_api.py::read"
+    comparison.add_api(f"{source}[{parameter}]", {"integration"})
+    assert comparison.errors() == [f"Use stable pytest ids= in {source}"]
+    assert not selection.unstable_id(source + "[scenario-2]")
+    assert not selection.unstable_id(source + "_1713922000000")
+
+
+def test_id_guard_covers_selected_ui_only(comparison):
+    key = ("tests/ui/test_ui.py::shop[user123@example.invalid]", "chromium")
+    comparison.standalone["chromium"].add(key)
+    assert not comparison.errors()
+    comparison.staging["chromium"].add(key)
+    assert comparison.errors() == [
+        "Use stable pytest ids= in tests/ui/test_ui.py::shop"
+    ]
+
+
 def test_cli_browser_jobs_with_identical_node_ids():
     """Track all three browser jobs even without a browser_name parameter."""
     inventory = selection.Inventory()

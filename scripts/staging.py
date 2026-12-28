@@ -10,8 +10,10 @@ import json
 import os
 import re
 import subprocess
+import sys
 from contextlib import contextmanager
 from http.client import HTTPConnection
+from pathlib import Path
 
 from staging_evidence import Evidence
 from verify_application import ROOT, packaged_store
@@ -103,18 +105,42 @@ def main(argv=None):
         "--evidence-dir",
         help="New directory for --release JSON, Markdown and JUnit results",
     )
+    parser.add_argument(
+        "--allure-export-dir",
+        type=Path,
+        help="New, separate directory for optional checked Staging results",
+    )
     args = parser.parse_args(argv)
+    destination = args.allure_export_dir
+    if destination:
+        if not args.release or not args.evidence_dir:
+            parser.error("--allure-export-dir requires --release and --evidence-dir")
+        mandatory = Path(args.evidence_dir).resolve()
+        if (
+            destination.exists()
+            or destination.is_symlink()
+            or destination.resolve().is_relative_to(mandatory)
+            or mandatory.is_relative_to(destination.resolve())
+        ):
+            parser.error("Use a new Allure directory separate from release evidence")
+        # Direct script invocation initially puts only scripts/ on sys.path.
+        if str(ROOT) not in sys.path:
+            sys.path.insert(0, str(ROOT))
     evidence = None
     if args.evidence_dir:
         if not args.release or not re.fullmatch(IMAGE_PATTERN, args.image):
             parser.error("Evidence requires --release with a GHCR digest")
         evidence = Evidence(args.evidence_dir, args.image, [*API_TIMEOUTS, "UI"])
     options = {"evidence": evidence} if evidence else {}
+    cases = [] if destination else None
+    runtime = None
     completed = False
     if args.hold and os.environ.get("GITHUB_ACTIONS"):
         parser.error("--hold is local only")
     try:
         with deploy(args.image, **options) as runtime:
+            if destination:
+                options["observations"] = cases
             if evidence:
                 evidence.data.update(deployment="PASS", runtime="INCOMPLETE")
             if args.validate or args.release_api or args.release:
@@ -137,6 +163,15 @@ def main(argv=None):
     finally:
         if evidence:
             evidence.save(completed)
+            if destination:
+                # This boundary must never replace a release exception or exit code.
+                try:
+                    from scripts.staging_reporting import publish_local
+
+                    status = publish_local(destination, evidence.data, runtime, cases)
+                except Exception:
+                    status = "FAILED"
+                print(f"Staging reporting: {status}", flush=True)
 
 
 if __name__ == "__main__":

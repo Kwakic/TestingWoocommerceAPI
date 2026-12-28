@@ -11,6 +11,7 @@ from contextlib import redirect_stderr, redirect_stdout
 import json
 import os
 from pathlib import Path
+import re
 from tempfile import TemporaryDirectory
 
 import pytest
@@ -22,6 +23,19 @@ from scripts import staging_api, staging_ui
 API = ("Smoke", "Contract", "Integration")
 BROWSERS = ("chromium", "firefox", "webkit")
 Case = tuple[str, str | None]
+
+# Check only the pytest parameter suffix. File names and scenario names may
+# legitimately contain version numbers. Never echo suspicious IDs in CI.
+_UNSTABLE_ID = re.compile(
+    r"[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}|\d{10,}|"
+    r"\d{4}-\d\d-\d\d[T _]\d\d[:_-]?\d\d|[\w.+-]+@[\w.-]+",
+    re.IGNORECASE,
+)
+
+
+def unstable_id(nodeid: str) -> bool:
+    """Flag likely generated IDs so test authors can give cases stable ids=."""
+    return bool(_UNSTABLE_ID.search(nodeid.partition("[")[2]))
 
 
 def verify_workflows(directory: Path) -> None:
@@ -108,6 +122,9 @@ class Comparison:
         if not self.entities:
             errors.append("No registered entities")
         release = set.union(*(self.staging[name] for name in API))
+        for node, _ in sorted(release | self.staging["chromium"]):
+            if unstable_id(node):
+                errors.append(f"Use stable pytest ids= in {node.partition('[')[0]}")
         for suite in API:
             missing = self.standalone[suite] - release
             for node, _ in sorted(missing):

@@ -1,8 +1,8 @@
 """Staging-only pytest selection and completion checks for one release suite.
 
 Invoked in a separate process by staging_validation after the runtime probe.
-Ordinary pytest sessions never register this plugin. Only counts and static
-test names cross the subprocess boundary, never parameter values or traces.
+Ordinary pytest sessions never register this plugin. Optional private case
+observations share the mandatory status decision. Never emit raw parameters.
 """
 
 import os
@@ -46,6 +46,8 @@ class SuiteEvidence:
         self.cleanup_failures = 0
         self.errors = set()
         self.unsafe = False
+        self.observe = os.getenv("STAGING_OBSERVE") == "1"
+        self.phases = {}
 
     @pytest.hookimpl(trylast=True)
     def pytest_collection_modifyitems(self, config, items):
@@ -68,6 +70,12 @@ class SuiteEvidence:
     def pytest_runtest_makereport(self, item, call):
         """Account for setup skips and stop on infrastructure or fixture errors."""
         report = yield
+        if self.observe:
+            try:
+                self._record_phase(item.nodeid, report, call)
+            except Exception:
+                # Ambiguous timing or reruns invalidate only optional reporting.
+                self.observe = False
         if report.skipped:
             self.skipped.add(item.nodeid)
             print(f"\nSTAGING_SKIPPED {item.path.stem} {item.originalname}")
@@ -87,6 +95,54 @@ class SuiteEvidence:
                 item.session.shouldstop = "Staging execution error"
         return report
 
+    def _record_phase(self, node, report, call):
+        """Retain wall times and a closed category, never pytest report objects."""
+        phases = self.phases.setdefault(node, {})
+        phase = report.when
+        if phase in phases or report.outcome not in {"passed", "failed", "skipped"}:
+            raise ValueError("Ambiguous test phases")
+        category = None
+        if report.failed:
+            if phase != "call":
+                category = f"{phase}_error"
+            elif call.excinfo and call.excinfo.errisinstance(AssertionError):
+                category = "assertion"
+            elif call.excinfo and call.excinfo.errisinstance(TimeoutError):
+                category = "timeout"
+            else:
+                category = "runtime_error"
+        phases[phase] = (report.start, report.stop, category)
+
+    def _save_observations(self, outcomes):
+        """Write once after mandatory output, with a separate digest on captured stdout."""
+        from scripts.staging_allure import Case, encode_suite
+
+        cases = []
+        for node, status in outcomes:
+            phases = self.phases[node]
+            if tuple(phases) not in (
+                ("setup", "call", "teardown"),
+                ("setup", "teardown"),
+            ):
+                raise ValueError("Incomplete observation")
+            category = next((p[2] for p in reversed(phases.values()) if p[2]), None)
+            cases.append(
+                Case(
+                    node,
+                    self.suite,
+                    status,
+                    round(phases["setup"][0] * 1000),
+                    round(phases["teardown"][1] * 1000),
+                    category,
+                    "chromium" if self.suite == "UI" else None,
+                )
+            )
+        payload, digest = encode_suite(cases)
+        path = Path(os.environ["LOG_DIR"]).parent / "observations.json"
+        with path.open("xb") as stream:
+            stream.write(payload)
+        print(f"\nSTAGING_CHECKSUM {digest}")
+
     def coverage_key(self, item):
         """Require API execution per scope. Browser coverage is per journey."""
         return item.nodeid.split("/")[1]
@@ -94,6 +150,7 @@ class SuiteEvidence:
     def pytest_sessionfinish(self, session):
         """Read the same teardown counters as the existing cleanup summary."""
         self.cleanup_failures = cleanup_failure_count(session.config)
+        outcomes = []
         # Emit static source names only. Parameter IDs may contain synthetic
         # account details or tokens, even when pytest output is captured.
         for item in session.items:
@@ -109,6 +166,14 @@ class SuiteEvidence:
             else:
                 status = "NOT_RUN"
             print(f"\nSTAGING_CASE {status} {item.path.stem} {item.originalname}")
+            if self.observe and status != "NOT_RUN":
+                outcomes.append((node, status))
+        if self.observe:
+            try:
+                self._save_observations(outcomes)
+            except Exception:
+                # Missing checksum denies export without changing pytest's exit.
+                print("\nSTAGING_OBSERVATIONS_REJECTED")
 
     def outcome(self, code: int) -> int:
         """Return 0 for pass, 1 for completed assertions failing, 2 for incomplete."""
@@ -149,6 +214,8 @@ def main(suite: str) -> int:
         [
             "-p",
             "pytest_asyncio.plugin",
+            "-p",
+            "no:allure_pytest",
             "-p",
             "no:EcommerceAPI.plugins.allure_autogen",
             "-p",
