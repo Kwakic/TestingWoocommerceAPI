@@ -1,7 +1,7 @@
-"""Offline foundation for a separate, optional Staging Allure export.
+"""Checked, optional Staging Allure export.
 
-No pytest plugin, deployment or uploader is started here. The future runner
-will provide the same case observations used by mandatory release evidence.
+No pytest plugin, deployment or uploader is started here. The runner
+provides the same case observations used by mandatory release evidence.
 Only the caller owns the temporary workspace and application lifecycle.
 """
 
@@ -15,7 +15,7 @@ from subprocess import TimeoutExpired
 from tempfile import TemporaryDirectory
 from uuid import uuid4
 
-from EcommerceAPI.plugins.reporting import reporting_labels
+from EcommerceAPI.src.metadata.entity_metadata import ENTITY_METADATA
 from EcommerceAPI.src.utils.entity_discovery import extract_entity_from_nodeid
 from scripts.check_allure_sanitization import UnsafeReport, check_allure_results
 from scripts.staging_evidence import FIELDS
@@ -28,6 +28,13 @@ FAILURES = {
     "ERROR": {"setup_error", "teardown_error", "timeout", "http_5xx", "runtime_error"},
 }
 RUNS = "https://github.com/Kwakic/TestingWoocommerceAPI/actions/runs/"
+
+
+def reporting_labels(scope):
+    """Load framework plugins only in the isolated writer, never in the Docker parent."""
+    from EcommerceAPI.plugins.reporting import reporting_labels as labels
+
+    return labels(scope)
 
 
 @dataclass(frozen=True)
@@ -69,7 +76,7 @@ class Observation:
             or not re.fullmatch(r"test_\w+::test_\w+", self.source_name, re.ASCII)
             or self.name
             not in (self.source_name, f"{self.source_name}[{self.history_id[:16]}]")
-            or not reporting_labels(self.scope)
+            or self.scope not in (*ENTITY_METADATA, "shared", "ui")
             or self.suite not in SUITES
         ):
             raise ValueError("Invalid Staging test identity")
@@ -229,6 +236,23 @@ def _identity(evidence: dict) -> dict:
         r"ghcr\.io/[a-z0-9._/-]+@sha256:[0-9a-f]{64}", evidence["image"]
     ):
         raise ValueError("Invalid candidate")
+    if "local" in evidence:
+        local = evidence["local"]
+        if (
+            any(
+                evidence[key] is not None
+                for key in ("commit", "run_id", "attempt", "candidate_attempt")
+            )
+            or set(local)
+            != {"application_commit", "automation_commit", "automation_dirty"}
+            or type(local["automation_dirty"]) is not bool
+            or not all(
+                re.fullmatch("[0-9a-f]{40}", local[key])
+                for key in ("application_commit", "automation_commit")
+            )
+        ):
+            raise ValueError("Invalid local provenance")
+        return {"image": evidence["image"], "local": local}
     fields = {
         "commit": "[0-9a-f]{40}",
         "run_id": "[1-9][0-9]*",
@@ -237,7 +261,10 @@ def _identity(evidence: dict) -> dict:
     }
     if not all(re.fullmatch(pattern, evidence[key]) for key, pattern in fields.items()):
         raise ValueError("Missing or invalid attempt identity")
-    return {key: evidence[key] for key in (*fields, "image")}
+    return {key: evidence[key] for key in (*fields, "image")} | {
+        "application_commit": evidence["commit"],
+        "automation_commit": evidence["commit"],
+    }
 
 
 def _coverage(evidence: dict) -> str | None:
@@ -343,30 +370,40 @@ def _reconcile(cases: list[Observation], evidence: dict) -> None:
 
 
 def _write_results(
-    folder: Path, cases: list[Observation], identity: dict, run_number: int
+    folder: Path, cases: list[Observation], identity: dict, run_number: int | None
 ) -> None:
     """Write only fixed metadata files and generated result records."""
-    if type(run_number) is not int or run_number < 1:
-        raise ValueError("Invalid workflow number")
     metadata = {
         "ENV": "staging",
         "execution_mode": "serial",
-        "git_commit": identity["commit"],
         "image_digest": identity["image"].split("@")[1],
-        "ci_job_id": identity["run_id"],
-        "run_attempt": identity["attempt"],
-        "candidate_attempt": identity["candidate_attempt"],
     }
+    if "local" in identity:
+        if run_number is not None:
+            raise ValueError("Unexpected local run number")
+        metadata.update(identity["local"])
+        executor = {"name": "Local Staging rehearsal", "type": "local"}
+    else:
+        if type(run_number) is not int or run_number < 1:
+            raise ValueError("Invalid workflow number")
+        metadata.update(
+            git_commit=identity["commit"],
+            application_commit=identity["application_commit"],
+            automation_commit=identity["automation_commit"],
+            ci_job_id=identity["run_id"],
+            run_attempt=identity["attempt"],
+            candidate_attempt=identity["candidate_attempt"],
+        )
+        executor = {
+            "name": "GitHub Actions",
+            "type": "github",
+            "buildOrder": run_number,
+            "buildName": f"Staging #{run_number} (attempt {identity['attempt']})",
+            "buildUrl": RUNS + identity["run_id"],
+        }
     (folder / "environment.properties").write_text(
         "".join(f"{key}={value}\n" for key, value in metadata.items()), encoding="utf-8"
     )
-    executor = {
-        "name": "GitHub Actions",
-        "type": "github",
-        "buildOrder": run_number,
-        "buildName": f"Staging #{run_number} (attempt {identity['attempt']})",
-        "buildUrl": RUNS + identity["run_id"],
-    }
     (folder / "executor.json").write_text(json.dumps(executor), encoding="utf-8")
     for case in cases:
         result = case.result()
@@ -475,7 +512,7 @@ def _denied(workspace, status, reason, inspected=0, categories=None) -> Export:
 
 
 def export_allure(
-    workspace: Path, cases, evidence: dict, runtime, *, run_number: int
+    workspace: Path, cases, evidence: dict, runtime, *, run_number: int | None
 ) -> Export:
     """Prepare a fresh export inside a caller-owned temporary workspace.
 

@@ -5,7 +5,7 @@ one phase at a time. Follow the active phase first; the reference sections
 later in this document explain how to assess a complete release.
 
 > [!IMPORTANT]
-> **Current milestone — Phase 2C.3.2 offline reporting contracts.**
+> **Current milestone — Phase 2C.3.2 live reporting rehearsals completed locally.**
 > This review uses synthetic cases. Live Staging execution is unchanged.
 
 ## 🚦 Quick navigation
@@ -97,9 +97,9 @@ including an authenticated purchase through order confirmation.
       prints only the source name. Verify the synthetic comparison detects
       changed cases and keeps history IDs stable across image digests.
 
-**Pending live acceptance in 2C.3.2**
+**Completed local rehearsal evidence**
 
-- [ ] Run the same verified digest with export off once and on twice.
+- [x] Run the same verified digest with export off once and on twice.
       Compare [all three rehearsals](README_ALLURE.md#phase-2c32-offline-contracts).
       Verify application and automation commits separately. For each run,
       check containers, networks and volumes by its exact Compose project label.

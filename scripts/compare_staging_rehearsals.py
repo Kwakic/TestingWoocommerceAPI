@@ -21,6 +21,11 @@ def _normalized(evidence: dict) -> dict:
 
 def history_ids(evidence: dict, directory: Path) -> set[str]:
     """Read distinct IDs from a complete, checked export for one candidate."""
+    if evidence["commit"] is None:
+        # Local comparison only. Hosted approval must use the workflow's
+        # independent run identity and never infer it from an export.
+        marker = json.loads((directory / "safe-status.json").read_bytes())
+        evidence = evidence | {"local": marker["source"]["local"]}
     folder = approved_results(directory, evidence, require_complete=True)
     if folder is None:
         raise ValueError("Missing or incomplete approval")
@@ -51,6 +56,13 @@ def compare(
     ids = history_ids(b, first_export)
     if ids != history_ids(c, second_export):
         raise ValueError("History IDs changed")
+    if b["commit"] is None:
+        sources = [
+            json.loads((folder / "safe-status.json").read_bytes())["source"]["local"]
+            for folder in (first_export, second_export)
+        ]
+        if sources[0] != sources[1]:
+            raise ValueError("Local provenance changed")
     return len(ids)
 
 

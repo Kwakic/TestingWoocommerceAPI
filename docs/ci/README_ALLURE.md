@@ -411,8 +411,13 @@ a trusted environment for visual investigation.
 
 ### Phase 2C.3.2 offline contracts
 
-These rules are tested with synthetic observations. The live runner does
-not yet accept an export flag or start a reporting worker. No uploads change.
+The [live runner](../../scripts/staging.py) accepts
+`--allure-export-dir` only with `--release --evidence-dir`. It captures
+per-case outcomes in each existing pytest child, validates a private suite
+file in the parent and retains checked cases in memory. Credentials reach
+only a separate worker's environment. The worker starts after Compose teardown
+and mandatory evidence save. A 60-second timeout cannot change the release
+verdict. No GitHub workflow upload was added in this phase.
 
 **1. Which cases belong in the report?**
 
@@ -446,8 +451,8 @@ The name is at most 256 ASCII characters and follows
 hexadecimal prefix of the history ID. Only letters, digits and underscores
 are allowed inside the source identifiers. The mandatory name stays unchanged.
 
-`encode_suite` returns the bytes and a separate checksum. The future parent
-must receive the checksum through the child control channel, read at most
+`encode_suite` returns the bytes and a separate checksum. The parent
+receives the checksum in captured stdout, reads at most
 4 MiB plus one byte before removing private storage, and keep only validated
 observations in memory. `decode_suite` rejects oversized, altered, ambiguous
 or unexpected input. This detects file edits when the control channel is
@@ -502,6 +507,30 @@ Use the directories containing `safe-status.json` for the two checked paths.
 Only suite seconds, run ID and run attempt are ignored in the A/B/C evidence
 comparison. B and C must each have complete approval and identical sets of
 distinct history IDs. Different candidates are tested separately offline.
+
+The local rehearsal command used by this branch is:
+
+```bash
+IMAGE="ghcr.io/kwakic/testingwoocommerceapi-woocommerce-candidate@sha256:2800104268de2ab1587af5f1f5f9a9cb12205ad78121906f3932ed88d4afc730"
+RUN="reports/phase2c32"
+
+python scripts/staging.py "$IMAGE" --release --evidence-dir "$RUN/A"
+python scripts/staging.py "$IMAGE" --release --evidence-dir "$RUN/B" \
+  --allure-export-dir "$RUN/B-allure"
+python scripts/staging.py "$IMAGE" --release --evidence-dir "$RUN/C" \
+  --allure-export-dir "$RUN/C-allure"
+python -m scripts.compare_staging_rehearsals \
+  "$RUN/A/staging.json" "$RUN/B/staging.json" "$RUN/B-allure" \
+  "$RUN/C/staging.json" "$RUN/C-allure"
+```
+
+The image digest above identifies the three local rehearsals recorded during
+Phase 2C.3.2. For another rehearsal, first verify the image revision and
+versions against its candidate manifest, then use its `@sha256` reference.
+The directories contain synthetic customer and store data. Keep local and
+do not upload them. Confirm Compose cleanup by the exact project labels shown
+in the terminal with `docker ps -a`, `docker volume ls` and
+`docker network ls`. Each run uses its own temporary database.
 
 ### Offline Staging export check
 
