@@ -2,15 +2,14 @@
   "framework": "TestEcommerceAPI",
   "workflow": "Deploy GitHub Pages \ud83d\ude80",
   "commit": "9d94fbbd0115370aeb79ed24ff28991b89aa5fad",
-  "source_run_id": "52624807961",
-  "run_number": 336,
+  "source_run_id": "52624807919",
+  "run_number": 286,
   "source_attempt": 1,
-  "published_at": "2026-12-29T22:16:37+00:00",
+  "published_at": "2026-12-29T22:17:08+00:00",
   "reports": [
-    "coupons/smoke",
-    "customers/smoke",
-    "orders/smoke",
-    "products/smoke",
-    "shared/smoke"
+    "coupons/integration",
+    "customers/integration",
+    "orders/integration",
+    "products/integration"
   ]
 }
