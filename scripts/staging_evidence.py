@@ -97,11 +97,11 @@ class Evidence:
             key: sum(row.get(key, 0) for row in self.suites.values())
             for key in FIELDS[:5]
         }
-        markdown = self._summary()
+        markdown = self.render_summary(data)
         (self.directory / "staging.json").write_text(
             json.dumps(data, indent=2) + "\n", encoding="utf-8"
         )
-        self._junit().write(
+        self.render_junit(data).write(
             self.directory / "junit.xml", encoding="utf-8", xml_declaration=True
         )
         (self.directory / "summary.md").write_text(markdown, encoding="utf-8")
@@ -113,9 +113,9 @@ class Evidence:
         if completed and not passed:
             raise RuntimeError("Incomplete Staging evidence")
 
-    def _summary(self) -> str:
+    @staticmethod
+    def render_summary(data: dict) -> str:
         """Show partial counts as unknown and bound the list of cases to review."""
-        data = self.data
         summary = [
             f"## Staging validation — {data['status']}",
             "",
@@ -129,7 +129,7 @@ class Evidence:
             "|---|---|---:|---:|---:|---:|---:|---:|---:|---:|",
         ]
         details = []
-        for name, row in self.suites.items():
+        for name, row in data["suites"].items():
             summary.append(
                 f"| {name} | {row['status']} | "
                 + " | ".join(str(row.get(k, "—")) for k in (*FIELDS, "seconds"))
@@ -156,10 +156,11 @@ class Evidence:
         summary.append("Staging evidence only. Production approval is separate.\n")
         return "\n".join(summary)
 
-    def _junit(self) -> ET.ElementTree:
+    @staticmethod
+    def render_junit(data: dict) -> ET.ElementTree:
         """Use ordinals to distinguish parameter sets without publishing their values."""
         root = ET.Element("testsuites")
-        for name, row in self.suites.items():
+        for name, row in data["suites"].items():
             cases = row["cases"]
             counts = Counter(case["status"] for case in cases)
             suite = ET.SubElement(

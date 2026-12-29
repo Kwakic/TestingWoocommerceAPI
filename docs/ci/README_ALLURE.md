@@ -578,6 +578,16 @@ The archive contains Allure input files. This phase leaves the QA portal,
 GitHub Pages and operational CI trends unchanged. Exclude partial runs from
 future complete trends. Follow the [hosted checklist](README_QA_RELEASE_ASSESSMENT.md#isolated-export-acceptance).
 
+### Phase 2C.4.1 hosted evidence verification
+
+The [verification walkthrough and run #11 comparison](README_QA_RELEASE_ASSESSMENT.md#verify-hosted-staging-evidence)
+show how to reconcile original downloads with independently recorded GitHub
+checksums. Run the verifier before interpreting a local Allure report.
+Verification reads the archives in memory and leaves CI history untouched.
+The [history boundary](#history-boundary-and-attribution) applies to future
+publication. The current [Pages publisher](README_CI_ARCHITECTURE.md#why-several-deployments-appear-after-one-merge)
+still consumes operational CI reports only.
+
 ### Offline Staging export check
 
 The current [Staging runner](../../scripts/staging_validation.py) disables

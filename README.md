@@ -74,6 +74,10 @@ The framework is designed around clear separation of responsibilities and busine
 
 ## 🚦 Pull Request Validation
 
+**New here?** Start with [CI/CD at a glance](./docs/ci/README_CI_ARCHITECTURE.md#cicd-at-a-glance).
+It maps the rows in GitHub Actions to the tests, merge decision and reports.
+For a worked example, [verify the three downloads from PR #107](./docs/ci/README_QA_RELEASE_ASSESSMENT.md#verify-hosted-staging-evidence).
+
 When a pull request targets `main`, the central
 [`pr-validation.yml`](./.github/workflows/pr-validation.yml) workflow coordinates
 the mandatory checks. Local pre-commit checks staged files for formatting,
@@ -103,9 +107,11 @@ flowchart TD
     K --> G
     L --> G
     D --> R[Code review]
+    D --> R1[Independent full Contract and selected Chromium UI]
     G --> M[Merge to main once GitHub requirements are met]
     R --> M
-    M --> P[Existing post-merge suites]
+    M --> P[Fresh CI stacks for Smoke, Contract, Integration and full UI]
+    P --> P1[Smoke, Integration and UI update operational reports]
     M --> A2[CD Phase 1 - build and verify release candidate]
     A2 --> A3[Publish to GHCR under configured visibility policy]
     A3 --> A4[Save candidate.json with immutable digest]
@@ -115,9 +121,10 @@ flowchart TD
     A7 -->|API pass| A8[Five critical Chromium journeys]
     A7 -->|Failure| A9[Attempt cleanup and retain Staging evidence]
     A8 --> A9
+    A9 --> A10[Check optional Allure upload separately]
 ```
 
-Each live pytest job provisions its own temporary WooCommerce stack and checks
+Each live PR or standalone pytest job provisions its own temporary WooCommerce stack and checks
 readiness before testing. Documentation-only changes skip both entity matrices
 after impact analysis. The full shared Contract workflow, eligible UI runs and
 Allure report generation remain outside the gate. GitHub enforces required

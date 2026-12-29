@@ -157,6 +157,7 @@ tests/
 │       ├── test_staging_deployment.py
 │       ├── test_staging_evidence.py
 │       ├── test_staging_validation.py
+│       ├── test_verify_staging_artifacts.py
 │       ├── test_team_ownership.py
 │       └── ...
 ├── ui/
@@ -386,7 +387,8 @@ Test workflows produce raw evidence and downloadable HTML independently. Only th
 | CD Phase 2C.2 — reporting analysis | [Review reporting gaps and future export checks](../ci/README_ALLURE.md#phase-2c2-operational-reporting-review) | Offline guard, no publication changes |
 | CD Phase 2C.3.1 — isolated export | [Build and verify sanitized Allure results](../ci/README_ALLURE.md#phase-2c31-isolated-staging-allure-export) | Offline only |
 | CD Phase 2C.3.2 — reporting integration | [Run the opt-in exporter and compare three rehearsals](../ci/README_ALLURE.md#phase-2c32-offline-contracts) | Locally rehearsed |
-| CD Phase 2C.3.3 — secure upload | [Review the approved Staging artifact and independent reporting check](../ci/README_ALLURE.md#phase-2c33-secure-staging-allure-upload) | Hosted acceptance pending |
+| CD Phase 2C.3.3 — secure upload | [Review the approved Staging artifact and independent reporting check](../ci/README_ALLURE.md#phase-2c33-secure-staging-allure-upload) | Hosted success verified |
+| CD Phase 2C.4.1 — hosted evidence | [Verify three original ZIPs offline](../ci/README_QA_RELEASE_ASSESSMENT.md#verify-hosted-staging-evidence) and [understand the workflow list](../ci/README_CI_ARCHITECTURE.md#cicd-at-a-glance) | Run #11 verified |
 | Production | Release approval and promotion of the validated digest, smoke, monitoring and rollback | Planned |
 
 Independent post-merge test workflows still run. Staging validation does
@@ -433,6 +435,7 @@ scripts/
 ├── staging_probe.py                  ← Read-only pytest checks for the four QA clients
 ├── staging_validation.py             ← Validate runtime settings and handle pytest outcomes
 ├── verify_application.py             ← Packaged application startup and integrity verification
+├── verify_staging_artifacts.py       ← Reconcile hosted candidate, release evidence and Allure ZIPs offline
 ├── wordpress_urls.sh                 ← WordPress URL handling and recovery
 └── write_env_credentials.sh          ← Generated credentials setup
 ```
@@ -782,6 +785,8 @@ TestEcommerceAPI
 │       └── compose.wp.yml
 ├── docs
 │   ├── ci
+│   │   ├── evidence/
+│   │   │   └── staging-run-11.json
 │   │   ├── README_ALLURE.md
 │   │   ├── README_CI_ARCHITECTURE.md
 │   │   ├── README_CONTINUOUS_DELIVERY.md
@@ -844,6 +849,7 @@ TestEcommerceAPI
 │   ├── staging_probe.py
 │   ├── staging_validation.py
 │   ├── verify_application.py
+│   ├── verify_staging_artifacts.py
 │   ├── wordpress_urls.sh
 │   └── write_env_credentials.sh
 ├── tests
@@ -974,6 +980,7 @@ TestEcommerceAPI
 │   │   │   ├── test_staging_deployment.py
 │   │   │   ├── test_staging_evidence.py
 │   │   │   ├── test_staging_validation.py
+│   │   │   ├── test_verify_staging_artifacts.py
 │   │   │   ├── test_sync_transport_contracts.py
 │   │   │   ├── test_team_ownership.py
 │   │   │   └── test_wordpress_url_recovery.py
