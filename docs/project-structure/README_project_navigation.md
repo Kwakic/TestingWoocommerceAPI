@@ -386,6 +386,7 @@ Test workflows produce raw evidence and downloadable HTML independently. Only th
 | CD Phase 2C.2 — reporting analysis | [Review reporting gaps and future export checks](../ci/README_ALLURE.md#phase-2c2-operational-reporting-review) | Offline guard, no publication changes |
 | CD Phase 2C.3.1 — isolated export | [Build and verify sanitized Allure results](../ci/README_ALLURE.md#phase-2c31-isolated-staging-allure-export) | Offline only |
 | CD Phase 2C.3.2 — reporting integration | [Run the opt-in exporter and compare three rehearsals](../ci/README_ALLURE.md#phase-2c32-offline-contracts) | Locally rehearsed |
+| CD Phase 2C.3.3 — secure upload | [Review the approved Staging artifact and independent reporting check](../ci/README_ALLURE.md#phase-2c33-secure-staging-allure-upload) | Hosted acceptance pending |
 | Production | Release approval and promotion of the validated digest, smoke, monitoring and rollback | Planned |
 
 Independent post-merge test workflows still run. Staging validation does
@@ -414,18 +415,19 @@ Shared project utilities and helpers.
 
 ```text
 scripts/
-├── check_allure_sanitization.py      ← Offline credential check for proposed Staging Allure exports
+├── check_allure_sanitization.py      ← Credential check for private Staging Allure results
 ├── check_parallel_stacks.sh          ← Parallel stack checks
 ├── compare_selection.py              ← Compare coverage and check Staging parameter IDs offline
 ├── compare_staging_rehearsals.py     ← Compare three mandatory reports and two checked exports
-├── compare_staging_rehearsals.py     ← Compare mandatory evidence and checked Allure history IDs
 ├── local_stack.sh                    ← Local stack configuration and lifecycle helpers
 ├── seed_test_products.sh             ← Seed UI products
 ├── seed_test_users.sh                ← Seed UI users
 ├── setup.sh                          ← Ordinary WordPress/WooCommerce bootstrap
 ├── staging.py                        ← Isolated Staging deployment, verification and cleanup
 ├── staging_evidence.py               ← Staging summary and sanitized JSON and JUnit reports
-├── staging_allure.py                 ← Offline Allure exporter and approval verification
+├── staging_allure.py                 ← Allowlisted Allure exporter and approval verification
+├── staging_reporting.py              ← Private worker and validation step approval checksum
+├── staging_upload.py                 ← Check the approved files against this release before upload
 ├── staging_api.py                    ← API selection and shared release execution checks
 ├── staging_ui.py                     ← Required Chromium journeys and Staging browser isolation
 ├── staging_probe.py                  ← Read-only pytest checks for the four QA clients
@@ -835,6 +837,7 @@ TestEcommerceAPI
 │   ├── staging.py
 │   ├── staging_allure.py
 │   ├── staging_reporting.py
+│   ├── staging_upload.py
 │   ├── staging_api.py
 │   ├── staging_evidence.py
 │   ├── staging_ui.py

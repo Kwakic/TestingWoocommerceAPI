@@ -327,7 +327,7 @@ requirements apply to the future migration, not to existing published files.
 
 ### History boundary and attribution
 
-The following design applies to a **future** exporter. Keep existing
+The following design applies to **future Pages publication**. Keep existing
 `<entity>/<suite>/`, `shared/smoke/`, `ui/` and their publication state
 intact. Use a new `staging/` namespace for both reports and replay state,
 for example `staging/products/integration/` and
@@ -359,9 +359,10 @@ drop in passes or a change in application performance.
 
 ## Phase 2C.3.1 isolated Staging Allure export
 
-The [exporter](../../scripts/staging_allure.py) is an offline component.
-The live runner still produces only mandatory evidence. No new Actions
-artifact, public dashboard or history exists yet.
+The [exporter](../../scripts/staging_allure.py) builds results from approved
+fields. The live runner uses the same exporter for the
+[Actions artifact](#phase-2c33-secure-staging-allure-upload). Staging has
+no public dashboard or history yet.
 
 ```mermaid
 flowchart LR
@@ -376,8 +377,8 @@ flowchart LR
 
 The offline rehearsal uses one `Case` per observation. Its `evidence_line()`
 feeds the existing evidence writer and `result()` builds fresh Allure JSON.
-Phase 2C.3.2 will connect this to the existing Staging capture point. Do not
-add a second pytest run or enable ordinary Allure capture in Staging.
+The live integration uses the same Staging capture point. It runs each
+suite once and keeps ordinary Allure capture disabled.
 
 | Allowed data | Rule |
 |---|---|
@@ -397,8 +398,8 @@ Consult mandatory evidence for why a suite did not run.
 Use a private, per-attempt temporary workspace. Call
 `export_allure(workspace, cases, evidence.data, runtime, run_number=number)`.
 On rejection, keep only the private diagnostic status. The checked directory
-contains `results/` and a sibling `safe-status.json`. Immediately before any
-future upload, call `approved_results(outcome.directory, evidence.data)`.
+contains `results/` and a sibling `safe-status.json`. Immediately before
+upload, call `approved_results(outcome.directory, evidence.data)`.
 Only its returned results path is eligible. A missing, unreadable, stale or
 mismatched approval returns `None`. File changes also invalidate approval.
 This check assumes a trusted runner and private workspace. Never upload
@@ -478,8 +479,8 @@ Hidden files, links, directories and **all** attachments invalidate approval.
 Call `approved_results(..., require_complete=True)` before using a trend point.
 A missing status file always denies upload.
 
-Live integration must keep release exit codes independent of reporting
-(0 pass, 1 failure, 2 command usage). Phase 2C.3.3 must demonstrate the
+Release exit codes stay independent of reporting
+(0 pass, 1 failure, 2 command usage). Hosted acceptance must demonstrate the
 [separate red reporting check](README_QA_RELEASE_ASSESSMENT.md#isolated-export-acceptance).
 
 **4. How do we keep history stable?**
@@ -531,6 +532,51 @@ The directories contain synthetic customer and store data. Keep local and
 do not upload them. Confirm Compose cleanup by the exact project labels shown
 in the terminal with `docker ps -a`, `docker volume ls` and
 `docker network ls`. Each run uses its own temporary database.
+
+### Phase 2C.3.3 secure Staging Allure upload
+
+On a push to `main`, open **Actions → Build WooCommerce candidate → Summary**.
+PR checks exercise the upload rules offline. Only the delivery workflow
+produces the Staging artifact.
+
+1. **Deploy temporary Staging** runs the existing suites once. After teardown
+   and mandatory evidence generation, the private worker checks the export
+   against the temporary credentials. The parent records the approval file's
+   SHA-256 checksum as a validation step output. The credentials stay private.
+2. The release job uploads the three mandatory files for 30 days. On the
+   same runner, the [upload check](../../scripts/staging_upload.py) compares
+   the approval checksum, files, evidence, commit, image, run ID, validation
+   outcome and both attempts. A missing or changed approval blocks upload,
+   even if someone recomputes file hashes in a replacement approval.
+3. Only a successful check with `OK` or `PARTIAL` permits upload of
+   `results/`. Treat the artifact as public. The approval, scratch files,
+   attachments and raw output stay out of the archive.
+4. **Staging reporting** checks the original step outcomes and the uploaded
+   artifact ID. This job has no repository permissions and runs no tests.
+   A reporting failure turns the workflow red while the release job keeps
+   its own verdict. Cancellation can prevent reporting altogether.
+
+| What happened | Deploy temporary Staging | Staging reporting | Allure artifact |
+|---|---|---|---|
+| All required checks and upload passed | Pass | Pass | `OK` |
+| A UI assertion failed after full coverage, upload succeeded | Fail | Pass | `OK` records the failure |
+| Smoke failed and all recorded outcomes were verified | Fail | Pass on successful upload | `PARTIAL` for diagnosis only |
+| Export failed, was rejected or lost approval | Original verdict | Fail | Upload blocked |
+| Upload failed or returned no usable ID | Original verdict | Fail | Unconfirmed |
+
+Under **Artifacts**, download
+`staging-allure-<OK or PARTIAL>-<commit>-<run ID>-<attempt>` within seven days.
+Extract it to an empty folder. Expect one `<uuid>-result.json` per recorded
+outcome, plus `executor.json` and `environment.properties`. To view the
+report locally with the Allure CLI and Java, run this from that folder.
+
+```bash
+allure serve .
+```
+
+The archive contains Allure input files. This phase leaves the QA portal,
+GitHub Pages and operational CI trends unchanged. Exclude partial runs from
+future complete trends. Follow the [hosted checklist](README_QA_RELEASE_ASSESSMENT.md#isolated-export-acceptance).
 
 ### Offline Staging export check
 

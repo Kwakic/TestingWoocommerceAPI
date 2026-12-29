@@ -807,6 +807,11 @@ A failure before the deployment step starts, runner termination or upload
 failure may leave no artifact. Treat missing evidence as incomplete and
 inspect the first failing step.
 
+The separate [Staging Allure artifact](README_ALLURE.md#phase-2c33-secure-staging-allure-upload)
+has seven-day retention. Read **Deploy temporary Staging** for the release
+verdict and **Staging reporting** for the upload result. A complete report
+can include failing cases. A partial report is diagnostic only.
+
 For a **local** Git Bash rehearsal, prepare the verified image and helpers as
 in [runtime setup](#rehearse-phase-2b1-in-git-bash). Use a new directory each time.
 
@@ -1056,29 +1061,31 @@ The existing QA Portal shows quality over time on freshly provisioned CI
 stacks. The [reporting inventory and migration boundary](README_ALLURE.md#phase-2c2-operational-reporting-review)
 describe what would be lost if a producer stopped today.
 
-The hybrid target keeps broader operational testing independent. A future
-Staging exporter can reuse the same execution for a **separate** trend.
-It must never append release results to existing CI history. Contract remains
-artifact-only. No public Contract dashboard is planned.
+The hybrid target keeps broader operational testing independent. The
+Staging exporter reuses the release execution for a separate artifact.
+Future Staging trends must remain independent of CI history. Contract
+is included in the export and has no separate public dashboard.
 
 ```mermaid
 flowchart TD
     A[Staging validation on one digest] --> B[Attempt teardown and finalize release evidence]
     B --> C[Required release result and evidence upload]
-    A -. Future optional export before upload .-> D[Check private Allure files with live credential values]
-    D -->|Rejected| E[Discard export and flag reporting failure]
-    D -->|Accepted| F[Separate reporting job validates identity and renders]
-    F -->|Success| G[New Staging history]
-    F -->|Failure| E
+    B --> D[Check private Allure files with live credential values]
+    D -->|Rejected| E[Block upload]
+    D -->|Accepted| F[Recheck approval on same runner]
+    F -->|Mismatch| E
+    F -->|Verified| G[Upload checked results for seven days]
+    E --> J[Staging reporting job checks outcomes and artifact ID]
+    G --> J
     H[Eligible standalone CI jobs] --> I[Existing CI history]
 ```
 
 ### Two independent outcomes
 
 Dashboard publication must never determine the release verdict. Keep
-mandatory evidence generation and upload in the release path. Future
-optional export errors must be isolated inside the runner and signaled to
-a separate reporting job. That job can fail visibly without becoming a
+mandatory evidence generation and upload in the release path. The runner
+isolates optional export errors and signals them to a separate reporting
+job. That job can fail visibly without becoming a
 dependency of release approval. A failed release must stay failed even if
 its diagnostic report publishes successfully.
 
@@ -1121,7 +1128,7 @@ the issue after verifying a fresh replacement. Never attach rejected files.
 | 2C.2 | Review the reporting inventory, history boundary, failure policy, offline credential guard and [QA acceptance criteria](README_QA_RELEASE_ASSESSMENT.md#operational-reporting-review). No runtime changes. |
 | 2C.3.1 | [Build and test the isolated Allure exporter](README_ALLURE.md#phase-2c31-isolated-staging-allure-export) offline. Use the [QA checklist](README_QA_RELEASE_ASSESSMENT.md#isolated-export-acceptance). |
 | 2C.3.2 | [Connect the isolated reporting worker and rehearse it against the same candidate](README_ALLURE.md#phase-2c32-offline-contracts). |
-| 2C.3.3 | Require positive approval before uploading only the checked results. Use seven-day retention. Acceptance requires a passing release with a rejected export to fail **Staging reporting**, keep the release green and upload no Allure files. |
+| 2C.3.3 | [Upload only approved results](README_ALLURE.md#phase-2c33-secure-staging-allure-upload) with seven-day retention. Verify the [separate reporting verdict](README_QA_RELEASE_ASSESSMENT.md#isolated-export-acceptance) on GitHub. |
 | 2C.4 | Verify hosted reporting side by side, including attempts, timings, attribution, rejected exports, history isolation, alerts and rollback. Record the migration boundary. |
 | 2C.5 | Consider one approved trigger removal per reversible PR. Verify fresh-stack coverage, reporting and the next merge. Restore that trigger if any required signal is lost. |
 | 2C.6 | Evaluate broader regression and UI frequency using measured runner minutes. Keep full UI on push until delayed feedback is explicitly accepted. |
@@ -1132,7 +1139,7 @@ red while the release job still passes. Investigate both outcomes separately.
 
 ## What remains future work?
 
-The current workflow finishes with the Staging evidence upload.
+The current workflow finishes with the **Staging reporting** check.
 Post-merge trigger changes, a Release
 Quality Gate, manual deployment approval, promotion of the same digest,
 Production-safe checks, monitoring and rollback are future phases.

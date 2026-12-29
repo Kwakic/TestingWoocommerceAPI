@@ -135,9 +135,11 @@ flowchart TD
 | Operational | Is the broader system healthy over time? Keep full browser coverage, scheduled suites and published trends independently attributable. PR and manual artifacts stay out of public history. |
 
 No polling coordinator is needed. The Staging runner already knows which
-suites ran and whether cleanup succeeded. Only required release evidence
-feeds the future release gate. An optional dashboard failure has its own
-status and owner. See the [reporting decisions and roadmap](README_CONTINUOUS_DELIVERY.md#phase-2c2-operational-reporting-equivalence).
+suites ran and whether cleanup succeeded. **Deploy temporary Staging** owns
+the release outcome and mandatory evidence. **Staging reporting** checks the
+[seven-day Allure artifact](README_ALLURE.md#phase-2c33-secure-staging-allure-upload)
+independently. The future release gate must use the release job and required
+evidence. See the [reporting decisions and roadmap](README_CONTINUOUS_DELIVERY.md#phase-2c2-operational-reporting-equivalence).
 A future trigger change requires
 [coverage and reporting review](README_CONTINUOUS_DELIVERY.md#phase-2c1-coverage-equivalence)
 for that suite, including the risk of losing feedback on each merge.

@@ -141,11 +141,13 @@ def test_staging_workflow_consumes_same_run():
     steps = job["steps"]
     assert "needs.candidate.outputs.attempt" in steps[1]["with"]["name"]
     assert "needs.candidate.outputs.digest" in steps[2]["env"]["CANDIDATE_DIGEST"]
-    assert "steps.pull.outputs.image" in steps[-2]["env"]["STAGING_IMAGE"]
-    assert all(
-        "continue-on-error" not in step and "docker build" not in step.get("run", "")
-        for step in steps
-    )
+    validation = next(step for step in steps if step.get("id") == "validation")
+    assert "steps.pull.outputs.image" in validation["env"]["STAGING_IMAGE"]
+    assert all("docker build" not in step.get("run", "") for step in steps)
+    assert [step["id"] for step in steps if "continue-on-error" in step] == [
+        "approval",
+        "allure_upload",
+    ]
 
 
 @pytest.fixture
