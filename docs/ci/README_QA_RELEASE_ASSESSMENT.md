@@ -5,8 +5,8 @@ one phase at a time. Follow the active phase first; the reference sections
 later in this document explain how to assess a complete release.
 
 > [!IMPORTANT]
-> **Current milestone — Phase 2C.3.2 live reporting rehearsals completed locally.**
-> This review uses synthetic cases. Live Staging execution is unchanged.
+> **Current milestone — Phase 2C.3.3 secure Staging Allure upload.**
+> Hosted acceptance is pending. Review release and reporting outcomes separately.
 
 ## 🚦 Quick navigation
 
@@ -40,9 +40,10 @@ later in this document explain how to assess a complete release.
 | Phase 2B.4 — Evidence | Review the Actions summary and retained results. | ✅ Accepted (PR #104, run #8) |
 | Phase 2C.1 — Selection | Compare standalone and release coverage, including target and browser. | Merged in PR #105 |
 | Phase 2C.2 — Reporting | Identify missing reports, define separate histories and test the offline export check. | Merged in PR #105 |
-| Phase 2C.3.1 — Export foundation | Verify the new exporter and strengthened guard offline. | Under review |
-| Phase 2C.3.2 — Reporting contracts | [Review offline behavior](README_ALLURE.md#phase-2c32-offline-contracts) before live integration. | Under review |
-| Remaining 2C.3.2–2C.6 work | [Integrate and validate reporting before considering trigger changes](README_CONTINUOUS_DELIVERY.md#consolidation-roadmap). | ⏳ Planned |
+| Phase 2C.3.1 — Export foundation | Verify the new exporter and strengthened guard offline. | Merged in PR #106 |
+| Phase 2C.3.2 — Runtime integration | [Review the contracts and rehearsals](README_ALLURE.md#phase-2c32-offline-contracts). | Merged in PR #106 |
+| Phase 2C.3.3 — Secure upload | [Verify the checked artifact and separate reporting status](README_ALLURE.md#phase-2c33-secure-staging-allure-upload). | Hosted acceptance pending |
+| Remaining 2C.4–2C.6 work | [Validate reporting before considering trigger changes](README_CONTINUOUS_DELIVERY.md#consolidation-roadmap). | ⏳ Planned |
 | Phase 3 — Release gate | A Release Quality Gate evaluates evidence before Production approval. | ⏳ Planned |
 
 ### How the current workflow works
@@ -63,6 +64,10 @@ flowchart TD
     J -->|Any API failure| G
     K --> G
     G --> L["Publish Staging evidence (2B.4)"]
+    G --> M["Check private Allure export"]
+    M -->|Approved| N["Upload checked results"]
+    M -->|Rejected| O["Staging reporting"]
+    N --> O
     style B fill:#d4edda,color:#000
     style E fill:#d4edda,color:#000
     style F fill:#cce5ff,color:#000
@@ -108,9 +113,18 @@ including an authenticated purchase through order confirmation.
 
 **Required hosted acceptance in 2C.3.3**
 
+- [ ] After merge, open **Actions → Build WooCommerce candidate → Summary**.
+      Record the run link, commit and attempt. Check **Deploy temporary Staging**
+      and **Staging reporting** separately. Preserve the manifest and mandatory
+      evidence with their original 30-day retention.
+- [ ] Compare the [Allure archive](README_ALLURE.md#phase-2c33-secure-staging-allure-upload)
+      to `staging.json`. Check commit, digest and counts including genuine skips.
+      Exclude blocked cases. Confirm no private approval, attachments or logs.
 - [ ] Prove that release `PASS` plus reporting `REJECTED` leaves the release
       green, turns **Staging reporting** red and uploads no Allure results.
       A missing or unreadable approval must also block upload.
+      Use a controlled test repository or an observed rejection. Do not
+      introduce an intentional failure on `main` to exercise this case.
 - [ ] Verify approved results alone have seven-day retention. Exclude
       partial diagnostics from complete trends. The future release gate
       must read the release job outcome independently of reporting.

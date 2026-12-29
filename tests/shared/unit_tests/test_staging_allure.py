@@ -2,9 +2,11 @@
 
 from hashlib import sha256
 import json
+import os
 from pathlib import Path
 import shutil
 import subprocess
+import sys
 from unittest.mock import Mock
 
 import pytest
@@ -12,8 +14,9 @@ import yaml
 
 from scripts import compare_staging_rehearsals as rehearsals
 from scripts import staging_allure as report
+from scripts import staging_reporting, staging_upload
 from scripts.staging_evidence import Evidence
-from scripts.staging_validation import SECRETS
+from scripts.staging_validation import RUNTIME_IDENTITY, SECRETS
 
 pytestmark = [pytest.mark.shared, pytest.mark.unit, pytest.mark.pr]
 ROOT = Path(__file__).resolve().parents[3]
@@ -280,8 +283,8 @@ def test_optional_exception_cannot_change_release_or_cleanup(
     assert "private-error" not in repr(outcome) + str(capsys.readouterr())
 
 
-def test_smoke_failure_keeps_only_completed_results(tmp_path, sample):
-    """Blocked suites must not create artificial passes or skips."""
+def stop_after_smoke(sample):
+    """Model the release runner blocking dependent suites after Smoke fails."""
     evidence, cases, _ = sample
     cases[:] = [
         report.Case(
@@ -297,6 +300,12 @@ def test_smoke_failure_keeps_only_completed_results(tmp_path, sample):
     evidence.suites["Smoke"]["cases"][0]["status"] = "FAIL"
     for suite in ("Contract", "Integration", "UI"):
         evidence.suites[suite] = {"status": "NOT_RUN", "cases": []}
+
+
+def test_smoke_failure_keeps_only_completed_results(tmp_path, sample):
+    """Blocked suites must not create artificial passes or skips."""
+    evidence, cases, _ = sample
+    stop_after_smoke(sample)
     outcome = export(tmp_path, sample)
     marker = json.loads(outcome.status_path.read_bytes())
     assert marker["status"] == outcome.status == "PARTIAL"
@@ -608,7 +617,187 @@ def test_existing_cd_uploads_are_explicit():
             "${{ runner.temp }}/staging-evidence/" + name
             for name in ("staging.json", "summary.md", "junit.xml")
         ],
+        "${{ runner.temp }}/staging-allure/results/",
     ]
+
+
+@pytest.fixture
+def hosted_export(tmp_path, sample, monkeypatch):
+    """Run the actual worker and approval handoff with synthetic credentials."""
+    evidence, cases, runtime = sample
+    runtime.update(
+        RUNTIME_IDENTITY,
+        COMPOSE_PROJECT_NAME="wc-staging-" + "0" * 20,
+        WP_PORT="49153",
+        DB_PORT="49152",
+    )
+    output = tmp_path / "validation-output"
+    monkeypatch.setenv("GITHUB_ACTIONS", "true")
+    monkeypatch.setenv("GITHUB_OUTPUT", str(output))
+    monkeypatch.setenv("GITHUB_RUN_NUMBER", "12")
+    monkeypatch.setenv("RUNNER_TEMP", str(tmp_path))
+    monkeypatch.setenv("STAGING_IMAGE", evidence.data["image"])
+    monkeypatch.setattr(subprocess, "check_output", Mock(return_value="a" * 40))
+
+    def prepare(passed=True):
+        evidence.removed()
+        evidence.save(passed)
+        evidence.directory.rename(tmp_path / "staging-evidence")
+        monkeypatch.setenv("VALIDATION_OUTCOME", "success" if passed else "failure")
+        folder = tmp_path / "staging-allure"
+        status = staging_reporting.publish_local(folder, evidence.data, runtime, cases)
+        assert status in ("OK", "PARTIAL")
+        approval = (folder / "safe-status.json").read_bytes()
+        digest = sha256(approval).hexdigest()
+        assert output.read_text().splitlines() == [f"approval_sha256={digest}"]
+        monkeypatch.setenv("APPROVAL_SHA256", digest)
+        monkeypatch.setenv("GITHUB_OUTPUT", str(tmp_path / "gate-output"))
+        return folder
+
+    return prepare
+
+
+@pytest.mark.parametrize("partial", [False, True])
+def test_hosted_export_approval(tmp_path, hosted_export, sample, partial):
+    """A failed release can still provide checked diagnostic results."""
+    if partial:
+        stop_after_smoke(sample)
+    hosted_export(not partial)
+    assert staging_upload.main() == 0
+    status = "PARTIAL" if partial else "OK"
+    assert (tmp_path / "gate-output").read_text().splitlines() == [f"status={status}"]
+
+
+def test_upload_requires_exact_release_and_attempt(hosted_export):
+    hosted_export()
+    env = dict(os.environ)
+    for key, wrong in {
+        "GITHUB_ACTIONS": "false",
+        "GITHUB_SHA": "b" * 40,
+        "GITHUB_RUN_ID": "37",
+        "GITHUB_RUN_ATTEMPT": "3",
+        "CANDIDATE_ATTEMPT": "2",
+        "STAGING_IMAGE": "ghcr.io/example/shop@sha256:" + "a" * 64,
+        "VALIDATION_OUTCOME": "failure",
+        "APPROVAL_SHA256": "0" * 64,
+    }.items():
+        assert staging_upload.upload_status(env | {key: wrong}) == "REJECTED"
+        assert (
+            staging_upload.upload_status({k: v for k, v in env.items() if k != key})
+            == "REJECTED"
+        )
+
+
+@pytest.mark.parametrize(
+    "damage", ["missing", "invalid", "attachment", "rebuilt", "evidence"]
+)
+def test_green_release_rejects_untrusted_upload(
+    tmp_path, hosted_export, damage, capsys
+):
+    folder = hosted_export()
+    marker = folder / "safe-status.json"
+    source = tmp_path / "staging-evidence" / "staging.json"
+    results = folder / "results"
+    if damage == "missing":
+        marker.unlink()
+    elif damage == "invalid":
+        marker.write_bytes(b"private-data")
+    elif damage == "attachment":
+        (results / "private-data-attachment.txt").write_bytes(b"private-data")
+    elif damage == "rebuilt":
+        (results / "executor.json").write_bytes(b"private-data")
+        evidence = json.loads(source.read_bytes())
+        marker.write_bytes(report._manifest(results, evidence))
+        assert report.approved_results(folder, evidence) == results
+    else:
+        evidence = json.loads(source.read_bytes())
+        evidence["totals"]["selected"] += 1
+        source.write_text(json.dumps(evidence))
+    assert staging_upload.main() == 1
+    assert (tmp_path / "gate-output").read_text().splitlines() == ["status=REJECTED"]
+    assert json.loads(source.read_bytes())["status"] == "PASS"
+    assert "private-data" not in str(capsys.readouterr())
+
+
+def test_workflow_requires_approval_before_short_lived_upload():
+    jobs = yaml.safe_load(
+        (ROOT / ".github/workflows/continuous-delivery.yml").read_text(encoding="utf-8")
+    )["jobs"]
+    staging = jobs["staging"]
+    approval, upload = staging["steps"][-2:]
+    assert approval["run"] == "python -m scripts.staging_upload"
+    assert (
+        "steps.validation.outputs.approval_sha256" in approval["env"]["APPROVAL_SHA256"]
+    )
+    assert "steps.validation.outcome == 'failure'" in approval["if"]
+    assert approval["continue-on-error"] is upload["continue-on-error"] is True
+    assert upload["if"] == (
+        "${{ !cancelled() && steps.approval.outcome == 'success' && "
+        "(steps.approval.outputs.status == 'OK' || steps.approval.outputs.status == 'PARTIAL') }}"
+    )
+    assert upload["with"]["retention-days"] == 7
+    assert upload["with"]["if-no-files-found"] == "error"
+    assert upload["with"]["name"] == (
+        "staging-allure-${{ steps.approval.outputs.status }}-"
+        "${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}"
+    )
+    assert staging["outputs"] == {
+        "approval": "${{ steps.approval.outcome }}",
+        "report_status": "${{ steps.approval.outputs.status }}",
+        "upload": "${{ steps.allure_upload.outcome }}",
+        "artifact_id": "${{ steps.allure_upload.outputs.artifact-id }}",
+    }
+    job = jobs["staging-reporting"]
+    assert job["needs"] == "staging" and job["permissions"] == {}
+    assert job["if"] == "${{ !cancelled() && needs.staging.result != 'skipped' }}"
+
+
+@pytest.mark.parametrize(
+    "approval,status,upload,artifact_id,expected",
+    [
+        ("success", "OK", "success", "123", 0),
+        ("success", "PARTIAL", "success", "123", 0),
+        ("failure", "REJECTED", "skipped", "", 1),
+        ("success", "REJECTED", "success", "123", 1),
+        ("success", "OK", "failure", "123", 1),
+        ("success", "OK", "success", "", 1),
+        ("success", "OK", "success", "private-data", 1),
+        ("", "", "", "", 1),
+    ],
+)
+def test_reporting_job_outcome(
+    tmp_path, approval, status, upload, artifact_id, expected
+):
+    """Execute the actual reporting job script without contacting GitHub."""
+    job = yaml.safe_load(
+        (ROOT / ".github/workflows/continuous-delivery.yml").read_text(encoding="utf-8")
+    )["jobs"]["staging-reporting"]
+    (step,) = job["steps"]
+    summary = tmp_path / "summary.md"
+    env = {"GITHUB_STEP_SUMMARY": str(summary), "PYTHONIOENCODING": "utf-8"}
+    if "SYSTEMROOT" in os.environ:
+        env["SYSTEMROOT"] = os.environ["SYSTEMROOT"]
+    outputs = dict(
+        approval=approval, report_status=status, upload=upload, artifact_id=artifact_id
+    )
+    for name, expression in step["env"].items():
+        key = expression.removeprefix("${{ needs.staging.outputs.").removesuffix(" }}")
+        env[name] = outputs[key]
+    assert step["shell"] == "python"
+    script = tmp_path / "reporting.py"
+    script.write_text(step["run"], encoding="utf-8")
+    result = subprocess.run(
+        [sys.executable, str(script)],
+        env=env,
+        cwd=tmp_path,
+        capture_output=True,
+        timeout=15,
+    )
+    assert result.returncode == expected
+    assert b"private-data" not in result.stdout + result.stderr
+    text = summary.read_text(encoding="utf-8")
+    assert ("FAILED" if expected else status) in text
+    assert "private-data" not in text
 
 
 def test_allure_cli_renders_checked_results(tmp_path, sample):

@@ -135,6 +135,11 @@ jobs:
     name: Deploy temporary Staging
     needs: candidate
     environment: staging
+    outputs:
+      approval: ${{ steps.approval.outcome }}
+      report_status: ${{ steps.approval.outputs.status }}
+      upload: ${{ steps.allure_upload.outcome }}
+      artifact_id: ${{ steps.allure_upload.outputs.artifact-id }}
     runs-on: ubuntu-latest
     # Serial suites share one shop. Leave time for teardown after a suite timeout.
     timeout-minutes: 65
@@ -177,7 +182,7 @@ jobs:
         env:
           CANDIDATE_ATTEMPT: ${{ needs.candidate.outputs.attempt }}
           STAGING_IMAGE: ${{ steps.pull.outputs.image }}
-        run: python scripts/staging.py "$STAGING_IMAGE" --release --evidence-dir "$RUNNER_TEMP/staging-evidence"
+        run: python scripts/staging.py "$STAGING_IMAGE" --release --evidence-dir "$RUNNER_TEMP/staging-evidence" --allure-export-dir "$RUNNER_TEMP/staging-allure"
 
       # Only the parent runner's allowlisted files may leave this machine.
       - name: Save Staging release evidence
@@ -191,3 +196,64 @@ jobs:
             ${{ runner.temp }}/staging-evidence/junit.xml
           if-no-files-found: error
           retention-days: 30
+
+      # Only these two optional steps may fail independently of the release.
+      # Keep the private approval and all unchecked files on this runner.
+      - name: Recheck Staging Allure approval
+        id: approval
+        timeout-minutes: 1
+        if: ${{ !cancelled() && (steps.validation.outcome == 'success' || steps.validation.outcome == 'failure') }}
+        continue-on-error: true
+        env:
+          CANDIDATE_ATTEMPT: ${{ needs.candidate.outputs.attempt }}
+          STAGING_IMAGE: ${{ steps.pull.outputs.image }}
+          VALIDATION_OUTCOME: ${{ steps.validation.outcome }}
+          APPROVAL_SHA256: ${{ steps.validation.outputs.approval_sha256 }}
+        run: python -m scripts.staging_upload
+
+      - name: Save approved Staging Allure results
+        id: allure_upload
+        timeout-minutes: 2
+        if: ${{ !cancelled() && steps.approval.outcome == 'success' && (steps.approval.outputs.status == 'OK' || steps.approval.outputs.status == 'PARTIAL') }}
+        continue-on-error: true
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: staging-allure-${{ steps.approval.outputs.status }}-${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/staging-allure/results/
+          if-no-files-found: error
+          retention-days: 7
+
+  staging-reporting:
+    name: Staging reporting
+    needs: staging
+    if: ${{ !cancelled() && needs.staging.result != 'skipped' }}
+    runs-on: ubuntu-latest
+    permissions: {}
+    steps:
+      # Read original outcomes because continue-on-error masks conclusions.
+      - name: Verify Staging reporting outcome
+        shell: python
+        env:
+          APPROVAL: ${{ needs.staging.outputs.approval }}
+          REPORT_STATUS: ${{ needs.staging.outputs.report_status }}
+          UPLOAD: ${{ needs.staging.outputs.upload }}
+          ARTIFACT_ID: ${{ needs.staging.outputs.artifact_id }}
+        run: |
+          import os
+          import re
+
+          status = os.getenv("REPORT_STATUS")
+          if os.getenv("APPROVAL") != "success" or status not in ("OK", "PARTIAL"):
+              message = "FAILED — no approved export. Check the Staging validation and approval steps."
+              passed = False
+          elif os.getenv("UPLOAD") != "success" or not re.fullmatch("[1-9][0-9]*", os.getenv("ARTIFACT_ID", "")):
+              message = "FAILED — artifact upload unconfirmed."
+              passed = False
+          else:
+              message = "PARTIAL — diagnostics only." if status == "PARTIAL" else "OK — complete results."
+              passed = True
+          with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as summary:
+              print(f"## Staging reporting — {message}", file=summary)
+              print("\nRelease verdict recorded separately in **Deploy temporary Staging**.", file=summary)
+          print(message)
+          raise SystemExit(0 if passed else 1)

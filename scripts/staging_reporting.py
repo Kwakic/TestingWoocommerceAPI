@@ -5,6 +5,7 @@ stdin to the writer. Credentials travel in its isolated environment only.
 """
 
 from dataclasses import asdict
+from hashlib import sha256
 import json
 import os
 from pathlib import Path
@@ -101,7 +102,8 @@ def publish_local(destination, evidence, runtime, cases):
     """Expose checked results locally or retain a denial marker only.
 
     Called after mandatory evidence is saved. Never reuse another run's files.
-    The return value is for safe logging only, never the release exit code.
+    In Actions, bind the approval to the validation step before the upload
+    gate runs. The reporting outcome never determines the release exit code.
     """
     try:
         destination.parent.mkdir(parents=True, exist_ok=True)
@@ -117,9 +119,18 @@ def publish_local(destination, evidence, runtime, cases):
             _run_worker(workspace, source, cases, number, runtime)
             finished = workspace / "finished"
             if allure.approved_results(finished, source) is not None:
-                marker = json.loads((finished / "safe-status.json").read_bytes())
+                approval = (finished / "safe-status.json").read_bytes()
+                if os.getenv("GITHUB_ACTIONS") == "true":
+                    # The child has no access to the runner's output file. A
+                    # replacement manifest cannot approve replacement results.
+                    with open(
+                        os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8"
+                    ) as out:
+                        print(
+                            f"approval_sha256={sha256(approval).hexdigest()}", file=out
+                        )
                 finished.rename(destination)
-                return marker["status"]
+                return json.loads(approval)["status"]
             marker = json.loads((finished / "safe-status.json").read_bytes())
             if marker.get("status") == "FAILED":
                 status, reason = "FAILED", "EXPORT_ERROR"
