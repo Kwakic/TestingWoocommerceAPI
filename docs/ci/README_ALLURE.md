@@ -632,13 +632,14 @@ allure open reports/staging/release
 
 On an empty workspace expect `append`, 182 passed, three skipped and
 one point for #11. Repeating the command returns `unchanged`. A trend
-line needs another complete run. The first public point remains undecided.
+line needs another complete run. Start public history with the first eligible
+post-merge release after live publication is enabled. Keep #11 as a rehearsal.
 Stop the local server with Ctrl+C before replacing an open report on Windows.
 
 | Local file under the ignored `reports/staging/` folder | What to check |
 |---|---|
 | `release/index.html` | Latest complete report. Check the four suites, environment, commit, image digest and Actions link. |
-| `release/publication.json` | The ledger lists each complete run, attempt and content hash, plus the CLI version, source checksums, latest verified attempt and latest complete run. |
+| `release/publication.json` | The ledger lists each complete run, attempt and content hash, plus the CLI version, source checksums, latest verified attempt, latest complete run and latest successful complete run. Older ledgers gain the success field on their next update. |
 | `release/history/` | Allure shows the newest 20 trend points and up to 20 items per test. The ledger continues beyond that window. |
 | `before.json` | A checkpoint, meaning the validated history immediately before the latest complete point. A retry starts here so the replaced attempt disappears from the trend. |
 
@@ -680,6 +681,87 @@ After a forced interruption, check that no build is active before inspecting
 is absent, restore the previous directory to that name. Preserve both copies
 if uncertain. Clear a stale lock only after checking the report and ledger.
 Keep unrelated files outside this dedicated output tree.
+
+### Verify the Staging publisher source
+
+Phase 2C.4.3.1 covers the **read side** locally. The live publisher still
+handles CI only. Its `completed` trigger has no success-only filter. It
+does not yet list **Build WooCommerce candidate** or select its three ZIPs.
+The [source checks](../../scripts/publisher_sources.py) handle successful
+and failed releases independently of whether a report can be generated.
+
+```mermaid
+flowchart TD
+    A[Complete Actions run inventory] --> B[Compare with recorded attempts and rollout boundaries]
+    B --> C[Read current Staging run, all jobs and artifacts]
+    C --> D[Check producer, attempts and upload times]
+    D --> E[Select three IDs and verify ZIP digests]
+    E --> F[Match candidate, release evidence and Allure cases]
+    F --> G{Complete and still current?}
+    G -->|Yes| H[Render isolated site preview]
+    G -->|Valid partial| I[Diagnostics only]
+    G -->|Changed or inconsistent| J[Reject]
+```
+
+| Check | Reason |
+|---|---|
+| Repository and head repository IDs and names, workflow ID, path and name, push to `main` | Prevent a fork or similarly named workflow from supplying release reports. Recreating the repository or workflow requires reviewing its numeric ID. |
+| Current validation, approval, upload and separate reporting check | The approval and upload steps allow the release job to continue on error. The reporting check verifies their original outcomes. Only the candidate job may come from an earlier attempt. |
+| Exact artifact name, unique ID, source, creation time within the upload step and `expired: false` | Reject missing, ambiguous or stale inputs before downloading. Recheck the source attempt after downloading. |
+| [GitHub artifact digest](https://docs.github.com/en/rest/actions/artifacts) for every ZIP | A missing or mismatched digest blocks publication. The image digest in the candidate manifest cannot authenticate a ZIP. |
+| All four suite rows, allowed stop rules and one result for every recorded outcome | Derive completeness from content and check that the export label agrees. Preserve genuine skips. Compare repeated cases by occurrence count because mandatory evidence omits parameter values. |
+
+For example, after a passing #12, a fully tested failed #13 and a partial
+#14, the ledger shows `latest_attempt` 14, `latest_complete` 13 and
+`latest_successful` 12. The last field uses retained complete points after
+retry replacement. A cancelled source is neutral and leaves history alone.
+An expected but missing, expired or rejected upload is an error.
+
+#### Rehearse locally
+
+The [snapshot](../../tests/shared/unit_tests/fixtures/staging-source-11.json)
+contains selected public metadata from #11. It models what GitHub returned
+at the time of capture. It cannot grant publication permission or establish
+current availability. The [automated tests](../../tests/shared/unit_tests/test_publisher_sources.py)
+generate their own tiny ZIPs and work after hosted artifacts expire.
+
+With the original downloads and [pinned CLI](#open-the-report), run from
+the repository root in Git Bash.
+
+```bash
+python -m scripts.preview_staging_source \
+  --metadata tests/shared/unit_tests/fixtures/staging-source-11.json \
+  --artifacts "$HOME/Downloads"
+```
+
+The [preview command](../../scripts/preview_staging_source.py) enforces
+`publish=False`. It builds a fresh, single-point report under
+`reports/staging-previews/preview-52624807880-1.zip` without changing
+local history. Extract into an empty folder and run
+`allure open staging/release` from that folder. Exit 0 means preview created
+or cancellation explicitly reported, 2 means partial diagnostics or invalid
+arguments, and 1 means verification or generation failed. A previous ZIP
+can still exist after failure. Always check the current exit and message.
+
+#### Hosted rollout contract
+
+These are requirements for the next increments. No Staging writer is enabled.
+
+1. Reconcile all eligible runs since each producer's rollout boundary.
+   The [existing queue](#publication-order-and-retention) reduces contention.
+   It cannot restore missed events. Reject incomplete or overlapping pages,
+   process each producer in run-number order and record handled attempts
+   only after a successful update. Never infer that older gaps are filled.
+2. Use trusted default-branch code and actions pinned by commit SHA. Keep
+   downloads, verification and rendering in a job with `actions: read` and
+   `contents: read`. Read fresh API data, never the rehearsal snapshot.
+3. Start with `publish: false`. Inspect the generated site artifact from a
+   clean hosted rehearsal before enabling writes. Transfer only that checked
+   site to a separate writer. Keep source ZIPs and private runner files out.
+4. Only the final writer gets `contents: write`. Never check out the
+   triggering commit there. Verify the handoff and Pages base revision.
+   If a push loses a race, rebuild against the new base in the read job
+   with bounded retries. Never force-push a stale site.
 
 ### Offline Staging export check
 

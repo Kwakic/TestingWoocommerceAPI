@@ -159,6 +159,21 @@ def _render(bundle, points, history, output, scratch):
     return updated
 
 
+def render_preview(bundle, site: Path, scratch: Path):
+    """Render a fresh single-point preview. Keep private inputs outside the site."""
+    run = bundle.record
+    policy.check_source(run, False)
+    require(
+        bundle.complete and not site.exists(),
+        "complete results and fresh site required",
+    )
+    _check_cli()
+    report = site / "staging/release"
+    report.mkdir(parents=True)
+    history = _render(bundle, [run], {}, report, scratch)
+    _write(report / "publication.json", policy.ledger([run], run, history, {}, False))
+
+
 def _swap(stage, destination, backup):
     """Keep the original on the same volume until both Windows renames succeed."""
     if destination.exists():

@@ -5,8 +5,8 @@ one phase at a time. Follow the active phase first; the reference sections
 later in this document explain how to assess a complete release.
 
 > [!IMPORTANT]
-> **Phase 2C.4.2 — Isolated Staging history.** The verified #11 export
-> now renders locally. Hosted publication and a controlled hosted rejection remain open.
+> **Phase 2C.4.3.1 — Publisher source verification.** The read-only
+> rehearsal produces a local site ZIP. Hosted publication and a controlled hosted rejection remain open.
 
 ## 🚦 Quick navigation
 
@@ -48,7 +48,8 @@ later in this document explain how to assess a complete release.
 | Phase 2C.3.3 — Secure upload | [Review the upload and separate reporting status](README_ALLURE.md#phase-2c33-secure-staging-allure-upload). | PR #107 merged. Hosted success verified. |
 | Phase 2C.4.1 — Hosted evidence | [Reconcile all three original downloads](#verify-hosted-staging-evidence). | Verified on run #11 |
 | Phase 2C.4.2 — Local history | [Check Staging trends and retries](#local-history-acceptance). | Rehearsed offline |
-| Remaining 2C.4.3–2C.6 work | [Validate hosted reporting before considering trigger changes](README_CONTINUOUS_DELIVERY.md#consolidation-roadmap). | ⏳ Planned |
+| Phase 2C.4.3.1 — Publisher source | [Rehearse eligibility and a site preview](#publisher-source-acceptance). | Offline only |
+| Remaining 2C.4.3.2–2C.6 work | [Validate hosted reporting before considering trigger changes](README_CONTINUOUS_DELIVERY.md#consolidation-roadmap). | ⏳ Planned |
 | Phase 3 — Release gate | A Release Quality Gate evaluates evidence before Production approval. | ⏳ Planned |
 
 ### How the current workflow works
@@ -246,6 +247,20 @@ In the local rehearsal, a separate temporary series reused all 185 IDs
 with synthetic run metadata. A complete UI failure recorded 181 passes,
 one failure and three skips. The next attempt replaced that point.
 Only #11 came from a real hosted run. No public Staging series exists yet.
+
+### Publisher source acceptance
+
+Follow the [source verification walkthrough](README_ALLURE.md#verify-the-staging-publisher-source).
+
+- [ ] Check the preview contains only generated files below `staging/release/`.
+      Confirm the executor, image, four suites and counts against [run #11](#first-successful-hosted-export).
+- [ ] Check the source tests cover failure with complete results, partial
+      diagnostics, cancellation, expired or missing ZIPs and a newer attempt
+      during download. Only a complete current bundle can generate a site.
+- [ ] Recover four completions from a paginated inventory. Verify CI publishing
+      preserves the Staging report and checkpoint byte for byte.
+- [ ] Keep live acceptance open until GitHub runs the read-only preview,
+      the writer permissions are checked and two real releases show history.
 
 ### Operational reporting review
 
