@@ -150,8 +150,10 @@ for the DEV, QA, shared infrastructure and DevOps responsibilities and build com
   MySQL runs as a separate service.
 - **[`docker/qa/Dockerfile`](./docker/qa/Dockerfile) — QA runner image (QA/SDET):**
   packages Python, pytest, HTTPX, Playwright and the automation framework
-  for optional containerized test execution. Ordinary CI pytest jobs run
-  directly on GitHub-hosted runners.
+  for `make test-docker`. Look for `ecommerceapi-test-runner` in Docker
+  Desktop under **Images**. Use the [standalone QA runner check](./docs/ci/README_DOCKER_INFRASTRUCTURE.md#verify-the-qa-runner-without-a-stack)
+  to test the package without starting WooCommerce. Ordinary CI pytest
+  jobs run directly on GitHub-hosted runners.
 
 The application has two distinct build stages:
 

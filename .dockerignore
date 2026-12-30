@@ -1,54 +1,43 @@
-# ==============================
-# Python bytecode
-# ==============================
-**/__pycache__/
-**/*.pyc
-**/*.pyo
-*.pyd
+# Keep local environments and private keys out at every depth.
+# docker/dev/application/versions.env is a tracked version manifest.
+**/.env
+**/.env.*
+**/.ssh
+**/.aws
+**/*.pem
+**/*.key
+**/*.p12
+**/*.pfx
 
-# ==============================
-# Virtual environments
-# ==============================
-.venv/
-venv/
-ENV/
+# Python environments, bytecode and build output
+**/.venv
+**/venv
+**/ENV
+**/__pycache__
+**/*.py[cod]
+**/*.egg-info
+**/build
+**/dist
 
-# ==============================
-# Test / coverage / build artifacts
-# ==============================
-**/.pytest_cache/
-htmlcov/
-dist/
-build/
-**/*.egg-info/
+# Test, coverage and reporting output
+**/.pytest_cache
+**/.mypy_cache
+**/.ruff_cache
+**/.coverage*
+**/htmlcov
+**/reports
+**/test-results
+**/allure-results
+**/allure-report
+**/playwright-report
+**/*.log
+**/*.zip
 
-# ==============================
-# Reports (generated at runtime)
-# ==============================
-reports/
-test-results/
-
-# ==============================
-# Git / IDE
-# ==============================
-.git/
-.gitignore
-.vscode/
-.idea/
-
-# ==============================
-# Environment secrets
-# ==============================
-.env
-.env.*
-
-# ==============================
-# OS junk
-# ==============================
-.DS_Store
-Thumbs.db
-
-# ==============================
-# Wordpress
-# ==============================
-wp-data/
+# Local tooling and WordPress state
+**/.git
+**/.gitignore
+**/.vscode
+**/.idea
+**/.DS_Store
+**/Thumbs.db
+**/wp-data

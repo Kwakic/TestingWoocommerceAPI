@@ -1,41 +1,7 @@
-# =============================================================================
-# Dockerfile it is a plain text/instructions blueprint used to build an image.
-
-# Builts Python test runner image
-# The image contains the environment needed to execute the framework.
-# It is used to package the test code and its dependencies into a consistent environment
-# Defines optional containerized test runner
-
-# Purpose:
-#   - Build a reusable pytest runner image for GitLab CI
-#   - Installs the EcommerceAPI framework in editable mode
-#   - Uses pytest.ini from repo root
-#   - Does NOT run WordPress (CI entities do that)
-#   - This image is only for running pytest, not WordPress.
-
- # - It locks down your exact Python version, operating system libraries, and pytest
- #   packages. This prevents the "it works on my machine" problem across different computers.
- # - Your CI server only needs Docker installed to build and run the test image. You do
- #   not have to manually configure Python environments on every build agent.
- # - Running tests inside a container keeps dependencies separate from other projects on your host machine.
-
-# The Dockerfile builds an image containing the test execution environment:
-#   - Python 3.13
-#   - Your EcommerceAPI framework
-#   - Python dependencies
-#   - Pytest and testing dependencies
-#   - The files needed to execute the test
-
-# You only need a Dockerfile if:
-#   - you want to run tests inside a container
-#   - or build a custom test image
-
-# NOTE:
-# - The current CI pipeline does not need the custom Dockerfile. It runs pytest directly on the
-#   GitHub-hosted Ubuntu runner.
-# - make run command does not need your custom Dockerfile at all neither
-
-# =============================================================================
+# Optional Linux runner for make test-docker. Build from the repository root
+# with docker build -f docker/qa/Dockerfile -t ecommerceapi-test-runner .
+# GitHub's shared checks run pytest directly on Ubuntu. The WordPress stack
+# and the deployable WooCommerce image have separate build and run lifecycles.
 
 # -------------------------------------------------------------------
 # Stage 1: Build dependencies & install framework
@@ -87,19 +53,29 @@ RUN apt-get update \
     && python -m playwright install --with-deps chromium firefox webkit \
     && rm -rf /var/lib/apt/lists/*
 
-# Global pytest configuration (CRITICAL)
-COPY pytest.ini ./pytest.ini
-COPY conftest.py ./conftest.py
+# Offline tests exercise shell entry points, temporary Git repositories and
+# credential generation. Keep these tools independent of project source edits.
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends bash git openssl \
+    && rm -rf /var/lib/apt/lists/*
 
-# Copy framework + tests
-COPY EcommerceAPI ./EcommerceAPI
-COPY tests ./tests
-# Shared unit tests exercise the credential writer and manual CI selection.
-COPY scripts/write_env_credentials.sh scripts/wordpress_urls.sh scripts/local_stack.sh ./scripts/
-COPY .github/scripts/generate_matrix.py ./.github/scripts/generate_matrix.py
-COPY .github/scripts/generate_codeowners.py ./.github/scripts/generate_codeowners.py
+# Preserve repository-relative imports and compatibility entry points.
+# Copy only the directories used by the runner. No source mount is required.
+COPY pytest.ini conftest.py .dockerignore ./
+COPY EcommerceAPI/ ./EcommerceAPI/
+COPY tests/ ./tests/
+COPY scripts/ ./scripts/
+COPY .github/scripts/ ./.github/scripts/
+COPY .github/portal/ ./.github/portal/
+COPY .github/workflows/ ./.github/workflows/
+COPY .github/actions/ ./.github/actions/
 COPY .github/CODEOWNERS ./.github/CODEOWNERS
-COPY .github/workflows/manual-entity-tests.yml ./.github/workflows/manual-entity-tests.yml
+
+# Unit tests also read these files as data. The application is built separately.
+COPY docker/qa/Dockerfile ./docker/qa/Dockerfile
+COPY docker/dev/application/Dockerfile docker/dev/application/versions.env ./docker/dev/application/
+COPY docker/devops/environments/staging/bootstrap.php ./docker/devops/environments/staging/bootstrap.php
+COPY docs/ci/evidence/staging-run-11.json ./docs/ci/evidence/staging-run-11.json
 
 # The image fallback is used only when the caller does not set API_ENV.
 # `make test-docker` explicitly sets API_ENV=docker.
