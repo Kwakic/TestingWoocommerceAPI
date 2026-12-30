@@ -7,8 +7,9 @@ from unittest.mock import Mock, call
 import pytest
 import yaml
 
+from tests.shared.unit_tests.paths import ROOT
+
 pytestmark = [pytest.mark.shared, pytest.mark.unit, pytest.mark.pr]
-ROOT = Path(__file__).resolve().parents[3]
 
 
 @pytest.fixture

@@ -5,15 +5,14 @@ import os
 import subprocess
 import sys
 from importlib import util
-from pathlib import Path
 
 import pytest
 
 from EcommerceAPI.plugins.reporting import reporting_labels
 from EcommerceAPI.src.metadata.entity_metadata import ENTITY_METADATA, PLATFORM_TEAM
+from tests.shared.unit_tests.paths import ROOT
 
 pytestmark = [pytest.mark.shared, pytest.mark.unit, pytest.mark.pr]
-ROOT = Path(__file__).resolve().parents[3]
 SUMMARY_SCRIPT = ROOT / ".github/scripts/summarize_execution.py"
 
 

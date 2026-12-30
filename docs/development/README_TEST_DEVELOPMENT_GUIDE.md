@@ -1401,7 +1401,7 @@ API_ENV=test python -m pytest -v tests/shared/contracts/rest/test_async_rest.py 
 Add `-n 2` to check two-worker execution. The asyncio marker does not replace
 business-domain, suite, tier or PR-selection markers. Follow the established
 marker strategy rather than automatically adding new tests to every PR gate.
-For offline transport validation, run `tests/shared/unit_tests/test_async_transport.py`.
+For offline transport validation, run `tests/shared/unit_tests/transports/test_async_transport.py`.
 See the [API client guide](README_API_CLIENT.md) for pool injection, retry,
 proxy and TLS policies, and the [Logging Guide](../framework/README_LOGGING_ARCHITECTURE.md)
 for worker/test correlation and log retention.
@@ -2085,7 +2085,8 @@ Integration matrix. Shared Smoke also unlocks the focused shared Contract job. F
 ```
 tests/shared/
     unit_tests/
-        test_api_client_retries.py
+        clients/
+            test_api_client_retries.py
         test_data_infrastructure/
             test_product_factory.py
             test_resource_ownership.py
@@ -2102,6 +2103,13 @@ tests/shared/
               test_graphql_connectivity.py
               test_product_mutation_schema.py
 ```
+
+Use the [shared unit test guide](../../tests/shared/unit_tests/README.md) to
+choose a component. A retry decision belongs in `clients/`, while a test of
+the HTTP sender belongs in `transports/`. Selection comparisons belong in
+`analysis/`. For a test that opens a workflow or script, import `ROOT` from
+`tests.shared.unit_tests.paths`. Keep related helpers local to the component
+and avoid importing another test module.
 
 **Unit** — verifies isolated framework logic such as API client retry behavior,
 test-data factories, and resource ownership. These tests do not use live APIs,

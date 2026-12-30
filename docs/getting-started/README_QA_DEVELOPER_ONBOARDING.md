@@ -495,7 +495,8 @@ Directory structure:
 ```
 tests/shared/
     unit_tests/
-        test_api_client_retries.py
+        clients/
+            test_api_client_retries.py
         test_data_infrastructure/
             test_product_factory.py
             test_resource_ownership.py

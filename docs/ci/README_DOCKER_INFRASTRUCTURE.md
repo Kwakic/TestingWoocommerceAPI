@@ -176,6 +176,15 @@ docker build -f docker/qa/Dockerfile -t ecommerceapi-test-runner .
 docker compose -f docker-compose.wp.yml config --quiet
 ```
 
+> [!WARNING]
+> The optional [QA image](../../docker/qa/Dockerfile) copies the test tree
+> and selected shell helpers but omits the Python modules under `scripts/`.
+> Full unit collection in the image currently fails on analysis, Staging
+> and reporting imports. This also affects runs that collect the whole
+> test tree before applying markers. Run the [shared unit checks](../../tests/shared/unit_tests/README.md)
+> from the checkout until the QA packaging is updated. GitHub Actions
+> runs these checks directly on its runner.
+
 The root Compose file delegates each service with `extends`. This preserves
 the default project name, checkout-specific overrides and existing commands.
 The shared services resolve `../../wp-data` relative to their file. The

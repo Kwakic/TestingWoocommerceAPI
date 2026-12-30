@@ -928,16 +928,16 @@ contain sensitive data. The [existing publisher](../../scripts/reporting/allure/
 checks paths, records and attachment references. Those checks do not inspect
 attachment contents for live credentials.
 
-Run the [offline tests](../../tests/shared/unit_tests/test_allure_sanitization.py)
+Run the [offline tests](../../tests/shared/unit_tests/staging/test_allure_sanitization.py)
 in Git Bash with the project environment active. They create synthetic data
 and exercise the installed Allure pytest adapter in a temporary directory.
 They require no deployment, real credentials or existing results.
 
 ```bash
 API_ENV=ci python -m pytest -p no:EcommerceAPI.plugins.allure_autogen -o addopts= -n 0 -q -rs \
-  tests/shared/unit_tests/test_allure_sanitization.py \
-  tests/shared/unit_tests/test_staging_allure.py \
-  tests/shared/unit_tests/test_selection_equivalence.py
+  tests/shared/unit_tests/staging/test_allure_sanitization.py \
+  tests/shared/unit_tests/staging/test_staging_allure.py \
+  tests/shared/unit_tests/analysis/test_selection_equivalence.py
 ```
 
 The exporter already calls

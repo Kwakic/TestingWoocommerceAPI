@@ -305,7 +305,7 @@ the expected/actual table. Check upstream failures, impact selection and the
 step is not sufficient. For local policy testing (not a live gate run):
 
 ```bash
-python -m pytest tests/shared/unit_tests/test_pr_quality_gate.py -q
+python -m pytest tests/shared/unit_tests/ci/test_pr_quality_gate.py -q
 ```
 
 See the CI Architecture Guide for [static-check internals](README_CI_ARCHITECTURE.md#how-ci_static_checkspy-works)

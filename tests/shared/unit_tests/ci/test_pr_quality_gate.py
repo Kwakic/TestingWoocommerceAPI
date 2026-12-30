@@ -2,15 +2,14 @@
 
 import json
 from importlib import import_module
-from pathlib import Path
 
 import pytest
 import yaml
 
 from EcommerceAPI.plugins.entities import build_entity_matrix
+from tests.shared.unit_tests.paths import ROOT
 
 pytestmark = [pytest.mark.shared, pytest.mark.unit, pytest.mark.pr]
-ROOT = Path(__file__).resolve().parents[3]
 ENTRIES = build_entity_matrix()["include"]
 REGISTERED = {row["entity"] for row in ENTRIES}
 

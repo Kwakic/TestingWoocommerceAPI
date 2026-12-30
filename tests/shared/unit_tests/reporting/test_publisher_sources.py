@@ -8,8 +8,8 @@ import yaml
 
 from scripts.reporting.preview import preview_staging_source as preview
 from scripts.reporting.publisher import publisher_sources as sources
-from scripts.staging_validation import ROOT
 from scripts.reporting.verification.verify_staging_artifacts import VerificationError
+from tests.shared.unit_tests.paths import ROOT
 from .helpers import save, simulate
 
 pytestmark = [pytest.mark.unit, pytest.mark.shared, pytest.mark.pr]

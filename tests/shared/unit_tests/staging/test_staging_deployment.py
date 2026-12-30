@@ -2,20 +2,36 @@
 
 import json
 import os
+import subprocess
+import sys
 from contextlib import contextmanager
 from importlib import import_module
-from pathlib import Path
 from unittest.mock import Mock
 
 import pytest
 import yaml
 
+from tests.shared.unit_tests.paths import ROOT
+
 pytestmark = [pytest.mark.shared, pytest.mark.unit, pytest.mark.pr]
-ROOT = Path(__file__).resolve().parents[3]
 SHA = "1" * 40
 DIGEST = "sha256:" + "a" * 64
 IMAGE = "ghcr.io/example/shop-rc@" + DIGEST
 VERSIONS = {"WORDPRESS_VERSION": "6.8.3"}
+
+
+def test_direct_staging_launcher_imports_from_outside_checkout(tmp_path):
+    """Exercise direct script imports without installed packages or starting a stack."""
+    result = subprocess.run(
+        [sys.executable, "-E", "-S", ROOT / "scripts/staging.py", "--help"],
+        cwd=tmp_path,
+        capture_output=True,
+        text=True,
+        timeout=15,
+    )
+    assert result.returncode == 0, result.stderr
+    for option in ("--release", "--evidence-dir", "--allure-export-dir"):
+        assert option in result.stdout
 
 
 @pytest.fixture

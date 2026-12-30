@@ -15,7 +15,8 @@ from scripts.reporting.portal import generate_portal
 from scripts.reporting.publisher import publish_reports
 from scripts.reporting.verification import verify_staging_artifacts as verifier
 from scripts.staging_evidence import Evidence
-from scripts.staging_validation import ROOT, SECRETS
+from scripts.staging_validation import SECRETS
+from tests.shared.unit_tests.paths import ROOT
 from .helpers import PUBLISHED, STARTED, report
 
 

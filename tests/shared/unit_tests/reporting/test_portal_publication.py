@@ -16,10 +16,10 @@ import pytest
 import yaml
 
 from scripts.reporting.allure import allure_results
+from tests.shared.unit_tests.paths import ROOT
 from .helpers import PUBLISHED, STARTED, report
 
 pytestmark = [pytest.mark.shared, pytest.mark.unit, pytest.mark.pr]
-ROOT = Path(__file__).resolve().parents[4]
 
 
 def test_portal_renders_known_results_without_inventing_missing_evidence(

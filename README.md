@@ -778,6 +778,8 @@ tests/shared/security/
 
 The intent is to keep **business-domain validation** separate from **framework-level unit and preflight checks**, and from **protocol-level contracts**.
 
+See the [shared unit test guide](tests/shared/unit_tests/README.md) to locate component tests, fixtures and offline checks.
+
 📚 [Full Project Structure](./docs/project-structure/README_project_navigation.md)
 
 ---

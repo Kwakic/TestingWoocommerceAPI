@@ -1,6 +1,5 @@
 """Protect post-merge API and critical UI selection without starting a shop."""
 
-from pathlib import Path
 import subprocess
 import sys
 from types import SimpleNamespace
@@ -10,9 +9,9 @@ import pytest
 from EcommerceAPI.plugins.entities import build_entity_matrix
 from scripts import compare_selection as selection
 from scripts import staging_ui
+from tests.shared.unit_tests.paths import ROOT
 
 pytestmark = [pytest.mark.shared, pytest.mark.unit, pytest.mark.pr]
-ROOT = Path(__file__).resolve().parents[3]
 
 
 def test_mandatory_post_merge_coverage():

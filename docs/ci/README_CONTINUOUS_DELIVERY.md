@@ -1003,12 +1003,12 @@ collection cannot prove execution, authentication, cleanup or a release pass.
 
 ### Permanent guard and review
 
-The [shared unit tests](../../tests/shared/unit_tests/test_selection_equivalence.py)
+The [shared unit tests](../../tests/shared/unit_tests/analysis/test_selection_equivalence.py)
 carry `unit` and `pr`, so the existing PR job runs the guard without a new
 workflow. They also check matrix discovery and the critical journey policy.
 
 ```bash
-python -m pytest tests/shared/unit_tests/test_selection_equivalence.py -n 0 -q
+python -m pytest tests/shared/unit_tests/analysis/test_selection_equivalence.py -n 0 -q
 ```
 
 To reproduce the PR job's lock behavior in Git Bash, run the guard with
@@ -1017,7 +1017,7 @@ lock. Only the isolated `--collect-only` child omits the stack lock plugin.
 Real test executions still require the normal lock.
 
 ```bash
-API_ENV=ci python -m pytest tests/shared/unit_tests/test_selection_equivalence.py::test_mandatory_post_merge_coverage -n 2 -q
+API_ENV=ci python -m pytest tests/shared/unit_tests/analysis/test_selection_equivalence.py::test_mandatory_post_merge_coverage -n 2 -q
 ```
 
 | Comparison exit | Meaning and QA action |

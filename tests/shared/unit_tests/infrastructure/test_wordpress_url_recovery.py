@@ -7,6 +7,8 @@ from pathlib import Path
 
 import pytest
 
+from tests.shared.unit_tests.paths import ROOT
+
 pytestmark = [pytest.mark.unit, pytest.mark.shared, pytest.mark.pr]
 
 
@@ -27,7 +29,7 @@ def bash_executable():
 
 
 def test_url_recovery_preserves_ownership_and_distinct_urls(tmp_path, monkeypatch):
-    script = Path(__file__).resolve().parents[3] / "scripts" / "wordpress_urls.sh"
+    script = ROOT / "scripts" / "wordpress_urls.sh"
     bash = bash_executable()
     shutil.copyfile(script, tmp_path / "urls.sh")
     (tmp_path / "docker").write_text(
@@ -92,7 +94,7 @@ esac
 def test_named_stack_refuses_conflicting_bind_before_docker(
     tmp_path, monkeypatch, prefix
 ):
-    script = Path(__file__).resolve().parents[3] / "scripts" / "local_stack.sh"
+    script = ROOT / "scripts" / "local_stack.sh"
     shutil.copyfile(script, tmp_path / "stack.sh")
     (tmp_path / ".env").write_text(
         "COMPOSE_PROJECT_NAME=qa-b\nWP_PORT=8181\nMYSQL_HOST_PORT=3311\nSTACK_BIND_PREFIX=127.0.0.1:\n"
