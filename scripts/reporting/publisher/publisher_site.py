@@ -14,13 +14,12 @@ import subprocess
 from tempfile import TemporaryDirectory
 from zipfile import BadZipFile
 
-from scripts import build_staging_history as builder
-from scripts import publication_receipts as receipts
-from scripts.publisher_sources import Source, reconcile
-from scripts.staging_history import HistoryError, require
-from scripts.verify_staging_artifacts import VerificationError
-
-import publish_reports as ci  # noqa: E402
+from scripts.reporting.allure import build_staging_history as builder
+from scripts.reporting.publisher import publication_receipts as receipts
+from scripts.reporting.publisher import publish_reports as ci
+from scripts.reporting.publisher.publisher_sources import Source, reconcile
+from scripts.reporting.allure.staging_history import HistoryError, require
+from scripts.reporting.verification.verify_staging_artifacts import VerificationError
 
 
 @dataclass(frozen=True)

@@ -789,6 +789,12 @@ Splitting pipelines by intent because:
 
 ## 🏛️ Repository Architecture
 
+The [dashboard workflow](../../.github/workflows/dashboard-publisher.yml)
+still runs `python3 .github/portal/publish_reports.py`. Both Python commands
+under `.github/portal/` delegate to the [root reporting package](../../scripts/reporting/README.md).
+Keep workflow policy in `.github/` and change report generation and styling
+in `scripts/reporting/`.
+
 ```text
 .github/
 ├── actions
@@ -804,11 +810,8 @@ Splitting pipelines by intent because:
 │       └── action.yml
 ├── portal
 │   ├── __init__.py
-│   ├── allure_results.py
 │   ├── generate_portal.py
-│   ├── publish_reports.py
-│   ├── source_attempts.py
-│   └── style.css
+│   └── publish_reports.py
 ├── scripts
 │   ├── __init__.py
 │   ├── generate_codeowners.py

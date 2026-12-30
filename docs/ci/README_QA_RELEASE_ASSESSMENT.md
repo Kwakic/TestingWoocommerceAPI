@@ -5,9 +5,9 @@ one phase at a time. Follow the active phase first; the reference sections
 later in this document explain how to assess a complete release.
 
 > [!IMPORTANT]
-> **Phase 2C.4.3.2 — Combined site rehearsal.** Review the local
-> [combined site](#combined-site-acceptance). Hosted publication and
-> a controlled hosted rejection remain open.
+> **Phase 2C.4.3.3a — Reporting structure.** Check [command compatibility](#reporting-layout-acceptance)
+> and preserve the [combined rehearsal](#combined-site-acceptance).
+> Hosted Staging publication and a controlled hosted rejection remain open.
 
 ## 🚦 Quick navigation
 
@@ -51,7 +51,8 @@ later in this document explain how to assess a complete release.
 | Phase 2C.4.2 — Local history | [Check Staging trends and retries](#local-history-acceptance). | Rehearsed offline |
 | Phase 2C.4.3.1 — Publisher source | [Rehearse eligibility and a site preview](#publisher-source-acceptance). | Offline only |
 | Phase 2C.4.3.2 — Combined site | [Check CI and Staging together](#combined-site-acceptance). | Offline only |
-| Remaining 2C.4.3.3–2C.6 work | [Validate hosted reporting before considering trigger changes](README_CONTINUOUS_DELIVERY.md#consolidation-roadmap). | ⏳ Planned |
+| Phase 2C.4.3.3a — Reporting structure | [Verify package and command boundaries](#reporting-layout-acceptance). | Local checks |
+| Remaining 2C.4.3.3b–2C.6 work | [Validate hosted reporting before considering trigger changes](README_CONTINUOUS_DELIVERY.md#consolidation-roadmap). | ⏳ Planned |
 | Phase 3 — Release gate | A Release Quality Gate evaluates evidence before Production approval. | ⏳ Planned |
 
 ### How the current workflow works
@@ -141,7 +142,7 @@ including an authenticated purchase through order confirmation.
 
 **Question for QA:** Do the downloaded results describe the exact image,
 tests and attempt shown in GitHub Actions? The
-[offline verifier](../../scripts/verify_staging_artifacts.py) checks this
+[offline verifier](../../scripts/reporting/verification/verify_staging_artifacts.py) checks this
 without Docker, credentials, network access, extraction or another test run.
 It cannot reproduce the live credential check or authorize publication.
 
@@ -173,7 +174,7 @@ flowchart TD
 
 ```bash
 source .venv/Scripts/activate
-python -m scripts.verify_staging_artifacts docs/ci/evidence/staging-run-11.json "$HOME/Downloads"
+python -m scripts.reporting.verification.verify_staging_artifacts docs/ci/evidence/staging-run-11.json "$HOME/Downloads"
 echo $?
 ```
 
@@ -239,10 +240,10 @@ the credential scan or grant permission to publish.
       185 distinct IDs, 182 passes and three real skips.
 - [ ] Confirm one point for #11 after a duplicate submission. Check
       `latest_attempt`, `latest_complete` and the CLI version in the ledger.
-- [ ] In the [history tests](../../tests/shared/unit_tests/test_staging_history.py),
+- [ ] In the [history tests](../../tests/shared/unit_tests/reporting/test_staging_history.py),
       verify late arrivals, latest-only retries, partial attempts, tampering,
       recovery and the 21st point. The native CLI check requires Allure 2.29.0.
-- [ ] Confirm the [CI comparison fixture](../../tests/shared/unit_tests/test_portal_publication.py)
+- [ ] Confirm the [CI comparison fixture](../../tests/shared/unit_tests/reporting/test_portal_publication.py)
       still passes and that workflow files and published paths are unchanged.
 
 In the local rehearsal, a separate temporary series reused all 185 IDs
@@ -267,7 +268,7 @@ Follow the [source verification walkthrough](README_ALLURE.md#verify-the-staging
 ### Combined site acceptance
 
 Follow the [combined rehearsal](README_ALLURE.md#rehearse-the-combined-site).
-The [offline tests](../../tests/shared/unit_tests/test_publisher_site.py)
+The [offline tests](../../tests/shared/unit_tests/reporting/test_publisher_site.py)
 build small archives with the real evidence writers and substitute local
 fixtures for GitHub and Java. The manual preview uses real Allure.
 
@@ -285,7 +286,23 @@ fixtures for GitHub and Java. The manual preview uses real Allure.
       files, Staging attachments and unexpected plugins. Reject a stale
       handoff and regenerate from the new Pages revision.
 - [ ] Leave live acceptance open for the hosted dry-run and a successful
-      single-commit publication of site and receipts in 2C.4.3.3.
+      single-commit publication of site and receipts in 2C.4.3.3c.
+
+### Reporting layout acceptance
+
+- [ ] Follow the [reporting guide](../../scripts/reporting/README.md#verify-the-layout).
+      Compare the previous and current commands, required options and exit codes.
+      Verification should return 0 for complete evidence, 2 for partial and 1 for corrupt.
+- [ ] Confirm the existing CI file command starts from a clean checkout and
+      portal generation loads the packaged stylesheet from any working directory.
+- [ ] Confirm the shared PR selection still collects each moved test exactly once.
+      Check the release runner, export worker and workflow files have no changes.
+- [ ] Compare the generated homepage and CSS at the same time and with the
+      same inputs. Keep the known [preview boundary](README_ALLURE.md#open-the-combined-preview)
+      in mind when checking a newer Pages snapshot.
+
+Hosted preview permissions, CI receipt migration and the eventual writer
+have separate [rollout criteria](README_ALLURE.md#hosted-rollout-contract).
 
 ### Operational reporting review
 

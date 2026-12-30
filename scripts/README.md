@@ -1,0 +1,27 @@
+# Project scripts
+
+Start here when deciding where a change belongs. Run Python modules from the
+repository root with the project virtual environment active.
+
+| Task | Where to work |
+|---|---|
+| Check downloaded evidence, build Allure history or assemble a site | [Reporting packages and commands](reporting/README.md) |
+| Deploy, validate and clean up temporary Staging | [Staging runner](staging.py), [validation](staging_validation.py), `staging_api.py`, `staging_ui.py` and `staging_probe.py` |
+| Record evidence and approve a release export | [Evidence](staging_evidence.py), [reporting worker](staging_reporting.py), [exporter](staging_allure.py), [credential check](check_allure_sanitization.py) and [upload checks](staging_upload.py) |
+| Compare coverage or release rehearsals | [Selection comparison](compare_selection.py) and [rehearsal comparison](compare_staging_rehearsals.py) |
+| Set up a local stack or seed data | [Stack lifecycle](local_stack.sh), `setup.sh`, `check_parallel_stacks.sh`, `wordpress_urls.sh`, `write_env_credentials.sh` and `seed_test_*.sh` |
+| Verify the packaged application | [Application verification](verify_application.py) |
+| Change GitHub job selection or required checks | [CI architecture](../docs/ci/README_CI_ARCHITECTURE.md) and `.github/scripts/` |
+
+## Why some reporting files stay here
+
+The Staging worker creates results while the temporary deployment exists.
+Changing its imports can affect a release before any archive reaches the
+publisher. Keep this path together until a separate Staging rehearsal can
+verify deployment, evidence and teardown. See the [delivery guide](../docs/ci/README_CONTINUOUS_DELIVERY.md).
+
+After upload, the [reporting code](reporting/README.md) checks those results
+and builds reports. Put new post-run logic in the matching package.
+Four older `python -m scripts.…` commands remain as small launchers for
+existing runbooks. The hosted CI command also keeps its original path under
+`.github/portal/`. Edit the implementation in `reporting/` when changing behavior.

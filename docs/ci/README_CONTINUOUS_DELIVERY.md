@@ -1099,7 +1099,7 @@ its diagnostic report publishes successfully.
 
 ### Freshness and ownership
 
-Today the [portal](../../.github/portal/generate_portal.py) marks Regression
+Today the [portal](../../scripts/reporting/portal/generate_portal.py) marks Regression
 and Performance stale after the next expected slot plus two hours. Regression
 runs daily at 02:00 UTC and Performance on Sundays at 04:00 UTC. A stale
 badge requires someone to look. It does not open an issue.
@@ -1133,7 +1133,9 @@ the issue after verifying a fresh replacement. Never attach rejected files.
 | 2C.4.2 | [Build isolated Staging history locally](README_ALLURE.md#isolated-staging-history). [Check retry handling and CI isolation](README_QA_RELEASE_ASSESSMENT.md#local-history-acceptance). |
 | 2C.4.3.1 | [Verify Staging sources and rehearse a read-only site preview](README_ALLURE.md#verify-the-staging-publisher-source). Check the [offline acceptance criteria](README_QA_RELEASE_ASSESSMENT.md#publisher-source-acceptance). |
 | 2C.4.3.2 | [Rehearse the combined site](README_ALLURE.md#rehearse-the-combined-site) locally. Validate isolated histories, per-producer receipts and the Pages base revision. See [acceptance checks](README_QA_RELEASE_ASSESSMENT.md#combined-site-acceptance). |
-| 2C.4.3.3 | Split the hosted read and write jobs. Inspect the dry-run site before enabling publication. Start with the first eligible post-merge release after enablement. |
+| 2C.4.3.3a | [Group post-run reporting code](../../scripts/reporting/README.md) and [check command compatibility](README_QA_RELEASE_ASSESSMENT.md#reporting-layout-acceptance). Keep the release runner and workflows unchanged. |
+| 2C.4.3.3b | Planned [read-only hosted preview](README_ALLURE.md#hosted-rollout-contract). Compare the CI results with the existing publisher and rehearse importing the current publication records. |
+| 2C.4.3.3c | Review a separate writer change. Establish CI receipts before switching over. Start Staging history with the first eligible post-activation release. |
 | 2C.4.4 | Show clearly separated CI and Staging reports in the portal. |
 | 2C.4.5 | Verify rejected exports, history isolation, timings, attribution, alerts and rollback. Record the migration boundary. |
 | 2C.5 | Consider one approved trigger removal per reversible PR. Verify fresh-stack coverage, reporting and the next merge. Restore that trigger if any required signal is lost. |

@@ -1,30 +1,18 @@
 """Exercise the local Staging builder without GitHub, Docker or public writes."""
 
 from collections import Counter
-import json
 from pathlib import Path
 import shutil
 import subprocess
 
 import pytest
 
-from scripts import build_staging_history as builder
-from scripts import staging_history as policy
-from scripts.verify_staging_artifacts import VerificationError
-from tests.shared.unit_tests.test_verify_staging_artifacts import (  # noqa: F401
-    bundle,
-    save,
-)
+from scripts.reporting.allure import build_staging_history as builder
+from scripts.reporting.allure import staging_history as policy
+from scripts.reporting.verification.verify_staging_artifacts import VerificationError
+from .helpers import read, save, simulate, snapshot
 
 pytestmark = [pytest.mark.unit, pytest.mark.shared, pytest.mark.pr]
-
-
-def read(path):
-    return json.loads(path.read_bytes())
-
-
-def snapshot(root):
-    return {f.relative_to(root): f.read_bytes() for f in root.rglob("*") if f.is_file()}
 
 
 @pytest.fixture
@@ -35,7 +23,7 @@ def workspace(tmp_path, monkeypatch):
 
 
 @pytest.fixture
-def submit(workspace, bundle, tmp_path):  # noqa: F811
+def submit(workspace, bundle, tmp_path):
     """Recreate all three ZIPs including their producer metadata for each run."""
 
     def prepare(number, attempt=1, problem=None):
@@ -53,57 +41,6 @@ def submit(workspace, bundle, tmp_path):  # noqa: F811
 
     send.prepare = prepare
     return send
-
-
-def simulate(inputs, out):
-    """Stand in only for Java. Keep executor, IDs, timings and trend retention observable."""
-    (folder,) = inputs
-    run = read(folder / "executor.json")
-    number = run["buildOrder"]
-    if out.exists():
-        shutil.rmtree(out)
-    for path in ("history", "widgets", "data/test-cases"):
-        (out / path).mkdir(parents=True)
-    for name in ("index.html", "app.js", "styles.css"):
-        (out / name).write_text(str(number))
-    write = builder._write
-    write(out / "widgets/executors.json", [run])
-    write(
-        out / "widgets/environment.json",
-        [{"name": "ci_job_id", "values": [run["buildUrl"].split("/")[-1]]}],
-    )
-    history = {p.name: read(p) for p in (folder / "history").glob("*.json")}
-    cases = history.get("history.json", {})
-    counts = dict.fromkeys(policy.COUNT_KEYS, 0)
-    for i, path in enumerate(folder.glob("*-result.json")):
-        result = read(path)
-        key, status = result["historyId"], result["status"]
-        uid = f"{number:08x}{i:08x}"
-        write(
-            out / f"data/test-cases/{uid}.json",
-            dict(historyId=key, uid=uid, status=status),
-        )
-        item = dict(uid=uid, status=status, time=dict(start=1, stop=25, duration=24))
-        if "statusDetails" in result:
-            item["statusDetails"] = result["statusDetails"]["message"]
-        case = cases.setdefault(
-            key, dict(items=[], statistic=dict.fromkeys(policy.COUNT_KEYS, 0))
-        )
-        case["items"] = [item, *case["items"][:19]]
-        for k in (status, "total"):
-            case["statistic"][k] += 1
-            counts[k] += 1
-    write(out / "widgets/summary.json", dict(statistic=counts, time={"start": 1}))
-    write(out / "history/history.json", cases)
-    stats = (
-        counts,
-        {"duration": 24},
-        {"Product defects": 1} if counts["failed"] else {},
-        {"run": counts["total"], "retry": 0},
-    )
-    for name, data in zip(policy.TRENDS, stats):
-        entry = dict(buildOrder=number, reportName=run["reportName"], data=data)
-        write(out / "history" / name, [entry, *history.get(name, [])[:19]])
 
 
 @pytest.fixture

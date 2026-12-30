@@ -8,7 +8,6 @@ import shutil
 import subprocess
 from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime, timedelta
-from importlib import import_module
 from pathlib import Path
 from threading import Barrier, Lock
 from zipfile import ZipFile
@@ -16,42 +15,11 @@ from zipfile import ZipFile
 import pytest
 import yaml
 
+from scripts.reporting.allure import allure_results
+from .helpers import PUBLISHED, STARTED, report
+
 pytestmark = [pytest.mark.shared, pytest.mark.unit, pytest.mark.pr]
-ROOT = Path(__file__).resolve().parents[3]
-STARTED = datetime(2026, 12, 1, 13, 30, tzinfo=UTC)
-PUBLISHED = STARTED + timedelta(minutes=45)
-
-
-@pytest.fixture
-def portal(monkeypatch):
-    monkeypatch.syspath_prepend(str(ROOT / ".github/portal"))
-    return import_module("generate_portal")
-
-
-@pytest.fixture
-def publisher(portal):
-    return import_module("publish_reports")
-
-
-def report(folder, *, started=STARTED, run_id="42", **counts):
-    folder.mkdir(parents=True)
-    for name in ("index.html", "app.js", "styles.css"):
-        (folder / name).write_text("Report content", encoding="utf-8")
-    widgets = folder / "widgets"
-    widgets.mkdir()
-    stats = dict(passed=1, failed=0, broken=0, skipped=0, unknown=0) | counts
-    (widgets / "summary.json").write_text(
-        json.dumps(
-            {
-                "statistic": {**stats, "total": sum(stats.values())},
-                "time": {"start": int(started.timestamp() * 1000)},
-            }
-        ),
-        encoding="utf-8",
-    )
-    (widgets / "environment.json").write_text(
-        json.dumps([{"name": "ci_job_id", "values": [run_id]}]), encoding="utf-8"
-    )
+ROOT = Path(__file__).resolve().parents[4]
 
 
 def test_portal_renders_known_results_without_inventing_missing_evidence(
@@ -104,90 +72,10 @@ def test_freshness_uses_the_workflow_schedules_and_madrid_observes_dst(portal):
 
 # Each submission starts with immutable inputs and a fresh checkout of the last
 # successful stage. The workflow test below verifies who provides serialization.
-@pytest.fixture
-def submissions(publisher, monkeypatch, tmp_path):
-    import allure_results
-
-    archives = {}
-
-    def prepare(number, suite="smoke", stems=("orders",), *, failed=False):
-        source_id = str(1000 + number)
-        inventory = []
-        for entity in stems:
-            artifact_id = len(archives) + 1
-            stem = f"ui-{entity}" if suite == "ui" else f"{entity}-{suite}"
-            inventory.append({"id": artifact_id, "name": f"{stem}-allure-results"})
-            archive = io.BytesIO()
-            with ZipFile(archive, "w") as data:
-                test = {
-                    "name": entity,
-                    "fullName": entity,
-                    "historyId": entity,
-                    "uuid": f"test-{artifact_id}",
-                    "status": "failed" if failed else "passed",
-                    "stage": "finished",
-                    "start": int(STARTED.timestamp() * 1000) + number,
-                    "stop": int(STARTED.timestamp() * 1000) + number + 10,
-                }
-                data.writestr(f"{artifact_id}-result.json", json.dumps(test))
-                data.writestr("environment.properties", f"ci_job_id={source_id}\n")
-            archives[artifact_id] = archive.getvalue()
-            inventory[-1]["digest"] = (
-                "sha256:" + hashlib.sha256(archives[artifact_id]).hexdigest()
-            )
-        return dict(
-            inventory=inventory,
-            suite=suite,
-            run_id=source_id,
-            run_number=number,
-            commit=f"{number:040x}",
-            now=PUBLISHED + timedelta(seconds=number),
-        )
-
-    def download(endpoint, stdout):
-        artifact_id = int(endpoint.split("/")[-2])
-        stdout.write(archives[artifact_id])
-
-    monkeypatch.setattr(allure_results, "gh_api", download)
-    return prepare, archives
-
-
-@pytest.fixture
-def simulate_cli(monkeypatch, portal):
-    """Stand in for Java only. Exercise the production archive and history code."""
-    import allure_results
-
-    def generate(dirs, out):
-        if out.exists():
-            shutil.rmtree(out)
-        run_id = (dirs[0] / "environment.properties").read_text().strip().split("=")[1]
-        order = portal.read_json(dirs[0] / "executor.json")["buildOrder"]
-        failed = sum(
-            portal.read_json(next(d.glob("*-result.json")))["status"] == "failed"
-            for d in dirs
-        )
-        report(out, run_id=run_id, failed=failed, passed=len(dirs) - failed)
-        trends = portal.read_json(dirs[0] / "history/history-trend.json") or []
-        (out / "history").mkdir()
-        for name in (
-            "history-trend",
-            "duration-trend",
-            "categories-trend",
-            "retry-trend",
-        ):
-            (out / f"history/{name}.json").write_text(
-                json.dumps(([{"buildOrder": order}] + trends)[:20])
-            )
-        (out / "history/history.json").write_text("{}")
-
-    monkeypatch.setattr(allure_results, "run_allure", generate)
-
-
 def test_ci_render_contract(
     publisher, submissions, simulate_cli, tmp_path, monkeypatch
 ):
     """Freeze CI's executor, restored history and deterministic output before sharing rendering."""
-    import allure_results
 
     generate = allure_results.run_allure
     prepare, _ = submissions
@@ -458,7 +346,6 @@ def test_real_allure_replays_multiple_browsers_and_test_history(
 def test_invalid_generated_report_is_never_staged(
     publisher, submissions, simulate_cli, tmp_path, monkeypatch, problem
 ):
-    import allure_results
 
     generate = allure_results.run_allure
 
@@ -667,7 +554,6 @@ def test_replacement_replays_later_run_only_once(
 def test_partial_ui_rerun_uses_evidence_per_browser(
     publisher, portal, attempt_evidence, tmp_path
 ):
-    import allure_results
 
     if not shutil.which("allure") or not shutil.which("java"):
         pytest.skip("Requires the Allure 2 CLI and Java")

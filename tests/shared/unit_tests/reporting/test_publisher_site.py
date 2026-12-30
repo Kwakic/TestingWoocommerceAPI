@@ -6,29 +6,21 @@ from zipfile import ZipFile
 
 import pytest
 
-from scripts import preview_publisher_site as preview
-from scripts import publication_receipts as receipts
-from scripts import publisher_site as central
-from scripts import publisher_sources as sources
-from scripts.staging_history import HistoryError
-from scripts.verify_staging_artifacts import VerificationError, verified_bundle
-from tests.shared.unit_tests.test_verify_staging_artifacts import (  # noqa: F401
-    bundle,
-    save,
+from scripts.reporting.preview import preview_publisher_site as preview
+from scripts.reporting.publisher import publication_receipts as receipts
+from scripts.reporting.publisher import publisher_site as central
+from scripts.reporting.publisher import publisher_sources as sources
+from scripts.reporting.allure.staging_history import HistoryError
+from scripts.reporting.verification.verify_staging_artifacts import (
+    VerificationError,
+    verified_bundle,
 )
-from tests.shared.unit_tests.test_portal_publication import (  # noqa: F401
-    PUBLISHED,
-    portal,
-    publisher,
-    simulate_cli,
-    submissions,
-)
-from tests.shared.unit_tests.test_staging_history import snapshot, read, simulate
+from .helpers import PUBLISHED, read, save, simulate, snapshot
 
 pytestmark = [pytest.mark.unit, pytest.mark.shared, pytest.mark.pr]
 
 
-def test_baseline_ci_only(publisher, submissions, simulate_cli, tmp_path):  # noqa: F811
+def test_baseline_ci_only(publisher, submissions, simulate_cli, tmp_path):
     """Freeze the legacy entry point and the exact scope of a CI update."""
     prepare, _ = submissions
     first, second = tmp_path / "first", tmp_path / "second"
@@ -62,7 +54,7 @@ STAGING = receipts.receipt_path("staging")
 
 
 @pytest.fixture
-def batch(tmp_path, submissions, bundle, simulate_cli, monkeypatch):  # noqa: F811
+def batch(tmp_path, submissions, bundle, simulate_cli, monkeypatch):
     """Use actual ZIP verifiers and both history engines. Stub GitHub and Java only."""
     builder = central.builder
     ci_generate = builder.publisher.run_allure

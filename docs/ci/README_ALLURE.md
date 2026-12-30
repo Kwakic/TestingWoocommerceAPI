@@ -624,7 +624,7 @@ flowchart TD
 ```bash
 source .venv/Scripts/activate
 allure --version
-python -m scripts.build_staging_history \
+python -m scripts.reporting.allure.build_staging_history \
   --record docs/ci/evidence/staging-run-11.json \
   --artifacts "$HOME/Downloads"
 allure open reports/staging/release
@@ -645,8 +645,8 @@ Stop the local server with Ctrl+C before replacing an open report on Windows.
 
 #### How the builder decides
 
-The [builder](../../scripts/build_staging_history.py) uses the [same renderer as CI](../../.github/portal/allure_results.py).
-The [Staging rules](../../scripts/staging_history.py) compare numeric
+The [builder](../../scripts/reporting/allure/build_staging_history.py) uses the [same renderer as CI](../../scripts/reporting/allure/allure_results.py).
+The [Staging rules](../../scripts/reporting/allure/staging_history.py) compare numeric
 `(run_number, attempt)`. The workflow run ID identifies the run.
 `executor.json` must use its workflow number for `buildOrder`. The ID of
 each test stays stable across commits, candidates, attempts and outcomes.
@@ -687,7 +687,7 @@ Keep unrelated files outside this dedicated output tree.
 Phase 2C.4.3.1 covers the **read side** locally. The live publisher still
 handles CI only. Its `completed` trigger has no success-only filter. It
 does not yet list **Build WooCommerce candidate** or select its three ZIPs.
-The [source checks](../../scripts/publisher_sources.py) handle successful
+The [source checks](../../scripts/reporting/publisher/publisher_sources.py) handle successful
 and failed releases independently of whether a report can be generated.
 
 ```mermaid
@@ -722,19 +722,19 @@ An expected but missing, expired or rejected upload is an error.
 The [snapshot](../../tests/shared/unit_tests/fixtures/staging-source-11.json)
 contains selected public metadata from #11. It models what GitHub returned
 at the time of capture. It cannot grant publication permission or establish
-current availability. The [automated tests](../../tests/shared/unit_tests/test_publisher_sources.py)
+current availability. The [automated tests](../../tests/shared/unit_tests/reporting/test_publisher_sources.py)
 generate their own tiny ZIPs and work after hosted artifacts expire.
 
 With the original downloads and [pinned CLI](#open-the-report), run from
 the repository root in Git Bash.
 
 ```bash
-python -m scripts.preview_staging_source \
+python -m scripts.reporting.preview.preview_staging_source \
   --metadata tests/shared/unit_tests/fixtures/staging-source-11.json \
   --artifacts "$HOME/Downloads"
 ```
 
-The [preview command](../../scripts/preview_staging_source.py) enforces
+The [preview command](../../scripts/reporting/preview/preview_staging_source.py) enforces
 `publish=False`. It builds a fresh, single-point report under
 `reports/staging-previews/preview-52624807880-1.zip` without changing
 local history. Extract into an empty folder and run
@@ -745,7 +745,10 @@ can still exist after failure. Always check the current exit and message.
 
 ### Rehearse the combined site
 
-Phase 2C.4.3.2 adds a [batch publisher](../../scripts/publisher_site.py)
+See the [reporting package map](../../scripts/reporting/README.md) for the
+implementation, test locations and compatible command names.
+
+Phase 2C.4.3.2 adds a [batch publisher](../../scripts/reporting/publisher/publisher_site.py)
 for local verification. A **producer** is a workflow such as Smoke, UI
 or Staging. A **receipt** records which attempts the publisher handled
 and binds each current report to its files. The hosted workflow still
@@ -771,18 +774,26 @@ flowchart TD
 #### Open the combined preview
 
 Use the [pinned CLI](#open-the-report) and the original #11 downloads.
-The [command](../../scripts/preview_publisher_site.py) reads the local
+The [command](../../scripts/reporting/preview/preview_publisher_site.py) reads the local
 `origin/gh-pages` tracking ref, with no network fetch or checkout.
 It models one Staging completion using the checked-in
 [metadata snapshot](../../tests/shared/unit_tests/fixtures/staging-source-11.json).
-The [offline tests](../../tests/shared/unit_tests/test_publisher_site.py)
+The [offline tests](../../tests/shared/unit_tests/reporting/test_publisher_site.py)
 generate small archives independently of GitHub retention.
 
 ```bash
 source .venv/Scripts/activate
 allure --version  # expect 2.29.0
-python -m scripts.preview_publisher_site --artifacts "$HOME/Downloads"
+python -m scripts.reporting.preview.preview_publisher_site --artifacts "$HOME/Downloads"
 ```
+
+The rehearsal uses fixed starting run numbers from Pages commit `dd38de5d3`.
+The command reads the current local tracking ref. If a newer CI publisher
+has already added runs at or beyond those numbers without matching receipts,
+expect `NO NEW SITE - CI receipt mismatch`. For example, Pages commit
+`8991bc08c` already includes Smoke #337 at the rehearsal boundary.
+Keep the previous site intact. Use the offline fixtures for repeatable
+checks until the hosted migration can verify and seed those receipts.
 
 On exit 0 the command prints the base commit and site hash. A failed
 rehearsal leaves any previous ZIP in place. After a successful run, use
@@ -851,7 +862,7 @@ proposed site. If the branch advances, discard the preview and rebuild.
 | `publication-state/staging/release/before.json` | Validated history before the latest complete point. Only that point can be replaced. A late insertion can replay **one** subsequent point and requires both sets of original verified archives. The seven-day Staging retention can close that window earlier. |
 | `staging/release/plugin/` | Allure 2.29.0 generates the behaviors, packages and screen-diff assets. Only the expected names and pinned bytes are allowed. Screen-diff assets do not imply screenshots were collected. |
 
-The [site validator](../../scripts/publication_receipts.py) rejects links,
+The [site validator](../../scripts/reporting/publisher/publication_receipts.py) rejects links,
 private inputs, raw archives and Staging attachments. CI retains its own
 attachment policy. `staging` and `publication-state` are reserved paths.
 Hashes detect mismatches against the reviewed base. They cannot authenticate
@@ -860,23 +871,47 @@ party. Keep the base revision and handoff values independent of the ZIP.
 
 #### Hosted rollout contract
 
-These are requirements for 2C.4.3.3. No Staging writer is enabled.
+Phase 2C.4.3.3a reorganizes reporting code only. The existing CI publisher
+still writes CI reports. The following steps are planned.
 
-1. Reconcile all eligible runs since each producer's rollout boundary.
-   The [existing queue](#publication-order-and-retention) reduces contention.
-   It cannot restore missed events. Reject incomplete or overlapping pages,
-   process each producer in run-number order and record handled attempts
-   only after a successful update. Never infer that older gaps are filled.
-2. Use trusted default-branch code and actions pinned by commit SHA. Keep
-   downloads, verification and rendering in a job with `actions: read` and
-   `contents: read`. Read fresh API data, never the rehearsal snapshot.
-3. Start with `publish: false`. Inspect the generated site artifact from a
-   clean hosted rehearsal before enabling writes. Transfer only that checked
-   site to a separate writer. Keep source ZIPs and private runner files out.
-4. Only the final writer gets `contents: write`. Never check out the
-   triggering commit there. Verify the handoff and Pages base revision.
-   If a push loses a race, rebuild against the new base in the read job
-   with bounded retries. Never force-push a stale site.
+**3b — Hosted preview**
+
+1. Keep the new path read-only with `publish: false` and no new writer job.
+   A reviewed file on `main` sets the first eligible run per producer.
+   Validate any manually supplied run ID against this repository, `main`
+   and the exact workflow name `Build WooCommerce candidate`. Use fresh
+   API metadata. Check the evidence even for failed or timed-out releases.
+2. Run trusted default-branch code, pin actions by commit SHA and start with
+   `permissions: {}`. Grant the preview only `actions: read` and
+   `contents: read`. Keep event fields out of inline shell commands and
+   restrict summaries to counts and approved values and paths.
+3. Reconcile all eligible runs from the reviewed boundaries in numeric
+   order, including missed events. The [existing queue](#publication-order-and-retention)
+   limits contention but cannot recover missed events. Reject pagination gaps
+   and overlaps. A newer receipt cannot prove an earlier gap was filled.
+   Skip Java and Allure when inventory shows no work. Plan a terminal
+   `ABANDONED_EXPIRED` record for expired inputs and report each once
+   when state can be saved. The local engine still uses `UNRESOLVED`.
+4. Compare CI history points and case identities with the existing publisher
+   for the same runs. Rehearse creating receipts for verified existing CI
+   reports and confirm replay adds no duplicate points. Inspect the preview
+   ZIP for unexpected changes, raw inputs and hidden files. Preserve only
+   `.nojekyll` among hidden files.
+
+**3c — Separately reviewed writer**
+
+1. Seed verified CI receipts at cutover. Give only the replacement writer
+   `contents: write`. Allow `QA_PUBLISHER_MODE` only to downgrade to preview.
+   Start Staging with the first eligible release after activation.
+2. Transfer only the generated site. Keep source archives and private
+   runner files out of the writer. Use trusted default-branch code there.
+   Independently validate the site tree, file allowlist, schemas, receipts
+   and report bytes in the writer, including a test with a forged site and
+   a matching handoff hash. Commit the site and receipts together.
+   Count an attempt as published only after the push succeeds.
+3. Serialize publication with `cancel-in-progress: false`. Fail visibly on
+   a changed Pages base. The next trigger reconciles against the fresh
+   revision. Never force-push or patch a stale preview.
 
 ### Offline Staging export check
 
@@ -889,7 +924,7 @@ The normal [Allure plugin](../../EcommerceAPI/plugins/allure_autogen.py)
 can attach framework configuration, summaries and CI links. The current
 configuration model excludes credential fields, but parameters, exception
 messages, captured output, URLs and request or response bodies may still
-contain sensitive data. The [existing publisher](../../.github/portal/allure_results.py)
+contain sensitive data. The [existing publisher](../../scripts/reporting/allure/allure_results.py)
 checks paths, records and attachment references. Those checks do not inspect
 attachment contents for live credentials.
 
