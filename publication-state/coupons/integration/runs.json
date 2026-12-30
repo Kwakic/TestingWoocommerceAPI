@@ -304,6 +304,25 @@
           "requires_source_record": true
         }
       ]
+    },
+    {
+      "commit": "c7696307f43350c20b76d5ceb55965c743237c58",
+      "source_run_id": "52815920050",
+      "run_number": 289,
+      "source_attempt": 1,
+      "published_at": "2026-12-30T18:49:03+00:00",
+      "artifacts": [
+        {
+          "id": 18268890584,
+          "name": "coupons-integration-allure-results",
+          "digest": "sha256:58a92ba20cc07f91f390e667687267b108d38ee7705617c1f464a62535497ca7",
+          "created_at": "2026-12-30T18:47:54Z",
+          "expired": false,
+          "job_id": 163489499201,
+          "source_attempt": 1,
+          "requires_source_record": true
+        }
+      ]
     }
   ]
 }
