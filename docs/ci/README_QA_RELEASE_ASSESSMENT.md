@@ -5,8 +5,9 @@ one phase at a time. Follow the active phase first; the reference sections
 later in this document explain how to assess a complete release.
 
 > [!IMPORTANT]
-> **Phase 2C.4.3.1 — Publisher source verification.** The read-only
-> rehearsal produces a local site ZIP. Hosted publication and a controlled hosted rejection remain open.
+> **Phase 2C.4.3.2 — Combined site rehearsal.** Review the local
+> [combined site](#combined-site-acceptance). Hosted publication and
+> a controlled hosted rejection remain open.
 
 ## 🚦 Quick navigation
 
@@ -49,7 +50,8 @@ later in this document explain how to assess a complete release.
 | Phase 2C.4.1 — Hosted evidence | [Reconcile all three original downloads](#verify-hosted-staging-evidence). | Verified on run #11 |
 | Phase 2C.4.2 — Local history | [Check Staging trends and retries](#local-history-acceptance). | Rehearsed offline |
 | Phase 2C.4.3.1 — Publisher source | [Rehearse eligibility and a site preview](#publisher-source-acceptance). | Offline only |
-| Remaining 2C.4.3.2–2C.6 work | [Validate hosted reporting before considering trigger changes](README_CONTINUOUS_DELIVERY.md#consolidation-roadmap). | ⏳ Planned |
+| Phase 2C.4.3.2 — Combined site | [Check CI and Staging together](#combined-site-acceptance). | Offline only |
+| Remaining 2C.4.3.3–2C.6 work | [Validate hosted reporting before considering trigger changes](README_CONTINUOUS_DELIVERY.md#consolidation-roadmap). | ⏳ Planned |
 | Phase 3 — Release gate | A Release Quality Gate evaluates evidence before Production approval. | ⏳ Planned |
 
 ### How the current workflow works
@@ -261,6 +263,29 @@ Follow the [source verification walkthrough](README_ALLURE.md#verify-the-staging
       preserves the Staging report and checkpoint byte for byte.
 - [ ] Keep live acceptance open until GitHub runs the read-only preview,
       the writer permissions are checked and two real releases show history.
+
+### Combined site acceptance
+
+Follow the [combined rehearsal](README_ALLURE.md#rehearse-the-combined-site).
+The [offline tests](../../tests/shared/unit_tests/test_publisher_site.py)
+build small archives with the real evidence writers and substitute local
+fixtures for GitHub and Java. The manual preview uses real Allure.
+
+- [ ] Confirm one inventory scan processes four producers even when only
+      one triggers the scan. Verify the inclusive boundary excludes #10
+      and accepts #11. A duplicate after chart rollover stays a duplicate.
+- [ ] Compare the entire tree in both directions. Only the producer's
+      files, its receipt and CI's homepage and build summary may change.
+- [ ] Check the preview homepage and the direct Staging URL. For #11 expect
+      185 recorded outcomes, 182 passed and 3 skipped. No second trend point yet.
+- [ ] Check a complete failure enters history, a partial changes only
+      verified metadata and an expired attempt records `UNRESOLVED` while
+      a healthy producer can advance. The publisher must signal failure.
+- [ ] Reject changed report bytes, invalid receipts or checkpoints, private
+      files, Staging attachments and unexpected plugins. Reject a stale
+      handoff and regenerate from the new Pages revision.
+- [ ] Leave live acceptance open for the hosted dry-run and a successful
+      single-commit publication of site and receipts in 2C.4.3.3.
 
 ### Operational reporting review
 

@@ -43,6 +43,13 @@ Continuous delivery (CD) tests the exact package proposed for release.
 | Staging reporting | Final CD job. Check approval and upload outcomes without rerunning tests. | [Download and verify the three archives](README_QA_RELEASE_ASSESSMENT.md#verify-hosted-staging-evidence). Staging has no Pages history yet. |
 | Regression and Performance | Separate scheduled coverage on the default branch. | Operational trends in the QA portal. Use manual entity runs for investigation. |
 
+**Where is the report?** An Actions artifact is a downloadable file for one
+run. The publisher uses verified results to generate the Allure report
+and carries forward history between runs. The portal is the homepage
+linking to published reports. The [combined preview](README_ALLURE.md#rehearse-the-combined-site)
+rehearses the publisher locally. Its Staging report has its own directory
+and history. The hosted workflow and homepage still serve CI only.
+
 **Example.** A Coupons change can select Coupons and its declared dependencies.
 Unknown impact selects broader coverage. A documentation-only change can
 skip both entity matrices while mandatory shared checks still run. The PR
@@ -844,7 +851,7 @@ The framework supports multiple execution environments. The selected environment
 | Docker containerized | `docker` | The custom test-runner container uses Compose service DNS (`wordpress`, `db`) |
 | GitHub Actions | `ci` | Hosted-runner pytest targets the Compose WordPress service through `localhost:8080` |
 | Shared development server | `dev` | Shared development environment |
-| Staging | `staging` | Temporary candidate deployment with isolated infrastructure and runtime settings; release suites planned for Phase 2B |
+| Staging | `staging` | Temporary candidate deployment with isolated infrastructure and sequential release suites |
 | Production | `prod` | Target Production profile; promotion is future work |
 
 Docker Compose provides exactly three services: `wordpress` (WordPress with
@@ -1045,7 +1052,7 @@ Linux, macOS and GitHub Actions are unaffected.
 | Temporary Staging deployment | `staging` |
 
 > **Note**
-> - Ordinary CI pytest workflows use `API_ENV=ci`; the Staging deployment has its own runtime context and does not run release suites yet.
+> - Ordinary CI pytest workflows use `API_ENV=ci`. The release suites share a temporary deployment with `API_ENV=staging`.
 > - Developers should normally use `API_ENV=test` when running tests locally.
 
 ---

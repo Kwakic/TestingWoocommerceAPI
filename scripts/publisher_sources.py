@@ -58,6 +58,18 @@ class Source:
     commit: str
     conclusion: str
 
+    @classmethod
+    def from_release(cls, record):
+        """Recover the expected source for a verified Staging ledger point."""
+        return cls(
+            "staging",
+            int(record["run_id"]),
+            record["run_number"],
+            int(record["attempt"]),
+            record["commit"],
+            "success" if record["release"] == "PASS" else "failure",
+        )
+
 
 def source(run: dict) -> Source | None:
     """Recognize completed main-branch producers, including failed test runs.

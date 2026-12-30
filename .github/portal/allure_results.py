@@ -40,6 +40,7 @@ def group_artifacts(inventory: list, suite: str) -> dict[Path, list[dict]]:
             entity, _, suffix = stem.rpartition("-")
             if (
                 suffix != suite
+                or entity.casefold() in {"staging", "publication-state"}
                 or suite not in PUBLIC_SUITES
                 or not (
                     entity in ENTITY_METADATA or (entity, suite) == ("shared", "smoke")
@@ -167,6 +168,12 @@ def render_report(run: dict, history: dict, inputs: list[Path], output: Path) ->
     """
     run_id = run["source_run_id"]
     if history:
+        # A restored checkpoint is data. Never let a key choose a destination
+        # outside Allure's history directory, even during a late CI replay.
+        if not isinstance(history, dict) or not all(
+            re.fullmatch(r"[a-z0-9-]+\.json", name) for name in history
+        ):
+            raise ValueError("Invalid Allure history filename")
         restored = inputs[0] / "history"
         restored.mkdir()
         for filename, data in history.items():

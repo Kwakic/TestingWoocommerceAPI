@@ -17,6 +17,23 @@ class PartialPreview(Exception):
     """The evidence is valid but must stay out of complete history."""
 
 
+def read_snapshot(item, metadata, directory):
+    """Resolve reviewed archive IDs to local downloads without using URLs."""
+
+    def local_archive(artifact_id):
+        # Browser downloads have the original artifact name. Never use a
+        # download URL or an arbitrary path supplied in a metadata snapshot.
+        (artifact,) = (a for a in metadata["artifacts"] if a["id"] == artifact_id)
+        name = artifact["name"]
+        if Path(name).name != name or "\\" in name:
+            raise VerificationError("artifact path")
+        return directory / f"{name}.zip"
+
+    return verify_staging(
+        item, metadata["run"], metadata["jobs"], metadata["artifacts"], local_archive
+    )
+
+
 def preview(metadata: dict, directory: Path, *, publish=False) -> Path | None:
     """Verify local downloads and package generated files for inspection only.
 
@@ -31,19 +48,7 @@ def preview(metadata: dict, directory: Path, *, publish=False) -> Path | None:
         return None
     if not item or item.suite != "staging":
         raise VerificationError("ineligible source")
-
-    def local_archive(artifact_id):
-        # Browser downloads have the original artifact name. Never use a
-        # download URL or an arbitrary path supplied in a metadata snapshot.
-        (artifact,) = (a for a in metadata["artifacts"] if a["id"] == artifact_id)
-        name = artifact["name"]
-        if Path(name).name != name or "\\" in name:
-            raise VerificationError("artifact path")
-        return directory / f"{name}.zip"
-
-    bundle = verify_staging(
-        item, run, metadata["jobs"], metadata["artifacts"], local_archive
-    )
+    bundle = read_snapshot(item, metadata, directory)
     if not bundle.complete:
         raise PartialPreview
     output = builder.REPORTS / "staging-previews"

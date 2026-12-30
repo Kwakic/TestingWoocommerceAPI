@@ -1132,7 +1132,7 @@ the issue after verifying a fresh replacement. Never attach rejected files.
 | 2C.4.1 | [Verify the three hosted archives and compare run #11 with CI](README_QA_RELEASE_ASSESSMENT.md#verify-hosted-staging-evidence). See [CI/CD at a glance](README_CI_ARCHITECTURE.md#cicd-at-a-glance) for current triggers. |
 | 2C.4.2 | [Build isolated Staging history locally](README_ALLURE.md#isolated-staging-history). [Check retry handling and CI isolation](README_QA_RELEASE_ASSESSMENT.md#local-history-acceptance). |
 | 2C.4.3.1 | [Verify Staging sources and rehearse a read-only site preview](README_ALLURE.md#verify-the-staging-publisher-source). Check the [offline acceptance criteria](README_QA_RELEASE_ASSESSMENT.md#publisher-source-acceptance). |
-| 2C.4.3.2 | Apply reconciliation to the staged Pages tree with isolated Staging history and persistent receipts. Preserve CI in both directions. |
+| 2C.4.3.2 | [Rehearse the combined site](README_ALLURE.md#rehearse-the-combined-site) locally. Validate isolated histories, per-producer receipts and the Pages base revision. See [acceptance checks](README_QA_RELEASE_ASSESSMENT.md#combined-site-acceptance). |
 | 2C.4.3.3 | Split the hosted read and write jobs. Inspect the dry-run site before enabling publication. Start with the first eligible post-merge release after enablement. |
 | 2C.4.4 | Show clearly separated CI and Staging reports in the portal. |
 | 2C.4.5 | Verify rejected exports, history isolation, timings, attribution, alerts and rollback. Record the migration boundary. |

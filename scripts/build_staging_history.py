@@ -62,18 +62,21 @@ def _check_tree(folder):
         require(path.is_file() or path.is_dir())
 
 
-def _load(folder, synthetic):
+def _load(folder, synthetic, checkpoint=None):
+    """Validate local history or a site with a separately stored checkpoint."""
     _plain(folder)
     if not folder.exists():
+        require(checkpoint is None or not checkpoint.exists())
         return [], None, {}, {}
     _check_tree(folder)
     require(
-        {p.name for p in folder.iterdir()} == {"release", "before.json"},
+        {p.name for p in folder.iterdir()}
+        == ({"release"} if checkpoint else {"release", "before.json"}),
         "unexpected Staging workspace",
     )
     report = folder / "release"
     data = _read(report / "publication.json")
-    before = _read(folder / "before.json")
+    before = _read(checkpoint or folder / "before.json")
     history = {}
     if data["points"]:
         source = report / "history"
@@ -193,7 +196,7 @@ def _swap(stage, destination, backup):
             print("Updated report. Inspect .staging-previous before the next build.")
 
 
-def _update(bundle, artifacts, folder, backup, scratch, synthetic):
+def _update(bundle, replay, folder, backup, scratch, synthetic):
     points, latest, history, before = _load(folder, synthetic)
     run = bundle.record
     operation = policy.action(points, latest, run)
@@ -219,7 +222,9 @@ def _update(bundle, artifacts, folder, backup, scratch, synthetic):
             if operation == "insert":
                 # Only one point can follow a late insertion. Regenerate it
                 # from the original verified ZIPs, never from HTML or JUnit.
-                pending.append(verified_bundle(previous, artifacts))
+                restored = replay(previous)
+                require(restored.record == previous, "replay source mismatch")
+                pending.append(restored)
         for source in pending:
             before = history
             points.append(source.record)
@@ -231,6 +236,31 @@ def _update(bundle, artifacts, folder, backup, scratch, synthetic):
     )
     _load(stage, synthetic)
     _swap(stage, folder, backup)
+    return operation
+
+
+CHECKPOINT = Path("publication-state/staging/release/before.json")
+
+
+def load_site(site):
+    """Check both halves of a staged report before using the history."""
+    return _load(site / "staging", False, site / CHECKPOINT)
+
+
+def update_site(site, bundle, replay, scratch):
+    """Apply the local history rules to a disposable copy of the Pages site.
+
+    The caller discards the whole copy on failure. Only approved report files
+    and the replay checkpoint can remain when this function returns.
+    """
+    policy.check_source(bundle.record, False)
+    folder = site / "staging"
+    checkpoint = site / CHECKPOINT
+    if folder.exists():
+        checkpoint.rename(folder / "before.json")
+    operation = _update(bundle, replay, folder, scratch / "backup", scratch, False)
+    checkpoint.parent.mkdir(parents=True, exist_ok=True)
+    (folder / "before.json").rename(checkpoint)
     return operation
 
 
@@ -257,7 +287,14 @@ def build(record: Path, artifacts: Path, *, synthetic=False) -> str:
     try:
         require(not backup.exists(), "inspect previous interrupted swap")
         with TemporaryDirectory(dir=parent, prefix=".staging-build-") as work:
-            return _update(bundle, artifacts, folder, backup, Path(work), synthetic)
+            return _update(
+                bundle,
+                lambda prior: verified_bundle(prior, artifacts),
+                folder,
+                backup,
+                Path(work),
+                synthetic,
+            )
     finally:
         lock.rmdir()
 

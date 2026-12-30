@@ -152,6 +152,7 @@ tests/
 │       ├── test_manual_entity_selection.py
 │       ├── test_portal_publication.py
 │       ├── test_publisher_sources.py
+│       ├── test_publisher_site.py
 │       ├── test_pr_impact.py
 │       ├── test_pr_quality_gate.py
 │       ├── test_staging_allure.py
@@ -393,6 +394,7 @@ Test workflows produce raw evidence and downloadable HTML independently. Only th
 | CD Phase 2C.4.1 — hosted evidence | [Verify three original ZIPs offline](../ci/README_QA_RELEASE_ASSESSMENT.md#verify-hosted-staging-evidence) and [understand the workflow list](../ci/README_CI_ARCHITECTURE.md#cicd-at-a-glance) | Run #11 verified |
 | CD Phase 2C.4.2 — isolated history | [Open one local Staging report](../ci/README_ALLURE.md#isolated-staging-history) and [check the ledger](../ci/README_QA_RELEASE_ASSESSMENT.md#local-history-acceptance) | Local only |
 | CD Phase 2C.4.3.1 — publisher source | [Verify source metadata and preview the site ZIP](../ci/README_ALLURE.md#verify-the-staging-publisher-source) | Offline only |
+| CD Phase 2C.4.3.2 — combined site | [Inspect CI and Staging together](../ci/README_ALLURE.md#rehearse-the-combined-site) | Offline only |
 | Production | Release approval and promotion of the validated digest, smoke, monitoring and rollback | Planned |
 
 Independent post-merge test workflows still run. Staging validation does
@@ -443,6 +445,9 @@ scripts/
 ├── build_staging_history.py          ← Render and replace the local Staging report
 ├── staging_history.py                ← Checkpoint validation, ledger and retry rules
 ├── publisher_sources.py              ← Reconcile runs and verify Staging producer and artifact identities
+├── publisher_site.py                 ← Stage independent CI and Staging updates together
+├── publication_receipts.py           ← Validate report hashes, replay state and public files
+├── preview_publisher_site.py         ← Rehearse a complete local Pages ZIP
 ├── preview_staging_source.py         ← Replay a metadata snapshot into an isolated site ZIP
 ├── wordpress_urls.sh                 ← WordPress URL handling and recovery
 └── write_env_credentials.sh          ← Generated credentials setup
@@ -842,6 +847,9 @@ TestEcommerceAPI
 │   ├── build_staging_history.py
 │   ├── preview_staging_source.py
 │   ├── publisher_sources.py
+│   ├── publisher_site.py
+│   ├── publication_receipts.py
+│   ├── preview_publisher_site.py
 │   ├── check_allure_sanitization.py
 │   ├── check_parallel_stacks.sh
 │   ├── compare_selection.py
@@ -986,6 +994,7 @@ TestEcommerceAPI
 │   │   │   ├── test_manual_entity_selection.py
 │   │   │   ├── test_portal_publication.py
 │   │   │   ├── test_publisher_sources.py
+│   │   │   ├── test_publisher_site.py
 │   │   │   ├── test_pr_impact.py
 │   │   │   ├── test_pr_quality_gate.py
 │   │   │   ├── test_selection_equivalence.py
