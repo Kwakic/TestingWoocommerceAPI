@@ -71,6 +71,9 @@ def ledger(points, latest, history, before, synthetic):
         "allure_version": CLI_VERSION,
         "points": [{"record": r, "content_sha256": digest(r)} for r in points],
         "latest_complete": points[-1] if points else None,
+        "latest_successful": next(
+            (r for r in reversed(points) if r["release"] == "PASS"), None
+        ),
         "latest_attempt": latest,
         "history_sha256": digest(history),
         "before_sha256": digest(before),
@@ -92,8 +95,13 @@ def check_ledger(data, history, before, synthetic):
     else:
         for point in points:
             check_identity(point, latest)
+    expected = ledger(points, latest, history, before, synthetic)
+    # Local 2C.4.2 reports predate the derived success pointer. Upgrade on
+    # the next actual change, preserving byte-for-byte duplicate handling.
+    if "latest_successful" not in data:
+        del expected["latest_successful"]
     require(
-        digest(data) == digest(ledger(points, latest, history, before, synthetic)),
+        digest(data) == digest(expected),
         "ledger or history checksum mismatch",
     )
     return points, latest

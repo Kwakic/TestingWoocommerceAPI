@@ -151,6 +151,7 @@ def test_partial_is_visible_without_replacing_report(workspace, simulated, tmp_p
     assert not (workspace / "index.html").exists()
     receipt = workspace / "publication.json"
     assert read(receipt)["latest_complete"] is None
+    assert read(receipt)["latest_successful"] is None
     assert simulated(11) == "append"
     previous = snapshot(workspace.parent)
     assert simulated(12, 1, "Smoke") == "partial"
@@ -165,6 +166,7 @@ def test_partial_is_visible_without_replacing_report(workspace, simulated, tmp_p
     ]
     assert simulated(12, 2, "UI") == "append"
     assert read(receipt)["latest_complete"]["release"] == "FAIL"
+    assert read(receipt)["latest_successful"]["run_number"] == 11
     assert orders(workspace) == [12, 11]
 
 

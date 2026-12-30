@@ -632,13 +632,14 @@ allure open reports/staging/release
 
 On an empty workspace expect `append`, 182 passed, three skipped and
 one point for #11. Repeating the command returns `unchanged`. A trend
-line needs another complete run. The first public point remains undecided.
+line needs another complete run. Start public history with the first eligible
+post-merge release after live publication is enabled. Keep #11 as a rehearsal.
 Stop the local server with Ctrl+C before replacing an open report on Windows.
 
 | Local file under the ignored `reports/staging/` folder | What to check |
 |---|---|
 | `release/index.html` | Latest complete report. Check the four suites, environment, commit, image digest and Actions link. |
-| `release/publication.json` | The ledger lists each complete run, attempt and content hash, plus the CLI version, source checksums, latest verified attempt and latest complete run. |
+| `release/publication.json` | The ledger lists each complete run, attempt and content hash, plus the CLI version, source checksums, latest verified attempt, latest complete run and latest successful complete run. Older ledgers gain the success field on their next update. |
 | `release/history/` | Allure shows the newest 20 trend points and up to 20 items per test. The ledger continues beyond that window. |
 | `before.json` | A checkpoint, meaning the validated history immediately before the latest complete point. A retry starts here so the replaced attempt disappears from the trend. |
 
@@ -680,6 +681,202 @@ After a forced interruption, check that no build is active before inspecting
 is absent, restore the previous directory to that name. Preserve both copies
 if uncertain. Clear a stale lock only after checking the report and ledger.
 Keep unrelated files outside this dedicated output tree.
+
+### Verify the Staging publisher source
+
+Phase 2C.4.3.1 covers the **read side** locally. The live publisher still
+handles CI only. Its `completed` trigger has no success-only filter. It
+does not yet list **Build WooCommerce candidate** or select its three ZIPs.
+The [source checks](../../scripts/publisher_sources.py) handle successful
+and failed releases independently of whether a report can be generated.
+
+```mermaid
+flowchart TD
+    A[Complete Actions run inventory] --> B[Compare with recorded attempts and rollout boundaries]
+    B --> C[Read current Staging run, all jobs and artifacts]
+    C --> D[Check producer, attempts and upload times]
+    D --> E[Select three IDs and verify ZIP digests]
+    E --> F[Match candidate, release evidence and Allure cases]
+    F --> G{Complete and still current?}
+    G -->|Yes| H[Render isolated site preview]
+    G -->|Valid partial| I[Diagnostics only]
+    G -->|Changed or inconsistent| J[Reject]
+```
+
+| Check | Reason |
+|---|---|
+| Repository and head repository IDs and names, workflow ID, path and name, push to `main` | Prevent a fork or similarly named workflow from supplying release reports. Recreating the repository or workflow requires reviewing its numeric ID. |
+| Current validation, approval, upload and separate reporting check | The approval and upload steps allow the release job to continue on error. The reporting check verifies their original outcomes. Only the candidate job may come from an earlier attempt. |
+| Exact artifact name, unique ID, source, creation time within the upload step and `expired: false` | Reject missing, ambiguous or stale inputs before downloading. Recheck the source attempt after downloading. |
+| [GitHub artifact digest](https://docs.github.com/en/rest/actions/artifacts) for every ZIP | A missing or mismatched digest blocks publication. The image digest in the candidate manifest cannot authenticate a ZIP. |
+| All four suite rows, allowed stop rules and one result for every recorded outcome | Derive completeness from content and check that the export label agrees. Preserve genuine skips. Compare repeated cases by occurrence count because mandatory evidence omits parameter values. |
+
+For example, after a passing #12, a fully tested failed #13 and a partial
+#14, the ledger shows `latest_attempt` 14, `latest_complete` 13 and
+`latest_successful` 12. The last field uses retained complete points after
+retry replacement. A cancelled source is neutral and leaves history alone.
+An expected but missing, expired or rejected upload is an error.
+
+#### Rehearse locally
+
+The [snapshot](../../tests/shared/unit_tests/fixtures/staging-source-11.json)
+contains selected public metadata from #11. It models what GitHub returned
+at the time of capture. It cannot grant publication permission or establish
+current availability. The [automated tests](../../tests/shared/unit_tests/test_publisher_sources.py)
+generate their own tiny ZIPs and work after hosted artifacts expire.
+
+With the original downloads and [pinned CLI](#open-the-report), run from
+the repository root in Git Bash.
+
+```bash
+python -m scripts.preview_staging_source \
+  --metadata tests/shared/unit_tests/fixtures/staging-source-11.json \
+  --artifacts "$HOME/Downloads"
+```
+
+The [preview command](../../scripts/preview_staging_source.py) enforces
+`publish=False`. It builds a fresh, single-point report under
+`reports/staging-previews/preview-52624807880-1.zip` without changing
+local history. Extract into an empty folder and run
+`allure open staging/release` from that folder. Exit 0 means preview created
+or cancellation explicitly reported, 2 means partial diagnostics or invalid
+arguments, and 1 means verification or generation failed. A previous ZIP
+can still exist after failure. Always check the current exit and message.
+
+### Rehearse the combined site
+
+Phase 2C.4.3.2 adds a [batch publisher](../../scripts/publisher_site.py)
+for local verification. A **producer** is a workflow such as Smoke, UI
+or Staging. A **receipt** records which attempts the publisher handled
+and binds each current report to its files. The hosted workflow still
+publishes CI only. No commit, push or live rollout happens in this rehearsal.
+
+```mermaid
+flowchart TD
+    A[One completion wakes the publisher] --> B[Scan all eligible runs across all pages]
+    C[Pages revision and validated receipts] --> B
+    B --> D[Order pending attempts within each producer]
+    D --> E[CI job evidence and existing CI renderer]
+    D --> F[Verified Staging evidence and isolated history]
+    E --> G[Apply each successful update to a disposable site]
+    F --> G
+    D --> H[Record unresolved attempts and preserve affected reports]
+    H --> I[Check whole site and receipts]
+    G --> I
+    I --> J{Same Pages base?}
+    J -->|Yes| K[Local preview ZIP]
+    J -->|No| L[Discard and rebuild from the new revision]
+```
+
+#### Open the combined preview
+
+Use the [pinned CLI](#open-the-report) and the original #11 downloads.
+The [command](../../scripts/preview_publisher_site.py) reads the local
+`origin/gh-pages` tracking ref, with no network fetch or checkout.
+It models one Staging completion using the checked-in
+[metadata snapshot](../../tests/shared/unit_tests/fixtures/staging-source-11.json).
+The [offline tests](../../tests/shared/unit_tests/test_publisher_site.py)
+generate small archives independently of GitHub retention.
+
+```bash
+source .venv/Scripts/activate
+allure --version  # expect 2.29.0
+python -m scripts.preview_publisher_site --artifacts "$HOME/Downloads"
+```
+
+On exit 0 the command prints the base commit and site hash. A failed
+rehearsal leaves any previous ZIP in place. After a successful run, use
+Git Bash from the repository root to serve a fresh extraction.
+
+```bash
+preview=$(mktemp -d reports/publisher-previews/view-XXXXXX) &&
+python -m zipfile -e reports/publisher-previews/qa-site-preview-52624807880-1.zip "$preview" &&
+python -m http.server 8000 --bind 127.0.0.1 --directory "$preview"
+```
+
+Open [the CI homepage](http://127.0.0.1:8000/) and
+[Staging release](http://127.0.0.1:8000/staging/release/) separately.
+Stop the server with Ctrl+C. The homepage will gain environment links in
+2C.4.4. The preview retains existing CI attachments. Keep the ZIP and
+extraction local under the ignored `reports/` directory.
+
+#### Publication and failure rules
+
+The publisher compares the full supplied Actions inventory with
+`publication-state/rollout.json` and the receipts. It rejects incomplete
+pagination. For example, a Smoke event can also recover Integration, UI
+and Staging results even if their own events never start a publisher.
+The ordering key is numeric `(run_number, attempt)` within each workflow.
+Cancelled runs are neutral. A changed identity for the same run stops the batch.
+
+| Inclusive first run in the **local** rehearsal | Smoke | Integration | UI | Regression | Performance | Staging |
+|---|---:|---:|---:|---:|---:|---:|
+| CI snapshot `dd38de5d` plus historical Staging fixture | 337 | 287 | 213 | 237 | 40 | 11 |
+
+These are fixed practice values. Staging #10 is excluded and #11 included.
+A newer CI snapshot that already contains runs at or above those boundaries
+needs a reviewed baseline. Hosted rollout must set fresh first numbers for
+all six producers at enablement. Start Staging with the first eligible
+post-merge run. Never backfill #11 into production reporting. Subsequent
+batches check the stored boundaries against the reviewed configuration.
+
+One workflow attempt is one unit of change. If a matrix fails halfway
+through generation, discard that attempt's entire copy. Other attempts
+can still update their own reports.
+
+| Evidence or failure | Receipt and visible result | Publisher outcome |
+|---|---|---|
+| Complete verified run, including a failed release | `APPLIED`. Refresh the report and its history. | Green if no outstanding reporting errors |
+| Valid early stop | `PARTIAL`. Advance the latest verified attempt only. Keep the previous HTML and trend, or metadata alone before the first complete run. | Green for reporting |
+| Missing, expired, invalid, unreplayable or failed generation | `UNRESOLVED` with no targets. Record `EXPIRED`, `INVALID_SOURCE`, `REPLAY_UNAVAILABLE` or `GENERATION_FAILED`. Keep the prior verified report. | Deliver healthy updates and the diagnostic together, then report red |
+| Corrupt state, incomplete inventory, invalid final tree or stale base | Discard the whole proposed update. | Stop and rebuild from a valid base |
+
+An unresolved attempt stays eligible for retry. A successful retry replaces
+its diagnostic. A higher handled attempt of the same run supersedes it.
+A later, different run can advance history while the earlier gap stays
+visible. The batch returns outstanding errors separately from the checked
+tree. Its `exit_code` is 1 with outstanding failures and 0 otherwise.
+The #11-only preview command exits 1 if that source is unresolved.
+The future hosted job must surface the error independently of the CD verdict.
+
+**The site and its receipts must travel in one `gh-pages` commit.** A dry-run
+or failed push advances neither on the remote. The next scan reads only the
+accepted revision. The handoff includes that base commit and a hash of the
+proposed site. If the branch advances, discard the preview and rebuild.
+
+| Location inside the site | What the publisher checks |
+|---|---|
+| `publication-state/receipts/<producer>-receipt.json` | Ordered attempts, fixed statuses and reasons, report paths, current `content_sha256` and replay-state hashes. Older attempts refer to the current destination after the chart drops a point. |
+| `staging/release/publication.json` | Latest verified attempt, latest complete and latest successful complete release. Each complete point matches an applied attempt. |
+| `publication-state/staging/release/before.json` | Validated history before the latest complete point. Only that point can be replaced. A late insertion can replay **one** subsequent point and requires both sets of original verified archives. The seven-day Staging retention can close that window earlier. |
+| `staging/release/plugin/` | Allure 2.29.0 generates the behaviors, packages and screen-diff assets. Only the expected names and pinned bytes are allowed. Screen-diff assets do not imply screenshots were collected. |
+
+The [site validator](../../scripts/publication_receipts.py) rejects links,
+private inputs, raw archives and Staging attachments. CI retains its own
+attachment policy. `staging` and `publication-state` are reserved paths.
+Hashes detect mismatches against the reviewed base. They cannot authenticate
+a replacement site and replacement receipts supplied together by an untrusted
+party. Keep the base revision and handoff values independent of the ZIP.
+
+#### Hosted rollout contract
+
+These are requirements for 2C.4.3.3. No Staging writer is enabled.
+
+1. Reconcile all eligible runs since each producer's rollout boundary.
+   The [existing queue](#publication-order-and-retention) reduces contention.
+   It cannot restore missed events. Reject incomplete or overlapping pages,
+   process each producer in run-number order and record handled attempts
+   only after a successful update. Never infer that older gaps are filled.
+2. Use trusted default-branch code and actions pinned by commit SHA. Keep
+   downloads, verification and rendering in a job with `actions: read` and
+   `contents: read`. Read fresh API data, never the rehearsal snapshot.
+3. Start with `publish: false`. Inspect the generated site artifact from a
+   clean hosted rehearsal before enabling writes. Transfer only that checked
+   site to a separate writer. Keep source ZIPs and private runner files out.
+4. Only the final writer gets `contents: write`. Never check out the
+   triggering commit there. Verify the handoff and Pages base revision.
+   If a push loses a race, rebuild against the new base in the read job
+   with bounded retries. Never force-push a stale site.
 
 ### Offline Staging export check
 

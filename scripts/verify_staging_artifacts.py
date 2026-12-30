@@ -248,23 +248,41 @@ def verified_bundle(record: Path | dict, directory: Path) -> VerifiedBundle:
     stage = "run record"
     try:
         run = _json(record.read_bytes()) if isinstance(record, Path) else record
-        identity = validate_record(run)
-        checksums = run["sha256"]
+        validate_record(run)
         suffix = f"{run['commit']}-{run['run_id']}-{run['attempt']}.zip"
-        stage = "candidate"
-        candidate = (
-            f"woocommerce-candidate-{run['commit']}-{run['candidate_attempt']}.zip"
+        paths = {
+            "candidate": directory
+            / f"woocommerce-candidate-{run['commit']}-{run['candidate_attempt']}.zip",
+            "evidence": directory / f"staging-evidence-{suffix}",
+            "allure": directory / f"staging-allure-{run['export']}-{suffix}",
+        }
+    except Exception:
+        raise VerificationError(stage) from None
+    return verify_archives(run, paths)
+
+
+def verify_archives(
+    run: dict, paths: dict[str, Path], *, from_actions=False
+) -> VerifiedBundle:
+    """Verify exact archives from reviewed names or a trusted Actions ID selection.
+
+    The Actions API attests the ZIP digests. Derive the image from the bound
+    manifest and completeness from evidence, never from an artifact label.
+    """
+    stage = "candidate"
+    try:
+        checksums = run["sha256"]
+        manifest = _read_zip(
+            paths["candidate"], checksums["candidate"], {"candidate.json"}
         )
-        _candidate(
-            _read_zip(
-                directory / candidate, checksums["candidate"], {"candidate.json"}
-            ),
-            identity,
-        )
+        if from_actions:
+            run = run | {"image": _json(manifest["candidate.json"])["image"]}
+        identity = validate_record(run)
+        _candidate(manifest, identity)
         stage = "release evidence"
         evidence = _evidence(
             _read_zip(
-                directory / f"staging-evidence-{suffix}",
+                paths["evidence"],
                 checksums["evidence"],
                 {"staging.json", "summary.md", "junit.xml"},
             ),
@@ -273,7 +291,7 @@ def verified_bundle(record: Path | dict, directory: Path) -> VerifiedBundle:
         )
         stage = "Allure results"
         files = _read_zip(
-            directory / f"staging-allure-{run['export']}-{suffix}",
+            paths["allure"],
             checksums["allure"],
             {"executor.json", "environment.properties"},
             results=True,
@@ -281,6 +299,8 @@ def verified_bundle(record: Path | dict, directory: Path) -> VerifiedBundle:
         counts = _compare(files.copy(), evidence, run["run_number"])
         complete = allure.coverage_reason(evidence) is None
         _require(run.get("complete", complete) is complete)
+        if from_actions:
+            run = run | {"complete": complete, "synthetic": False}
         return VerifiedBundle(run, files, counts, complete)
     except Exception:
         raise VerificationError(stage) from None
