@@ -4,7 +4,6 @@ import os
 import shutil
 import subprocess
 import sys
-from pathlib import Path
 from unittest.mock import Mock
 
 import pytest
@@ -12,10 +11,9 @@ import pytest
 from EcommerceAPI.plugins.entities import discover_entities
 from EcommerceAPI.src.metadata import entity_metadata as registry
 from EcommerceAPI.src.utils import db_utility
+from tests.shared.unit_tests.paths import ROOT
 
 pytestmark = [pytest.mark.shared, pytest.mark.unit, pytest.mark.pr]
-
-ROOT = Path(__file__).resolve().parents[3]
 
 
 def test_entity_source_paths_have_registered_owners():

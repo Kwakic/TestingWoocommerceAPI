@@ -268,11 +268,14 @@ Directory structure:
 ```text
 tests/shared/
 ├── unit_tests/
-│   ├── test_api_client_retries.py
-│   ├── test_async_transport.py
-│   ├── test_httpx_network_policy.py
-│   ├── test_httpx_sync.py
-│   ├── test_sync_transport_contracts.py
+│   ├── clients/
+│   │   └── test_api_client_retries.py
+│   ├── transports/
+│   │   ├── test_async_transport.py
+│   │   ├── test_httpx_errors.py
+│   │   ├── test_httpx_network_policy.py
+│   │   ├── test_httpx_sync.py
+│   │   └── test_sync_transport_contracts.py
 │   └── test_data_infrastructure/
 │       ├── test_product_factory.py
 │       └── test_resource_ownership.py

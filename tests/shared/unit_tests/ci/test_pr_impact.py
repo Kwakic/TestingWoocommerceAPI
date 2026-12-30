@@ -5,15 +5,14 @@ import os
 import subprocess
 import sys
 from importlib import import_module
-from pathlib import Path
 
 import pytest
 
 from EcommerceAPI.plugins.entities import build_entity_matrix
 from EcommerceAPI.src.metadata.entity_metadata import ENTITY_METADATA
+from tests.shared.unit_tests.paths import ROOT
 
 pytestmark = [pytest.mark.shared, pytest.mark.unit, pytest.mark.pr]
-ROOT = Path(__file__).resolve().parents[3]
 ENTRIES = build_entity_matrix()["include"]
 ALL = {row["entity"] for row in ENTRIES}
 
@@ -87,6 +86,27 @@ def test_shared_or_unknown_path_overrides_narrow_selection(impact, path):
     assert plan.mode == "full"
     assert plan.matrix["include"] == ENTRIES
     assert path in plan.reasons[0]
+
+
+@pytest.mark.parametrize(
+    "relative",
+    [
+        "analysis/test_selection_equivalence.py",
+        "ci/test_pr_impact.py",
+        "transports/helpers.py",
+        "paths.py",
+    ],
+)
+def test_shared_unit_changes_keep_full_coverage_without_image_build(impact, relative):
+    """A shared test or helper still overrides an otherwise narrow domain change."""
+    shared = f"tests/shared/unit_tests/{relative}"
+    assert (ROOT / shared).is_file()
+    plan = impact.select(
+        ["tests/orders/api/test_get_order.py", shared], ENTRIES, ENTITY_METADATA
+    )
+    assert plan.mode == "full"
+    assert plan.matrix == {"include": ENTRIES}
+    assert not plan.application_required
 
 
 @pytest.mark.parametrize(

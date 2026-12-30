@@ -139,35 +139,20 @@ tests/
 │   ├── preflight/            ← Framework readiness
 │   ├── security/             ← Authentication and permission checks
 │   └── unit_tests/           ← Isolated framework and CI logic
+│       ├── analysis/
+│       ├── ci/
+│       ├── clients/
+│       ├── configuration/
+│       ├── execution/
+│       ├── fixtures/
+│       ├── infrastructure/
+│       ├── release/
+│       ├── reporting/
+│       ├── staging/
 │       ├── test_data_infrastructure/
-│       ├── test_application_candidate.py
-│       ├── test_async_transport.py
-│       ├── test_docker_hub.py
-│       ├── test_httpx_errors.py
-│       ├── test_httpx_network_policy.py
-│       ├── test_httpx_sync.py
-│       ├── test_sync_transport_contracts.py
-│       ├── test_execution_lock.py
-│       ├── test_execution_reporting.py
-│       ├── test_manual_entity_selection.py
-│       ├── reporting
-│       │   ├── __init__.py
-│       │   ├── conftest.py
-│       │   ├── helpers.py
-│       │   ├── test_portal_publication.py
-│       │   ├── test_publisher_site.py
-│       │   ├── test_publisher_sources.py
-│       │   ├── test_reporting_layout.py
-│       │   ├── test_staging_history.py
-│       │   └── test_verify_staging_artifacts.py
-│       ├── test_pr_impact.py
-│       ├── test_pr_quality_gate.py
-│       ├── test_staging_allure.py
-│       ├── test_staging_deployment.py
-│       ├── test_staging_evidence.py
-│       ├── test_staging_validation.py
-│       ├── test_team_ownership.py
-│       └── ...
+│       ├── transports/
+│       ├── paths.py                 ← Find the checkout using pytest.ini
+│       └── test_manual_entity_selection.py  ← Direct manual workflow target
 ├── ui/
 │   ├── components/           ← Shared UI components
 │   ├── config/               ← UI configuration
@@ -179,7 +164,9 @@ tests/
 └── README.md
 ```
 
-The full tree below lists the files visible at depth four (excluding generated build output). Deeper UI and contract test files are not expanded in that snapshot; see the async navigation table for known deeper contract tests.
+The full tree below expands the unit suite. See the async navigation table
+for deeper contract tests and the [unit test guide](../../tests/shared/unit_tests/README.md)
+for component responsibilities and commands.
 
 ### 📋 Test Types per Domain
 
@@ -209,7 +196,10 @@ Use the registry to find the logical owner and GitHub reviewer for each domain. 
 - **Add domain test?** → Create `tests/{domain}/api/test_*.py`
 - **Add test data?** → Add to `tests/{domain}/data/`
 - **Add domain fixture?** → Add to `tests/{domain}/conftest.py`
-- **Add shared unit test?** → Add to `tests/shared/unit_tests/` and mark it `unit`
+- **Add a shared unit test?** Choose the component under `tests/shared/unit_tests/`
+  from the [placement guide](../../tests/shared/unit_tests/README.md#where-to-add-a-test).
+  The [manual selector](../../tests/shared/unit_tests/test_manual_entity_selection.py)
+  stays at the root for the exact path used by GitHub Actions.
 - **Add shared API/environment test?** → Add to `tests/shared/{contracts,security,preflight}/`
 
 ### 📖 Read Also
@@ -533,8 +523,8 @@ Project-level configuration and orchestration.
 | `EcommerceAPI/src/clients/protocols.py` | Shared request building and protocol logging |
 | `EcommerceAPI/src/core/` | Shared transport contracts, request/response models and retry decisions |
 | `EcommerceAPI/src/transports/httpx_sync.py` / `httpx_async.py` | Concrete HTTPX adapters and network policies |
-| `tests/shared/unit_tests/test_async_transport.py` | Offline async transport behavior |
-| `tests/shared/unit_tests/test_httpx_sync.py` / `test_httpx_network_policy.py` | HTTPX sync regression and network settings |
+| `tests/shared/unit_tests/transports/test_async_transport.py` | Offline async transport behavior |
+| `tests/shared/unit_tests/transports/test_httpx_sync.py` / `test_httpx_network_policy.py` | HTTPX sync regression and network settings |
 | `tests/shared/contracts/rest/test_async_rest.py` | Live async REST contracts |
 | `tests/shared/contracts/graphql/test_async_graphql.py` | Live async GraphQL contracts |
 | `tests/products/api/test_async_product_lifecycle.py` | Async product writes and ownership lifecycle |
@@ -1009,20 +999,33 @@ TestEcommerceAPI
 │   │   │   ├── test_authentication_matrix.py
 │   │   │   └── test_authentication_success.py
 │   │   ├── unit_tests
-│   │   │   ├── test_data_infrastructure
-│   │   │   ├── __init__.py
-│   │   │   ├── test_allure_sanitization.py
-│   │   │   ├── test_api_client_retries.py
-│   │   │   ├── test_application_candidate.py
-│   │   │   ├── test_async_transport.py
-│   │   │   ├── test_docker_hub.py
-│   │   │   ├── test_environment_profiles.py
-│   │   │   ├── test_execution_lock.py
-│   │   │   ├── test_execution_reporting.py
-│   │   │   ├── test_httpx_errors.py
-│   │   │   ├── test_httpx_network_policy.py
-│   │   │   ├── test_httpx_sync.py
-│   │   │   ├── test_manual_entity_selection.py
+│   │   │   ├── analysis
+│   │   │   │   ├── __init__.py
+│   │   │   │   └── test_selection_equivalence.py
+│   │   │   ├── ci
+│   │   │   │   ├── __init__.py
+│   │   │   │   ├── test_pr_impact.py
+│   │   │   │   ├── test_pr_quality_gate.py
+│   │   │   │   └── test_team_ownership.py
+│   │   │   ├── clients
+│   │   │   │   ├── __init__.py
+│   │   │   │   └── test_api_client_retries.py
+│   │   │   ├── configuration
+│   │   │   │   ├── __init__.py
+│   │   │   │   └── test_environment_profiles.py
+│   │   │   ├── execution
+│   │   │   │   ├── __init__.py
+│   │   │   │   ├── test_execution_lock.py
+│   │   │   │   └── test_execution_reporting.py
+│   │   │   ├── fixtures
+│   │   │   │   └── staging-source-11.json
+│   │   │   ├── infrastructure
+│   │   │   │   ├── __init__.py
+│   │   │   │   ├── test_docker_hub.py
+│   │   │   │   └── test_wordpress_url_recovery.py
+│   │   │   ├── release
+│   │   │   │   ├── __init__.py
+│   │   │   │   └── test_application_candidate.py
 │   │   │   ├── reporting
 │   │   │   │   ├── __init__.py
 │   │   │   │   ├── conftest.py
@@ -1033,16 +1036,31 @@ TestEcommerceAPI
 │   │   │   │   ├── test_reporting_layout.py
 │   │   │   │   ├── test_staging_history.py
 │   │   │   │   └── test_verify_staging_artifacts.py
-│   │   │   ├── test_pr_impact.py
-│   │   │   ├── test_pr_quality_gate.py
-│   │   │   ├── test_selection_equivalence.py
-│   │   │   ├── test_staging_allure.py
-│   │   │   ├── test_staging_deployment.py
-│   │   │   ├── test_staging_evidence.py
-│   │   │   ├── test_staging_validation.py
-│   │   │   ├── test_sync_transport_contracts.py
-│   │   │   ├── test_team_ownership.py
-│   │   │   └── test_wordpress_url_recovery.py
+│   │   │   ├── staging
+│   │   │   │   ├── __init__.py
+│   │   │   │   ├── test_allure_sanitization.py
+│   │   │   │   ├── test_staging_allure.py
+│   │   │   │   ├── test_staging_deployment.py
+│   │   │   │   ├── test_staging_evidence.py
+│   │   │   │   └── test_staging_validation.py
+│   │   │   ├── test_data_infrastructure
+│   │   │   │   ├── __init__.py
+│   │   │   │   ├── test_cleanup_outcomes.py
+│   │   │   │   ├── test_product_factory.py
+│   │   │   │   ├── test_resource_ownership.py
+│   │   │   │   └── test_session_cleanup_reporting.py
+│   │   │   ├── transports
+│   │   │   │   ├── __init__.py
+│   │   │   │   ├── helpers.py
+│   │   │   │   ├── test_async_transport.py
+│   │   │   │   ├── test_httpx_errors.py
+│   │   │   │   ├── test_httpx_network_policy.py
+│   │   │   │   ├── test_httpx_sync.py
+│   │   │   │   └── test_sync_transport_contracts.py
+│   │   │   ├── README.md
+│   │   │   ├── __init__.py
+│   │   │   ├── paths.py
+│   │   │   └── test_manual_entity_selection.py
 │   │   └── __init__.py
 │   ├── ui
 │   │   ├── components

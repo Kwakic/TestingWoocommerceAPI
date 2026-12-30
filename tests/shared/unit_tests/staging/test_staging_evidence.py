@@ -3,15 +3,15 @@
 from contextlib import contextmanager
 from importlib import import_module
 import json
-from pathlib import Path
 import subprocess
 from xml.etree import ElementTree as ET
 
 import pytest
 
+from tests.shared.unit_tests.paths import ROOT
+
 pytestmark = [pytest.mark.shared, pytest.mark.unit, pytest.mark.pr]
 IMAGE = "ghcr.io/example/candidate@sha256:" + "d" * 64
-ROOT = Path(__file__).resolve().parents[3]
 
 
 @pytest.fixture

@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import os
-from pathlib import Path
 
 import pytest
 
@@ -22,6 +21,7 @@ from tests.coupons.configs.config_coupons import API_HOSTS as COUPON_HOSTS
 from tests.customers.configs.config_customers import API_HOSTS as CUSTOMER_HOSTS
 from tests.orders.configs.config_orders import API_HOSTS as ORDER_HOSTS
 from tests.products.configs.config_products import API_HOSTS as PRODUCT_HOSTS
+from tests.shared.unit_tests.paths import ROOT
 
 
 EXPECTED_REST_HOSTS = {
@@ -199,10 +199,7 @@ def test_active_profile_selects_matching_endpoints_and_db_contract():
 
 @pytest.mark.unit
 def test_docker_credential_writer_only_targets_docker_dotenv():
-    repo_root = Path(__file__).resolve().parents[3]
-    writer = (repo_root / "scripts" / "write_env_credentials.sh").read_text(
-        encoding="utf-8"
-    )
+    writer = (ROOT / "scripts" / "write_env_credentials.sh").read_text(encoding="utf-8")
 
     assert "[[ ! -f .env ]]" in writer
     assert 'grep -q "^${key}=" .env' in writer

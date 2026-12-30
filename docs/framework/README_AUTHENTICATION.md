@@ -117,7 +117,7 @@ For anonymous GraphQL, borrow the same kind of fresh transport in `GraphQLClient
 
 - `EcommerceAPI/src/auth/` contains the strategy, factory and resolver.
 - `EcommerceAPI/src/integrations/woocommerce.py` selects application identities and checks REST readiness.
-- `tests/shared/unit_tests/test_sync_transport_contracts.py` covers independent identities, signing and redacted evidence.
+- `tests/shared/unit_tests/transports/test_sync_transport_contracts.py` covers independent identities, signing and redacted evidence.
 - `tests/shared/security/` exercises WooCommerce's mechanism-specific responses on a live stack. Authenticated GraphQL identity is covered by the shared GraphQL contract checks.
 
 See the [API client guide](../development/README_API_CLIENT.md) for pool ownership, retries and diagnostic access.

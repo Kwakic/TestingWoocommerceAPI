@@ -25,3 +25,17 @@ and builds reports. Put new post-run logic in the matching package.
 Four older `python -m scripts.…` commands remain as small launchers for
 existing runbooks. The hosted CI command also keeps its original path under
 `.github/portal/`. Edit the implementation in `reporting/` when changing behavior.
+
+## Find the matching offline checks
+
+The [shared unit test guide](../tests/shared/unit_tests/README.md) groups checks
+by the behavior they protect. For example, `compare_selection.py` compares
+workflow and release coverage, so its tests live in `analysis/`. The
+`staging/` tests cover evidence production and the `reporting/` tests
+cover downloaded artifacts and site generation.
+
+When moving scripts in a future change, include Staging in the readiness
+review because `staging.py` imports `packaged_store` from `verify_application.py`.
+Check direct file execution as well as package imports. Keep the name
+`allure_export.py` for the planned Staging exporter move to avoid shadowing
+the installed `allure` library. The current exporter is still `staging_allure.py`.

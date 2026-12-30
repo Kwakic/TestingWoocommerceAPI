@@ -5,7 +5,7 @@ requests use the Docker service hostname. A per-Compose-project lock prevents a
 host pytest session from using that same WordPress environment at the same
 time. The Makefile owns the lock for its managed workflows; direct pytest
 sessions acquire and release it here. Root conftest.py loads this runtime
-plugin. Its unit tests live in tests/shared/unit_tests/test_execution_lock.py.
+plugin. Its unit tests live in tests/shared/unit_tests/execution/test_execution_lock.py.
 """
 
 from __future__ import annotations

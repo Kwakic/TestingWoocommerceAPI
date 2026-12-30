@@ -361,7 +361,7 @@ is authorized by this checklist.
 4. Check **Save Staging release evidence** and the final job conclusion.
    If a suite failed, check that the report retained the failure and shows
    blocked suites as `NOT_RUN`. Missing evidence blocks acceptance. Never
-   break a live workflow to simulate failure. The [offline tests](../../tests/shared/unit_tests/test_staging_evidence.py)
+   break a live workflow to simulate failure. The [offline tests](../../tests/shared/unit_tests/staging/test_staging_evidence.py)
    exercise these cases.
 5. Record the run link, digest, evidence name, unexplained gaps and QA
    recommendation. A green report alone grants no Production approval.
@@ -488,7 +488,7 @@ file list, the Phase 2B.1 implementation and documentation paths are:
 ```bash
 git add -- scripts/staging.py scripts/staging_validation.py scripts/staging_probe.py \
   .github/workflows/continuous-delivery.yml \
-  tests/shared/unit_tests/test_staging_validation.py \
+  tests/shared/unit_tests/staging/test_staging_validation.py \
   README.md docs/ci/README_CONTINUOUS_DELIVERY.md \
   docs/ci/README_QA_RELEASE_ASSESSMENT.md docs/ci/README_CI_ARCHITECTURE.md \
   docs/project-structure/README_project_navigation.md
@@ -640,9 +640,9 @@ from the repository root in Git Bash.
 source .venv/Scripts/activate
 
 AUTO_ALLURE_REPORT=false python -m pytest -o addopts= -o log_cli=false -n 0 -q \
-  tests/shared/unit_tests/test_staging_validation.py \
-  tests/shared/unit_tests/test_staging_deployment.py \
-  tests/shared/unit_tests/test_application_candidate.py
+  tests/shared/unit_tests/staging/test_staging_validation.py \
+  tests/shared/unit_tests/staging/test_staging_deployment.py \
+  tests/shared/unit_tests/release/test_application_candidate.py
 ```
 
 Codex reported **118 passed** with this selection after correcting a test
@@ -975,5 +975,5 @@ Production deployment decision.
 - [Docker Infrastructure](README_DOCKER_INFRASTRUCTURE.md) — images,
   environment ownership and Compose lifecycle.
 - [Git Workflow Handbook](README_GIT_WORKFLOW_HANDBOOK.md) — branching and PRs.
-- [Staging validation unit tests](../../tests/shared/unit_tests/test_staging_validation.py) —
+- [Staging validation unit tests](../../tests/shared/unit_tests/staging/test_staging_validation.py) —
   runtime safety and failure-handling coverage.

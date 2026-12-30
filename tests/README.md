@@ -195,10 +195,10 @@ Examples include:
 
 ### Unit tests
 
-`tests/shared/unit_tests/` contains tests for framework logic that runs without
-WooCommerce, a database, or network access. In pull-request validation,
-GitHub Actions runs Unit and Preflight as independent jobs; the PR Quality Gate
-requires both to succeed.
+The [shared unit test guide](shared/unit_tests/README.md) maps each component
+to its test directory. These tests run without WooCommerce, a database or
+external services. Transport tests can use a local HTTP server. The PR Quality
+Gate requires both the Unit and Preflight jobs to succeed.
 
 The shared unit suite also checks that the **Manual Entity Tests** dropdown
 matches the framework registry and that its matrix selects the requested entities.

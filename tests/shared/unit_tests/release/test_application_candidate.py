@@ -5,15 +5,15 @@ import json
 import re
 import tarfile
 from importlib import import_module
-from pathlib import Path
 from unittest.mock import Mock
 from urllib.error import HTTPError
 
 import pytest
 import yaml
 
+from tests.shared.unit_tests.paths import ROOT
+
 pytestmark = [pytest.mark.shared, pytest.mark.unit, pytest.mark.pr]
-ROOT = Path(__file__).resolve().parents[3]
 DIGEST = "sha256:" + "a" * 64
 
 

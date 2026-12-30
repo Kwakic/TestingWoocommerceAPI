@@ -159,7 +159,7 @@ The framework registry holds the entity names, logical teams, criticality tiers 
 
 The generated CODEOWNERS file places the shared default first and domain-specific patterns afterward. GitHub uses the last matching pattern, not necessarily the most specific one. The file must already exist on the PR's base branch for its rules to apply.
 
-The existing shared PR unit lane checks that domain source directories, entity metadata and review rules agree. Matrix generation also rejects incomplete ownership. GitHub account existence, write access and team visibility must be verified on GitHub when assignments change. [Ownership tests](../../tests/shared/unit_tests/test_team_ownership.py)
+The existing shared PR unit lane checks that domain source directories, entity metadata and review rules agree. Matrix generation also rejects incomplete ownership. GitHub account existence, write access and team visibility must be verified on GitHub when assignments change. [Ownership tests](../../tests/shared/unit_tests/ci/test_team_ownership.py)
 
 ### Read a CODEOWNERS rule
 
@@ -210,7 +210,7 @@ Suppose the commerce team already owns Customers and will also take responsibili
    python .github/scripts/generate_codeowners.py
    python .github/scripts/generate_matrix.py --entity customers
    python .github/scripts/generate_matrix.py --entity products
-   python -m pytest tests/shared/unit_tests/test_team_ownership.py -q
+   python -m pytest tests/shared/unit_tests/ci/test_team_ownership.py -q
    ```
 
 5. **Review the change and include both files in the same pull request.** Check the registry and generated rules together. In this portfolio, the Products heading becomes `# products | commerce team`. Both teams route to `@Kwakic`, so the reviewer lines still show that account. In an organization where the teams have different GitHub handles, the Products reviewer lines also change. Update the ownership table above when making an actual transfer.
@@ -883,7 +883,7 @@ Introducing a new business entity is an architectural change.
 python .github/scripts/generate_codeowners.py --write
 git diff -- .github/CODEOWNERS
 python .github/scripts/generate_codeowners.py
-python -m pytest tests/shared/unit_tests/test_team_ownership.py tests/shared/unit_tests/test_manual_entity_selection.py -q
+python -m pytest tests/shared/unit_tests/ci/test_team_ownership.py tests/shared/unit_tests/test_manual_entity_selection.py -q
 ```
 
 ---

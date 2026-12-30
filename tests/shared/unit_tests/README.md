@@ -1,0 +1,74 @@
+# Shared unit tests
+
+Use this suite for framework behavior that can be checked without a live
+shop, database or external service. Some tests use loopback HTTP, Git, Bash,
+OpenSSL or a local Allure CLI. See the [project map](../../../docs/project-structure/README_project_navigation.md)
+for the repository layout and the [marker policy](../../README.md#pytest-marker-policy)
+for PR selection.
+
+## Where to add a test
+
+Choose the component whose behavior would need fixing if the assertion failed.
+
+| Directory | What belongs here |
+|---|---|
+| [clients](clients/) | Public API client behavior, such as whether a request may be retried. |
+| [transports](transports/) | HTTPX, sync and async senders, signing, network settings and transport errors. |
+| [configuration](configuration/) | Environment profiles, configuration precedence and credential destinations. |
+| [execution](execution/) | Checkout locks, metadata and summaries produced by a test execution. |
+| [ci](ci/) | PR impact analysis, required checks and ownership policy. |
+| [analysis](analysis/) | Offline comparisons of workflow selection with release coverage, including browser and parameter identity. |
+| [infrastructure](infrastructure/) | Docker Hub behavior, stack protection and WordPress URL recovery. |
+| [release](release/) | Application readiness, packaging and candidate publication checks. |
+| [staging](staging/) | Candidate consumption, deployment, validation, teardown and production of approved evidence. |
+| [reporting](reporting/) | Verification of downloaded evidence, Allure history, previews and the published site. |
+| [test_data_infrastructure](test_data_infrastructure/) | Factories, resource ownership and cleanup. |
+| [fixtures](fixtures/) | Static, sanitized inputs such as [the run 11 metadata snapshot](fixtures/staging-source-11.json). |
+
+[Manual entity selection](test_manual_entity_selection.py) stays at the suite
+root because the [manual workflow](../../../.github/workflows/manual-entity-tests.yml)
+runs that exact file before it builds a matrix. Move both references together
+in a future CI change. Put new CI policy tests in `ci/`.
+
+## Add a case
+
+1. Reuse an existing module for the component or add a descriptive `test_*.py`
+   file in its directory. Keep business tests in their existing domain suites.
+2. Apply `shared` and `unit`. Add `pr` when the case belongs in the mandatory
+   fast checks. A folder name alone does not select a test for a PR.
+3. Keep test data isolated with `tmp_path` and `monkeypatch`. Put reusable
+   helpers in a sibling module, like the [HTTP peer](transports/helpers.py).
+   Scope shared pytest fixtures to the smallest relevant `conftest.py`, as
+   in [reporting](reporting/conftest.py).
+4. For repository files, import [ROOT](paths.py). It finds `pytest.ini`
+   above the helper, so changing the working directory or test depth is safe.
+
+```python
+from tests.shared.unit_tests.paths import ROOT
+
+workflow = ROOT / ".github/workflows/pr-validation.yml"
+```
+
+## Check a change
+
+From the repository root with the project environment active, choose the
+smallest command that covers your change.
+
+```bash
+# One component
+python -m pytest tests/shared/unit_tests/transports -q
+
+# All shared unit tests, including cases outside the PR selection
+python -m pytest tests/shared/unit_tests -m unit -q -rs
+
+# The two independent shared fast checks on a PR
+python -m pytest tests/shared -m "unit and pr" -q -rs
+python -m pytest tests/shared -m "preflight and pr" -q -rs
+```
+
+When moving tests, capture `--collect-only -q` before and after the move.
+Compare each full pytest ID, including the class, function and parameter
+suffix, using only the explicit old-to-new file mapping. Check the full
+unit and PR selections separately. A matching count can hide a lost case
+and a duplicate. Run changed modules independently to catch import-order
+or fixture dependencies.

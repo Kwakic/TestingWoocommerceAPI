@@ -9,7 +9,8 @@ from EcommerceAPI.src.core.request_context import RequestContext
 from EcommerceAPI.src.core.retry import RetryPolicy
 from EcommerceAPI.src.transports.httpx_async import HttpxAsyncTransport
 from EcommerceAPI.src.transports.httpx_sync import HttpxSyncTransport
-from tests.shared.unit_tests.test_httpx_sync import peer
+
+from .helpers import peer
 
 pytestmark = [pytest.mark.unit, pytest.mark.shared, pytest.mark.pr]
 ONCE = RetryPolicy(max_attempts=1)

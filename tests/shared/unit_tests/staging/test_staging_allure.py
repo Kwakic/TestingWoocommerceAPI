@@ -17,9 +17,9 @@ from scripts import staging_allure as report
 from scripts import staging_reporting, staging_upload
 from scripts.staging_evidence import Evidence
 from scripts.staging_validation import RUNTIME_IDENTITY, SECRETS
+from tests.shared.unit_tests.paths import ROOT
 
 pytestmark = [pytest.mark.shared, pytest.mark.unit, pytest.mark.pr]
-ROOT = Path(__file__).resolve().parents[3]
 
 
 @pytest.fixture

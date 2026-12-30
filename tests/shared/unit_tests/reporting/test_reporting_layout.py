@@ -8,7 +8,7 @@ import sys
 import pytest
 
 from scripts.reporting.portal import generate_portal
-from scripts.staging_validation import ROOT
+from tests.shared.unit_tests.paths import ROOT
 from .helpers import save
 
 pytestmark = [pytest.mark.shared, pytest.mark.unit, pytest.mark.pr]

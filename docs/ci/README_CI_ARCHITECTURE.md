@@ -1332,9 +1332,12 @@ and examples are legacy and are not part of the active CI process.
 
 ### Unit tests
 
-The unit suite lives under `tests/shared/unit_tests/` and uses the `unit`
-pytest marker. It covers isolated client retry, factory, and ownership logic
-without starting WooCommerce, Docker, MySQL, or making network requests.
+The [shared unit suite](../../tests/shared/unit_tests/README.md) groups tests by
+component. GitHub collects `tests/shared/` recursively and selects `unit and pr`.
+The local command below also runs cases without `pr`. Keep
+[manual entity selection](../../tests/shared/unit_tests/test_manual_entity_selection.py)
+at its current path while the [manual workflow](../../.github/workflows/manual-entity-tests.yml)
+invokes the file directly.
 
 ```bash
 pytest tests/shared/unit_tests -m unit -v
@@ -2315,7 +2318,7 @@ To validate the policy locally, activate the project virtual environment and
 run its unit tests without Docker or live GitHub API calls:
 
 ```bash
-python -m pytest tests/shared/unit_tests/test_pr_quality_gate.py -q
+python -m pytest tests/shared/unit_tests/ci/test_pr_quality_gate.py -q
 ```
 
 The script itself normally runs only in Actions: it needs the `PR_NEEDS`,
