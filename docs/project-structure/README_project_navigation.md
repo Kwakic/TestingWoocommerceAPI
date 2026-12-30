@@ -150,17 +150,22 @@ tests/
 │       ├── test_execution_lock.py
 │       ├── test_execution_reporting.py
 │       ├── test_manual_entity_selection.py
-│       ├── test_portal_publication.py
-│       ├── test_publisher_sources.py
-│       ├── test_publisher_site.py
+│       ├── reporting
+│       │   ├── __init__.py
+│       │   ├── conftest.py
+│       │   ├── helpers.py
+│       │   ├── test_portal_publication.py
+│       │   ├── test_publisher_site.py
+│       │   ├── test_publisher_sources.py
+│       │   ├── test_reporting_layout.py
+│       │   ├── test_staging_history.py
+│       │   └── test_verify_staging_artifacts.py
 │       ├── test_pr_impact.py
 │       ├── test_pr_quality_gate.py
 │       ├── test_staging_allure.py
-│       ├── test_staging_history.py
 │       ├── test_staging_deployment.py
 │       ├── test_staging_evidence.py
 │       ├── test_staging_validation.py
-│       ├── test_verify_staging_artifacts.py
 │       ├── test_team_ownership.py
 │       └── ...
 ├── ui/
@@ -341,11 +346,9 @@ Automation, workflows, and GitHub-specific configuration.
 │   ├── setup-python-project/action.yml  ← Python project setup
 │   └── setup-woocommerce/action.yml     ← WooCommerce setup
 ├── portal/
-│   ├── allure_results.py               ← Raw artifact validation and Allure generation
-│   ├── source_attempts.py              ← Attempt-aware source evidence selection
-│   ├── publish_reports.py              ← History reconciliation and staged publication
-│   ├── generate_portal.py              ← QA Report Index generation
-│   └── style.css                       ← Portal styling
+│   ├── __init__.py
+│   ├── generate_portal.py
+│   └── publish_reports.py
 ├── scripts/
 │   ├── generate_codeowners.py          ← Ownership rules
 │   ├── generate_matrix.py              ← Entity matrix
@@ -393,6 +396,7 @@ Test workflows produce raw evidence and downloadable HTML independently. Only th
 | CD Phase 2C.3.3 — secure upload | [Review the approved Staging artifact and independent reporting check](../ci/README_ALLURE.md#phase-2c33-secure-staging-allure-upload) | Hosted success verified |
 | CD Phase 2C.4.1 — hosted evidence | [Verify three original ZIPs offline](../ci/README_QA_RELEASE_ASSESSMENT.md#verify-hosted-staging-evidence) and [understand the workflow list](../ci/README_CI_ARCHITECTURE.md#cicd-at-a-glance) | Run #11 verified |
 | CD Phase 2C.4.2 — isolated history | [Open one local Staging report](../ci/README_ALLURE.md#isolated-staging-history) and [check the ledger](../ci/README_QA_RELEASE_ASSESSMENT.md#local-history-acceptance) | Local only |
+| CD Phase 2C.4.3.3a — reporting layout | [Find the implementation and check the existing commands](../../scripts/reporting/README.md) | Workflows unchanged |
 | CD Phase 2C.4.3.1 — publisher source | [Verify source metadata and preview the site ZIP](../ci/README_ALLURE.md#verify-the-staging-publisher-source) | Offline only |
 | CD Phase 2C.4.3.2 — combined site | [Inspect CI and Staging together](../ci/README_ALLURE.md#rehearse-the-combined-site) | Offline only |
 | Production | Release approval and promotion of the validated digest, smoke, monitoring and rollback | Planned |
@@ -407,7 +411,7 @@ not approve a Production release.
 - **Update ordinary CI Docker setup?** → Review `actions/setup-woocommerce/action.yml` and `docker/shared/`.
 - **Change candidate publication or retrieval?** → Review `workflows/continuous-delivery.yml`, `scripts/publish_candidate.py`, `scripts/public_image.py` and `scripts/validate_candidate.py` (all under `.github/`).
 - **Change CI pytest workers or shared flags?** → Edit `workflows/reusable-test-runner.yml`
-- **Change public report publication?** → Review `workflows/dashboard-publisher.yml`, `portal/` and `tests/shared/unit_tests/test_portal_publication.py`.
+- **Change report publication?** → Review the [workflow](../../.github/workflows/dashboard-publisher.yml), [reporting packages](../../scripts/reporting/README.md) and [CI publication tests](../../tests/shared/unit_tests/reporting/test_portal_publication.py).
 
 ### 📖 Read Also
 
@@ -419,10 +423,21 @@ not approve a Production release.
 
 ## 🛠️ **Scripts/** — Utility Scripts
 
-Shared project utilities and helpers.
+See the [root scripts guide](../../scripts/README.md) for deployment, setup and
+verification. The [reporting guide](../../scripts/reporting/README.md) maps
+the five reporting packages and explains the existing command paths.
 
 ```text
 scripts/
+├── README.md
+├── reporting
+│   ├── __init__.py
+│   ├── allure
+│   ├── portal
+│   ├── preview
+│   ├── publisher
+│   ├── README.md
+│   └── verification
 ├── check_allure_sanitization.py      ← Credential check for private Staging Allure results
 ├── check_parallel_stacks.sh          ← Parallel stack checks
 ├── compare_selection.py              ← Compare coverage and check Staging parameter IDs offline
@@ -441,21 +456,17 @@ scripts/
 ├── staging_probe.py                  ← Read-only pytest checks for the four QA clients
 ├── staging_validation.py             ← Validate runtime settings and handle pytest outcomes
 ├── verify_application.py             ← Packaged application startup and integrity verification
-├── verify_staging_artifacts.py       ← Reconcile hosted candidate, release evidence and Allure ZIPs offline
-├── build_staging_history.py          ← Render and replace the local Staging report
-├── staging_history.py                ← Checkpoint validation, ledger and retry rules
-├── publisher_sources.py              ← Reconcile runs and verify Staging producer and artifact identities
-├── publisher_site.py                 ← Stage independent CI and Staging updates together
-├── publication_receipts.py           ← Validate report hashes, replay state and public files
-├── preview_publisher_site.py         ← Rehearse a complete local Pages ZIP
-├── preview_staging_source.py         ← Replay a metadata snapshot into an isolated site ZIP
+├── verify_staging_artifacts.py       ← Compatibility launcher
+├── build_staging_history.py          ← Compatibility launcher
+├── preview_publisher_site.py         ← Compatibility launcher
+├── preview_staging_source.py         ← Compatibility launcher
 ├── wordpress_urls.sh                 ← WordPress URL handling and recovery
 └── write_env_credentials.sh          ← Generated credentials setup
 ```
 
 ### 📝 When to Edit
 
-- Add new setup or utility scripts here
+- Put post-run reporting changes in the matching `scripts/reporting/` package. Keep release-time export changes with the Staging worker.
 
 ---
 
@@ -628,11 +639,8 @@ TestEcommerceAPI
 │   │       └── action.yml
 │   ├── portal
 │   │   ├── __init__.py
-│   │   ├── allure_results.py
 │   │   ├── generate_portal.py
-│   │   ├── publish_reports.py
-│   │   ├── source_attempts.py
-│   │   └── style.css
+│   │   └── publish_reports.py
 │   ├── scripts
 │   │   ├── __init__.py
 │   │   ├── ci_static_checks.py
@@ -844,11 +852,35 @@ TestEcommerceAPI
 │   └── project-structure
 │       └── README_project_navigation.md
 ├── scripts
+│   ├── README.md
+│   ├── reporting
+│   │   ├── __init__.py
+│   │   ├── allure
+│   │   │   ├── __init__.py
+│   │   │   ├── allure_results.py
+│   │   │   ├── build_staging_history.py
+│   │   │   └── staging_history.py
+│   │   ├── portal
+│   │   │   ├── __init__.py
+│   │   │   ├── generate_portal.py
+│   │   │   └── style.css
+│   │   ├── preview
+│   │   │   ├── __init__.py
+│   │   │   ├── preview_publisher_site.py
+│   │   │   └── preview_staging_source.py
+│   │   ├── publisher
+│   │   │   ├── __init__.py
+│   │   │   ├── publication_receipts.py
+│   │   │   ├── publish_reports.py
+│   │   │   ├── publisher_site.py
+│   │   │   ├── publisher_sources.py
+│   │   │   └── source_attempts.py
+│   │   ├── README.md
+│   │   └── verification
+│   │       ├── __init__.py
+│   │       └── verify_staging_artifacts.py
 │   ├── build_staging_history.py
 │   ├── preview_staging_source.py
-│   ├── publisher_sources.py
-│   ├── publisher_site.py
-│   ├── publication_receipts.py
 │   ├── preview_publisher_site.py
 │   ├── check_allure_sanitization.py
 │   ├── check_parallel_stacks.sh
@@ -860,7 +892,6 @@ TestEcommerceAPI
 │   ├── setup.sh
 │   ├── staging.py
 │   ├── staging_allure.py
-│   ├── staging_history.py
 │   ├── staging_reporting.py
 │   ├── staging_upload.py
 │   ├── staging_api.py
@@ -992,18 +1023,23 @@ TestEcommerceAPI
 │   │   │   ├── test_httpx_network_policy.py
 │   │   │   ├── test_httpx_sync.py
 │   │   │   ├── test_manual_entity_selection.py
-│   │   │   ├── test_portal_publication.py
-│   │   │   ├── test_publisher_sources.py
-│   │   │   ├── test_publisher_site.py
+│   │   │   ├── reporting
+│   │   │   │   ├── __init__.py
+│   │   │   │   ├── conftest.py
+│   │   │   │   ├── helpers.py
+│   │   │   │   ├── test_portal_publication.py
+│   │   │   │   ├── test_publisher_site.py
+│   │   │   │   ├── test_publisher_sources.py
+│   │   │   │   ├── test_reporting_layout.py
+│   │   │   │   ├── test_staging_history.py
+│   │   │   │   └── test_verify_staging_artifacts.py
 │   │   │   ├── test_pr_impact.py
 │   │   │   ├── test_pr_quality_gate.py
 │   │   │   ├── test_selection_equivalence.py
 │   │   │   ├── test_staging_allure.py
-│   │   │   ├── test_staging_history.py
 │   │   │   ├── test_staging_deployment.py
 │   │   │   ├── test_staging_evidence.py
 │   │   │   ├── test_staging_validation.py
-│   │   │   ├── test_verify_staging_artifacts.py
 │   │   │   ├── test_sync_transport_contracts.py
 │   │   │   ├── test_team_ownership.py
 │   │   │   └── test_wordpress_url_recovery.py

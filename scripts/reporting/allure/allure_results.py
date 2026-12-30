@@ -10,7 +10,12 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from zipfile import ZipFile
 
-from generate_portal import ACTIONS, PUBLIC_SUITES, read_summary, reported_run_ids
+from scripts.reporting.portal.generate_portal import (
+    ACTIONS,
+    PUBLIC_SUITES,
+    read_summary,
+    reported_run_ids,
+)
 from EcommerceAPI.src.metadata.entity_metadata import ENTITY_METADATA
 
 

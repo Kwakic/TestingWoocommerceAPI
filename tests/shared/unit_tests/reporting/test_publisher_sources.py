@@ -1,30 +1,19 @@
 """Replay GitHub metadata and synthetic archives without API or write access."""
 
 import json
-from pathlib import Path
 from zipfile import ZipFile
 
 import pytest
 import yaml
 
-from scripts import preview_staging_source as preview
-from scripts import publisher_sources as sources
+from scripts.reporting.preview import preview_staging_source as preview
+from scripts.reporting.publisher import publisher_sources as sources
 from scripts.staging_validation import ROOT
-from scripts.verify_staging_artifacts import VerificationError
-from tests.shared.unit_tests.test_portal_publication import (  # noqa: F401
-    portal,
-    publisher,
-    simulate_cli,
-    submissions,
-)
-from tests.shared.unit_tests.test_staging_history import simulate
-from tests.shared.unit_tests.test_verify_staging_artifacts import (  # noqa: F401
-    bundle,
-    save,
-)
+from scripts.reporting.verification.verify_staging_artifacts import VerificationError
+from .helpers import save, simulate
 
 pytestmark = [pytest.mark.unit, pytest.mark.shared, pytest.mark.pr]
-SNAPSHOT = Path(__file__).parent / "fixtures/staging-source-11.json"
+SNAPSHOT = ROOT / "tests/shared/unit_tests/fixtures/staging-source-11.json"
 
 
 @pytest.fixture
@@ -34,7 +23,7 @@ def metadata():
 
 
 @pytest.fixture
-def archives(metadata, bundle, tmp_path):  # noqa: F811
+def archives(metadata, bundle, tmp_path):
     """Model a second Staging attempt that reused the first candidate job."""
 
     def make(problem=None, damage=None):
@@ -405,9 +394,9 @@ def test_four_producers_preserve_staging_on_ci_updates(
     archives,
     tmp_path,
     monkeypatch,
-    publisher,  # noqa: F811
-    submissions,  # noqa: F811
-    simulate_cli,  # noqa: F811
+    publisher,
+    submissions,
+    simulate_cli,
 ):
     """Rehearse one recovered Staging release and three CI jobs on a local site."""
     paths = archives("UI")

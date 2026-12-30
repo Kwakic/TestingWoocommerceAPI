@@ -11,7 +11,11 @@ import json
 import re
 
 from scripts.staging_allure import FAILURES, STATUSES
-from scripts.verify_staging_artifacts import MAX_BYTES, MAX_FILES, validate_record
+from scripts.reporting.verification.verify_staging_artifacts import (
+    MAX_BYTES,
+    MAX_FILES,
+    validate_record,
+)
 
 CLI_VERSION = "2.29.0"
 TRENDS = (

@@ -12,7 +12,7 @@ import re
 from typing import Callable
 
 from scripts.staging_allure import REPOSITORY
-from scripts.verify_staging_artifacts import (
+from scripts.reporting.verification.verify_staging_artifacts import (
     VerifiedBundle,
     VerificationError,
     verify_archives,

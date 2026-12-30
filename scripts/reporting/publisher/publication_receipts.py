@@ -10,11 +10,11 @@ from hashlib import file_digest, sha256
 from pathlib import Path
 import re
 
-from scripts import build_staging_history as builder
-from scripts.publisher_sources import PRODUCERS, Source
-from scripts.staging_history import NAMES, digest, require
+from scripts.reporting.allure import build_staging_history as builder
+from scripts.reporting.publisher.publisher_sources import PRODUCERS, Source
+from scripts.reporting.allure.staging_history import NAMES, digest, require
 
-from generate_portal import ENTITY_METADATA, read_summary  # noqa: E402
+from scripts.reporting.portal.generate_portal import ENTITY_METADATA, read_summary
 
 SUITES = {name for name, _ in PRODUCERS.values()}
 STATE = Path("publication-state")

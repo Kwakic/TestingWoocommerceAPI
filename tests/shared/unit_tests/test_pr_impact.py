@@ -107,6 +107,17 @@ def test_shared_or_unknown_path_overrides_narrow_selection(impact, path):
         (["docker/shared/compose.application.yml"], True),
         (["docker/devops/environments/staging/compose.yml"], True),
         (["README.md", "docs/ci/README_CONTINUOUS_DELIVERY.md"], False),
+        pytest.param(
+            ["scripts/reporting/publisher/publisher_site.py"], True, id="reporting-code"
+        ),
+        pytest.param(
+            [".github/portal/publish_reports.py"], True, id="workflow-launcher"
+        ),
+        pytest.param(
+            ["tests/shared/unit_tests/reporting/test_publisher_site.py"],
+            False,
+            id="reporting-tests",
+        ),
     ],
 )
 def test_application_selection_is_independent_of_entity_scope(impact, paths, required):

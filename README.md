@@ -296,6 +296,10 @@ adds that report to a **local copy** of the QA portal. Open `/staging/release/`
 directly in the preview. The public homepage still shows CI reports only.
 Approval and Production promotion remain future work.
 
+Use the [scripts guide](scripts/README.md) to locate release and infrastructure
+tools. The [reporting guide](scripts/reporting/README.md) maps verification,
+history, publication, previews and the portal to their implementations and tests.
+
 📚 See the [Continuous Delivery Guide](./docs/ci/README_CONTINUOUS_DELIVERY.md)
 for implementation details, local builds, artifact inspection and release
 candidate verification.
