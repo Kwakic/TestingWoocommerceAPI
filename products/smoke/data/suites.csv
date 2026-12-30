@@ -1,5 +1,5 @@
 "Status","Start Time","Stop Time","Duration in ms","Parent Suite","Suite","Sub Suite","Test Class","Test Method","Name","Description"
-"passed","Wed Dec 30 10:44:45 UTC 2026","Wed Dec 30 10:44:45 UTC 2026","383","tests.products.api","test_create_products","","","","test_create_single_simple_product","
+"passed","Wed Dec 30 15:43:43 UTC 2026","Wed Dec 30 15:43:43 UTC 2026","259","tests.products.api","test_create_products","","","","test_create_single_simple_product","
 Create a simple product using the minimum valid payload.
 
 The fixture `create_valid_product` already performs:
@@ -40,7 +40,7 @@ values passed by the test replace the corresponding defaults.
 So product_data is the in-memory request payload; WooCommerce creates the Product
 later, when the provisioner sends it.
 "
-"passed","Wed Dec 30 10:44:45 UTC 2026","Wed Dec 30 10:44:45 UTC 2026","367","tests.products.api","test_get_products","","","","test_get_product_by_id","
+"passed","Wed Dec 30 15:43:43 UTC 2026","Wed Dec 30 15:43:43 UTC 2026","246","tests.products.api","test_get_products","","","","test_get_product_by_id","
 Verify that a Product can be retrieved successfully by ID.
 
 Endpoint tested:

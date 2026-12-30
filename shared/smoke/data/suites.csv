@@ -1,5 +1,5 @@
 "Status","Start Time","Stop Time","Duration in ms","Parent Suite","Suite","Sub Suite","Test Class","Test Method","Name","Description"
-"passed","Wed Dec 30 10:43:33 UTC 2026","Wed Dec 30 10:43:33 UTC 2026","77","tests.shared.security","test_authentication_success","","","","test_authenticated_requests_are_allowed[customers]","
+"passed","Wed Dec 30 15:43:35 UTC 2026","Wed Dec 30 15:43:35 UTC 2026","99","tests.shared.security","test_authentication_success","","","","test_authenticated_requests_are_allowed[customers]","
 Authentication success guard.
 
 Ensures valid OAuth credentials allow access
@@ -8,7 +8,7 @@ to WooCommerce API endpoints.
 This complements the negative authentication matrix
 which verifies invalid credentials are rejected.
 "
-"passed","Wed Dec 30 10:43:33 UTC 2026","Wed Dec 30 10:43:33 UTC 2026","161","tests.shared.security","test_authentication_success","","","","test_authenticated_requests_are_allowed[coupons]","
+"passed","Wed Dec 30 15:43:35 UTC 2026","Wed Dec 30 15:43:35 UTC 2026","161","tests.shared.security","test_authentication_success","","","","test_authenticated_requests_are_allowed[coupons]","
 Authentication success guard.
 
 Ensures valid OAuth credentials allow access
@@ -17,7 +17,7 @@ to WooCommerce API endpoints.
 This complements the negative authentication matrix
 which verifies invalid credentials are rejected.
 "
-"passed","Wed Dec 30 10:43:33 UTC 2026","Wed Dec 30 10:43:33 UTC 2026","94","tests.shared.security","test_authentication_success","","","","test_authenticated_requests_are_allowed[products]","
+"passed","Wed Dec 30 15:43:35 UTC 2026","Wed Dec 30 15:43:35 UTC 2026","114","tests.shared.security","test_authentication_success","","","","test_authenticated_requests_are_allowed[products]","
 Authentication success guard.
 
 Ensures valid OAuth credentials allow access
@@ -26,7 +26,7 @@ to WooCommerce API endpoints.
 This complements the negative authentication matrix
 which verifies invalid credentials are rejected.
 "
-"passed","Wed Dec 30 10:43:33 UTC 2026","Wed Dec 30 10:43:33 UTC 2026","165","tests.shared.security","test_authentication_success","","","","test_authenticated_requests_are_allowed[orders]","
+"passed","Wed Dec 30 15:43:35 UTC 2026","Wed Dec 30 15:43:35 UTC 2026","172","tests.shared.security","test_authentication_success","","","","test_authenticated_requests_are_allowed[orders]","
 Authentication success guard.
 
 Ensures valid OAuth credentials allow access
