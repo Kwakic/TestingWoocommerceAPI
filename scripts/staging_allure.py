@@ -27,7 +27,8 @@ FAILURES = {
     "FAIL": {"assertion", "http_5xx", "timeout"},
     "ERROR": {"setup_error", "teardown_error", "timeout", "http_5xx", "runtime_error"},
 }
-RUNS = "https://github.com/Kwakic/TestingWoocommerceAPI/actions/runs/"
+REPOSITORY = "Kwakic/TestingWoocommerceAPI"
+RUNS = f"https://github.com/{REPOSITORY}/actions/runs/"
 
 
 def reporting_labels(scope):
@@ -230,7 +231,7 @@ class Export:
         return self.status == "OK"
 
 
-def _identity(evidence: dict) -> dict:
+def evidence_identity(evidence: dict) -> dict:
     """Accept only the release parent's validated identity fields."""
     if evidence["environment"] != "staging" or not re.fullmatch(
         r"ghcr\.io/[a-z0-9._/-]+@sha256:[0-9a-f]{64}", evidence["image"]
@@ -267,7 +268,7 @@ def _identity(evidence: dict) -> dict:
     }
 
 
-def _coverage(evidence: dict) -> str | None:
+def coverage_reason(evidence: dict) -> str | None:
     """Derive a closed stop reason from the serial release policy, never caller input.
 
     Smoke gates the remaining API suites. A Contract assertion still requires
@@ -369,10 +370,8 @@ def _reconcile(cases: list[Observation], evidence: dict) -> None:
         raise ValueError("Case records disagree")
 
 
-def _write_results(
-    folder: Path, cases: list[Observation], identity: dict, run_number: int | None
-) -> None:
-    """Write only fixed metadata files and generated result records."""
+def export_metadata(identity: dict, run_number: int | None) -> tuple[str, dict]:
+    """Build the same environment and executor for export and offline verification."""
     metadata = {
         "ENV": "staging",
         "execution_mode": "serial",
@@ -401,9 +400,15 @@ def _write_results(
             "buildName": f"Staging #{run_number} (attempt {identity['attempt']})",
             "buildUrl": RUNS + identity["run_id"],
         }
-    (folder / "environment.properties").write_text(
-        "".join(f"{key}={value}\n" for key, value in metadata.items()), encoding="utf-8"
-    )
+    return "".join(f"{key}={value}\n" for key, value in metadata.items()), executor
+
+
+def _write_results(
+    folder: Path, cases: list[Observation], identity: dict, run_number: int | None
+) -> None:
+    """Write only fixed metadata files and generated result records."""
+    properties, executor = export_metadata(identity, run_number)
+    (folder / "environment.properties").write_text(properties, encoding="utf-8")
     (folder / "executor.json").write_text(json.dumps(executor), encoding="utf-8")
     for case in cases:
         result = case.result()
@@ -414,8 +419,8 @@ def _write_results(
 
 def _manifest(folder: Path, evidence: dict) -> bytes:
     """Bind the approval to this run and the exact flat set of checked bytes."""
-    identity = _identity(evidence)
-    reason = _coverage(evidence)
+    identity = evidence_identity(evidence)
+    reason = coverage_reason(evidence)
     if folder.is_symlink() or folder.is_junction():
         raise ValueError("Unsafe directory")
     files = {}
@@ -472,7 +477,7 @@ def approved_results(
             return None
         results = directory / "results"
         if status.read_bytes() == _manifest(results, evidence) and (
-            not require_complete or _coverage(evidence) is None
+            not require_complete or coverage_reason(evidence) is None
         ):
             return results
     except (OSError, ValueError, KeyError, TypeError, RecursionError):
@@ -522,8 +527,8 @@ def export_allure(
     always dispose of the workspace. No exception details cross this boundary.
     """
     try:
-        identity = _identity(evidence)
-        reason = _coverage(evidence)
+        identity = evidence_identity(evidence)
+        reason = coverage_reason(evidence)
         observations = list(cases)
         _reconcile(observations, evidence)
         with TemporaryDirectory(prefix="private-", dir=workspace) as temp:

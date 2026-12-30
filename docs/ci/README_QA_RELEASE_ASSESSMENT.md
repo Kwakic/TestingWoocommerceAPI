@@ -5,13 +5,16 @@ one phase at a time. Follow the active phase first; the reference sections
 later in this document explain how to assess a complete release.
 
 > [!IMPORTANT]
-> **Current milestone — Phase 2C.3.3 secure Staging Allure upload.**
-> Hosted acceptance is pending. Review release and reporting outcomes separately.
+> **Phase 2C.4.2 — Isolated Staging history.** The verified #11 export
+> now renders locally. Hosted publication and a controlled hosted rejection remain open.
 
 ## 🚦 Quick navigation
 
 | I want to… | Go to |
 |---|---|
+| Understand the Actions list | [CI/CD at a glance](README_CI_ARCHITECTURE.md#cicd-at-a-glance) |
+| Verify downloaded artifacts | [Hosted Staging verification](#verify-hosted-staging-evidence) |
+| Review the local Staging trend | [Local history acceptance](#local-history-acceptance) |
 | Verify the offline exporter | [Isolated export acceptance](#isolated-export-acceptance) |
 | Review the migration | [Phase 2C.2 — Operational reporting review](#operational-reporting-review) |
 | Compare test coverage | [Phase 2C.1 — Selection review](#selection-review) |
@@ -42,8 +45,10 @@ later in this document explain how to assess a complete release.
 | Phase 2C.2 — Reporting | Identify missing reports, define separate histories and test the offline export check. | Merged in PR #105 |
 | Phase 2C.3.1 — Export foundation | Verify the new exporter and strengthened guard offline. | Merged in PR #106 |
 | Phase 2C.3.2 — Runtime integration | [Review the contracts and rehearsals](README_ALLURE.md#phase-2c32-offline-contracts). | Merged in PR #106 |
-| Phase 2C.3.3 — Secure upload | [Verify the checked artifact and separate reporting status](README_ALLURE.md#phase-2c33-secure-staging-allure-upload). | Hosted acceptance pending |
-| Remaining 2C.4–2C.6 work | [Validate reporting before considering trigger changes](README_CONTINUOUS_DELIVERY.md#consolidation-roadmap). | ⏳ Planned |
+| Phase 2C.3.3 — Secure upload | [Review the upload and separate reporting status](README_ALLURE.md#phase-2c33-secure-staging-allure-upload). | PR #107 merged. Hosted success verified. |
+| Phase 2C.4.1 — Hosted evidence | [Reconcile all three original downloads](#verify-hosted-staging-evidence). | Verified on run #11 |
+| Phase 2C.4.2 — Local history | [Check Staging trends and retries](#local-history-acceptance). | Rehearsed offline |
+| Remaining 2C.4.3–2C.6 work | [Validate hosted reporting before considering trigger changes](README_CONTINUOUS_DELIVERY.md#consolidation-roadmap). | ⏳ Planned |
 | Phase 3 — Release gate | A Release Quality Gate evaluates evidence before Production approval. | ⏳ Planned |
 
 ### How the current workflow works
@@ -113,11 +118,11 @@ including an authenticated purchase through order confirmation.
 
 **Required hosted acceptance in 2C.3.3**
 
-- [ ] After merge, open **Actions → Build WooCommerce candidate → Summary**.
+- [x] After merge, open **Actions → Build WooCommerce candidate → Summary**.
       Record the run link, commit and attempt. Check **Deploy temporary Staging**
       and **Staging reporting** separately. Preserve the manifest and mandatory
       evidence with their original 30-day retention.
-- [ ] Compare the [Allure archive](README_ALLURE.md#phase-2c33-secure-staging-allure-upload)
+- [x] Compare the [Allure archive](README_ALLURE.md#phase-2c33-secure-staging-allure-upload)
       to `staging.json`. Check commit, digest and counts including genuine skips.
       Exclude blocked cases. Confirm no private approval, attachments or logs.
 - [ ] Prove that release `PASS` plus reporting `REJECTED` leaves the release
@@ -125,9 +130,122 @@ including an authenticated purchase through order confirmation.
       A missing or unreadable approval must also block upload.
       Use a controlled test repository or an observed rejection. Do not
       introduce an intentional failure on `main` to exercise this case.
-- [ ] Verify approved results alone have seven-day retention. Exclude
-      partial diagnostics from complete trends. The future release gate
-      must read the release job outcome independently of reporting.
+- [x] Confirm seven-day retention for approved Allure results on run #11.
+- [ ] Before publishing trends, verify partial diagnostics stay excluded.
+      The future release gate must use the release job independently of reporting.
+
+### Verify hosted Staging evidence
+
+**Question for QA:** Do the downloaded results describe the exact image,
+tests and attempt shown in GitHub Actions? The
+[offline verifier](../../scripts/verify_staging_artifacts.py) checks this
+without Docker, credentials, network access, extraction or another test run.
+It cannot reproduce the live credential check or authorize publication.
+
+```mermaid
+flowchart TD
+    A[Reviewed Actions run and three ZIP checksums] --> B[Check original archives]
+    B --> C[Manifest and exact image digest]
+    B --> D[Staging JSON, Markdown and JUnit]
+    B --> E[Allure metadata and case outcomes]
+    C --> F[Match run, commit, image and attempts]
+    D --> F
+    E --> F
+    F --> G[Compare recorded outcomes and coverage]
+    G --> H[Report consistency separately from release verdict]
+```
+
+1. In **Actions → Build WooCommerce candidate**, select the intended push
+   to `main` and check its commit, workflow attempt and publisher attempt.
+   Download the candidate, Staging evidence and Staging Allure ZIPs from
+   **Summary → Artifacts**. Keep the original names and bytes together
+   outside the repository. Repacking or renaming them invalidates the check.
+2. Use the reviewed [run #11 record](evidence/staging-run-11.json) for the
+   example below. For another run, copy the record outside the repository.
+   Fill it from the trusted Actions summary and artifact list **independently
+   of the downloads**. Never replace a failed checksum with one from the ZIP.
+3. Use a checkout with the same package policy, component versions, entity
+   registry and report format as the producer. From the repository root in
+   Git Bash, with the project environment installed, run the following.
+
+```bash
+source .venv/Scripts/activate
+python -m scripts.verify_staging_artifacts docs/ci/evidence/staging-run-11.json "$HOME/Downloads"
+echo $?
+```
+
+| Record field | Where to find it |
+|---|---|
+| `run_number`, `run_id` | Numeric heading number such as `11` and the distinct ID at the end of the run URL, stored as a string. |
+| `commit`, `image` | Full commit SHA and complete GHCR reference including `@sha256:…` in the candidate summary. |
+| `attempt`, `candidate_attempt` | Staging attempt and publisher attempt as strings. A retry can reuse a previously published candidate. |
+| `release`, `export` | Staging validation `PASS` or `FAIL` and reporting `OK` or `PARTIAL`. Missing or rejected reporting cannot supply a valid set. |
+| `complete`, `synthetic` | Required for history. Record the reporting summary's completeness as a JSON boolean. Set `synthetic` to `false` for authentic hosted downloads. The verifier checks completeness against actual coverage. Only the standalone verifier accepts older records missing both fields. |
+| `sha256` | Copy the 64 hexadecimal digits from each artifact's Digest column. The candidate ZIP checksum and application image digest identify different objects. |
+
+| Exit | Interpretation | QA action |
+|---|---|---|
+| `0` | Three consistent archives and complete observations. A fully recorded UI assertion failure still gives `release FAIL`. | Read the release verdict and mandatory job outcome separately. |
+| `1` | A record, archive, projection or case comparison failed. Only the affected stage is printed. | Check the original downloads, checksums, attempt and checkout. Keep missing evidence unresolved. |
+| `2` | Verified `PARTIAL` diagnostics, or a command usage error if help text appears. | Keep diagnostic results out of complete trends. Correct invalid arguments before retrying. |
+
+The verifier expects flat text files, at most 10,000 entries and 16 MiB
+each for compressed and expanded archive size. It compares Markdown and
+JUnit with fresh renderings from `staging.json`. Allure must match each
+suite, static module and function name, outcome and occurrence count.
+Genuine skips count. Blocked `NOT_RUN` cases have no Allure result. ZIP
+ordering is irrelevant. The verifier checks unique UUIDs and history IDs.
+Mandatory evidence omits parameter values, so it cannot independently
+distinguish two parameter sets of the same function with identical outcomes.
+
+#### First successful hosted export
+
+[PR #107](https://github.com/Kwakic/TestingWoocommerceAPI/pull/107) produced
+[CD run #11](https://github.com/Kwakic/TestingWoocommerceAPI/actions/runs/52624807880)
+on `main` at `9d94fbbd0`, with both attempts set to `1`. All three ZIPs
+matched GitHub's SHA-256 values. Deployment, runtime and teardown passed,
+with zero cleanup failures. The export held 185 distinct results and two
+metadata files. The archive contained no attachments or private approval.
+After artifact expiry, reproducing this check requires retained original ZIPs.
+The record alone cannot reconstruct results.
+
+| Suite | Standalone CI at the same commit | Staging on the published image |
+|---|---|---|
+| Smoke | [#336](https://github.com/Kwakic/TestingWoocommerceAPI/actions/runs/52624807961) · 19 passed | 19 passed |
+| Contract | #335 succeeded. 66 selected offline. No operational Allure count. | 66 passed |
+| Integration | [#286](https://github.com/Kwakic/TestingWoocommerceAPI/actions/runs/52624807919) · 107 passed, 3 skipped | 92 passed, 3 skipped |
+| UI | [#212](https://github.com/Kwakic/TestingWoocommerceAPI/actions/runs/52624807923) · 117 passed across three browsers | 5 critical Chromium journeys passed |
+
+The [published CI revision](https://github.com/Kwakic/TestingWoocommerceAPI/tree/5af7ccd9e2f418abe7ee74625ea13e41308ba515)
+and Staging evidence show the same three Integration skips by source
+function, two customer edge cases and one product lifecycle case.
+The [offline selection comparison](README_CONTINUOUS_DELIVERY.md#phase-2c1-coverage-equivalence)
+found all 180 unique API selections in both paths. Staging assigns 15
+overlapping Integration cases to Smoke. Standalone UI retains 112 additional
+browser-specific selections. These findings do not establish fresh-install
+equivalence or authorize removal of any trigger.
+
+### Local history acceptance
+
+Use the [local walkthrough](README_ALLURE.md#isolated-staging-history).
+The reviewed record captures the hosted reporting outcome. The private
+`safe-status.json` stays on the runner. Offline verification cannot repeat
+the credential scan or grant permission to publish.
+
+- [ ] Compare the four suites with the table above. Run #11 should have
+      185 distinct IDs, 182 passes and three real skips.
+- [ ] Confirm one point for #11 after a duplicate submission. Check
+      `latest_attempt`, `latest_complete` and the CLI version in the ledger.
+- [ ] In the [history tests](../../tests/shared/unit_tests/test_staging_history.py),
+      verify late arrivals, latest-only retries, partial attempts, tampering,
+      recovery and the 21st point. The native CLI check requires Allure 2.29.0.
+- [ ] Confirm the [CI comparison fixture](../../tests/shared/unit_tests/test_portal_publication.py)
+      still passes and that workflow files and published paths are unchanged.
+
+In the local rehearsal, a separate temporary series reused all 185 IDs
+with synthetic run metadata. A complete UI failure recorded 181 passes,
+one failure and three skips. The next attempt replaced that point.
+Only #11 came from a real hosted run. No public Staging series exists yet.
 
 ### Operational reporting review
 

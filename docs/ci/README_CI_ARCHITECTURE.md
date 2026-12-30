@@ -26,6 +26,36 @@ validation; GitHub also enforces the required code reviews.
 
 ---
 
+## CI/CD at a glance
+
+Start with the event and commit on the Actions run. A pull request (PR)
+asks whether a change can merge. A push to `main` starts two independent
+paths. Standalone CI tests fresh installations from the merged checkout.
+Continuous delivery (CD) tests the exact package proposed for release.
+
+| What you see in Actions | When and what runs | Where to look |
+|---|---|---|
+| Pull Request Validation | PR to `main`. Static checks, shared Unit and offline Preflight, shared Smoke and focused shared Contract. Impact analysis selects the application build and entity Smoke and Integration. | **PR Quality Gate** evaluates the mandatory jobs. GitHub enforces branch rules and reviews. |
+| Contract Tests and UI Tests | Separate PR workflows. Full shared `contract` and Chromium `ui and pr`. | Independent checks and run artifacts. Neither feeds the central gate or public trends. |
+| Smoke, Contract, Integration and UI Tests | Four separate workflows on push to `main`. Fresh stacks run shared and entity Smoke, full shared Contract, entity Integration and full UI across three browsers. | Smoke, Integration and UI feed the QA portal. Contract keeps its own Actions results. |
+| Build WooCommerce candidate | Same push. Build the image, start it to check readiness, then publish to GitHub Container Registry (GHCR). | **candidate** saves the manifest. The digest identifies the exact image. |
+| Deploy temporary Staging | Next job in that CD run. Pull by digest, deploy once, then run Smoke, Contract, Integration and five critical Chromium journeys on one database, subject to [failure rules](README_CONTINUOUS_DELIVERY.md#staging-failure-handling). | Read the release verdict, teardown outcome and mandatory evidence in the CD summary. |
+| Staging reporting | Final CD job. Check approval and upload outcomes without rerunning tests. | [Download and verify the three archives](README_QA_RELEASE_ASSESSMENT.md#verify-hosted-staging-evidence). Staging has no Pages history yet. |
+| Regression and Performance | Separate scheduled coverage on the default branch. | Operational trends in the QA portal. Use manual entity runs for investigation. |
+
+**Example.** A Coupons change can select Coupons and its declared dependencies.
+Unknown impact selects broader coverage. A documentation-only change can
+skip both entity matrices while mandatory shared checks still run. The PR
+uses `contract and pr` for focused API compatibility and
+`integration and pr and not smoke` for selected Integration cases.
+Both shared and entity Smoke use `smoke and pr`.
+
+On merge, the four standalone workflows and the candidate workflow can
+run at the same time. The candidate build checks startup, component versions,
+REST, GraphQL and file integrity. The release suites run **after deployment**.
+The [coverage comparison](README_CONTINUOUS_DELIVERY.md#phase-2c1-coverage-equivalence)
+explains why identical test names can still check different risks.
+
 ## 🧭 End-to-End Development & CI/CD Flow
 
 The PR path is coordinated by `pr-validation.yml`. It runs the focused
@@ -55,9 +85,11 @@ flowchart TD
     K --> G
     L --> G
     D --> R[Code review]
+    D --> X[Independent full Contract and selected Chromium UI]
     R --> M[Meet branch rules and merge to main]
     G --> M
     M --> P[Post-merge Smoke, full Integration, shared Contract and UI]
+    P --> Q[Smoke, Integration and UI feed the operational portal]
     M --> A2[Build and verify WooCommerce candidate]
     A2 --> A3[Publish to GHCR under configured visibility policy]
     A3 --> A4[Save candidate.json with immutable digest]
@@ -67,6 +99,8 @@ flowchart TD
     A7 -->|API pass| A8[Five critical Chromium journeys]
     A7 -->|Failure| A9[Attempt cleanup and retain Staging evidence]
     A8 --> A9
+    A9 --> A10[Recheck optional export and upload approved results]
+    A10 --> A11[Staging reporting checks upload independently]
 ```
 
 **Before live validation**, the runner prepares public Docker Hub images with
@@ -76,7 +110,7 @@ read-only secrets and the anonymous fork path. Pull or provisioning failures
 leave pytest unstarted and still block mandatory jobs at the PR Quality Gate.
 Public GHCR candidate publication happens separately on `main`.
 
-**Inside each live pytest job** the runner provisions a temporary Docker stack, checks
+**Inside each live PR or standalone pytest job** the runner provisions a temporary Docker stack, checks
 MySQL, WooCommerce REST and GraphQL readiness, runs pytest, uploads diagnostics
 and attempts cleanup even on failure. The authenticated REST client also checks
 access on first use in each worker. This is the environment preflight. There is
@@ -123,8 +157,8 @@ flowchart TD
     Human -->|Approved| Prod[Promote the same digest]
     Prod --> Monitor[Production-safe smoke, monitoring and rollback if needed]
     Ops[Operational runs on main] --> History[CI Allure history and report freshness]
-    Tests -. Future checked export .-> Reports[Independent Staging reporting job]
-    Reports --> Trends[Separate Staging history]
+    Evidence --> Reports[Checked export and independent Staging reporting job]
+    Reports -. Future publication .-> Trends[Separate Staging history]
     Manual[Manual investigation] --> Artifacts[Run-specific artifacts]
 ```
 
@@ -1118,6 +1152,41 @@ with:
 ---
 
 ## 🤖 GitHub Pages publication
+
+### Why several deployments appear after one merge
+
+The [publisher](../../.github/workflows/dashboard-publisher.yml) listens for
+completed Smoke, Integration, UI, Regression and Performance workflows.
+Each eligible completion can update the site. Publishing uses existing
+test results and consumes no additional test environment.
+
+```mermaid
+flowchart LR
+    A[Watched workflow completes] --> B{Eligible source?}
+    B -->|PR or other ineligible source| C[Publisher skips]
+    B -->|Approved default branch run| D[Deploy GitHub Pages]
+    D --> E[Update report history and portal on gh-pages]
+    E --> F[GitHub Pages builds and deploys the site]
+    F --> G[QA portal]
+```
+
+| Observation | Meaning and action |
+|---|---|
+| **Deploy GitHub Pages** skipped after a PR | The publisher can receive a completion event and decline publication. This protects operational history. Check the original PR jobs for test outcomes. |
+| Several successful **Deploy GitHub Pages** runs | Different suites finished independently. Each publisher updates its own report paths and the shared index. |
+| **pages build and deployment** cancelled | Inspect the cancellation annotation. If superseded, verify a later deployment succeeded **and** still contains the original suite's source run and commit. |
+| Publisher failed, latest deployment failed or report is stale | Investigate the first failed step and compare source run IDs. Follow the [publication recovery guide](README_ALLURE.md#publication-order-and-retention) before replaying anything. |
+
+For PR #107, the publisher wrote Smoke, Integration and UI in succession.
+GitHub [cancelled deployment #791](https://github.com/Kwakic/TestingWoocommerceAPI/actions/runs/52625707324)
+when a higher priority request was waiting. [#792](https://github.com/Kwakic/TestingWoocommerceAPI/actions/runs/52625786680)
+and [#793](https://github.com/Kwakic/TestingWoocommerceAPI/actions/runs/52625971770)
+succeeded. The [last revision](https://github.com/Kwakic/TestingWoocommerceAPI/tree/5af7ccd9e2f418abe7ee74625ea13e41308ba515)
+retained Smoke #336 alongside Integration #286 and UI #212. The earlier
+[skipped PR publisher #881](https://github.com/Kwakic/TestingWoocommerceAPI/actions/runs/52619996367)
+was a separate event.
+
+### How the publisher updates the site
 
 Test workflows produce raw inputs and downloadable HTML. The central publisher
 validates the completed source run and serializes report generation, history

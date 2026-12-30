@@ -183,6 +183,70 @@ def simulate_cli(monkeypatch, portal):
     monkeypatch.setattr(allure_results, "run_allure", generate)
 
 
+def test_ci_render_contract(
+    publisher, submissions, simulate_cli, tmp_path, monkeypatch
+):
+    """Freeze CI's executor, restored history and deterministic output before sharing rendering."""
+    import allure_results
+
+    generate = allure_results.run_allure
+    prepare, _ = submissions
+    previous = tmp_path / "empty"
+    expected_history = {}
+
+    def inspect(inputs, output):
+        assert len(inputs) == 1
+        folder = inputs[0]
+        assert json.loads((folder / "executor.json").read_bytes()) == {
+            "name": "GitHub Actions",
+            "type": "github",
+            "buildOrder": number,
+            "buildName": f"Run #{number}",
+            "buildUrl": f"https://github.com/Kwakic/TestingWoocommerceAPI/actions/runs/{1000+number}",
+        }
+        assert {
+            p.name: p.read_bytes() for p in (folder / "history").glob("*")
+        } == expected_history
+        generate(inputs, output)
+
+    monkeypatch.setattr(allure_results, "run_allure", inspect)
+    for number in (10, 11):
+        site = tmp_path / str(number)
+        request = prepare(number)
+        publisher.publish_reports(previous, site, **request)
+        output = site / "orders/smoke"
+        trend = json.dumps([{"buildOrder": i} for i in range(number, 9, -1)]).encode()
+        expected_history = {
+            f"{name}-trend.json": trend
+            for name in ("history", "duration", "retry", "categories")
+        } | {"history.json": b"{}"}
+        expected = tmp_path / f"golden-{number}"
+        report(expected, run_id=str(1000 + number))
+        (expected / "history").mkdir()
+        for name, body in expected_history.items():
+            (expected / "history" / name).write_bytes(body)
+        publication = dict(
+            commit=f"{number:040x}",
+            source_run_id=str(1000 + number),
+            run_number=number,
+            source_attempt=1,
+            published_at=request["now"].isoformat(timespec="seconds"),
+        )
+        (expected / "publication.json").write_text(
+            json.dumps(publication, indent=2) + "\n"
+        )
+
+        def contents(folder):
+            return {
+                p.relative_to(folder): p.read_bytes()
+                for p in folder.rglob("*")
+                if p.is_file()
+            }
+
+        assert contents(output) == contents(expected)
+        previous = site
+
+
 def orders(site, target="orders/smoke"):
     return [
         entry["buildOrder"]

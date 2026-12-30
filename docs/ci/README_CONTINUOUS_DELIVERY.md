@@ -1129,7 +1129,11 @@ the issue after verifying a fresh replacement. Never attach rejected files.
 | 2C.3.1 | [Build and test the isolated Allure exporter](README_ALLURE.md#phase-2c31-isolated-staging-allure-export) offline. Use the [QA checklist](README_QA_RELEASE_ASSESSMENT.md#isolated-export-acceptance). |
 | 2C.3.2 | [Connect the isolated reporting worker and rehearse it against the same candidate](README_ALLURE.md#phase-2c32-offline-contracts). |
 | 2C.3.3 | [Upload only approved results](README_ALLURE.md#phase-2c33-secure-staging-allure-upload) with seven-day retention. Verify the [separate reporting verdict](README_QA_RELEASE_ASSESSMENT.md#isolated-export-acceptance) on GitHub. |
-| 2C.4 | Verify hosted reporting side by side, including attempts, timings, attribution, rejected exports, history isolation, alerts and rollback. Record the migration boundary. |
+| 2C.4.1 | [Verify the three hosted archives and compare run #11 with CI](README_QA_RELEASE_ASSESSMENT.md#verify-hosted-staging-evidence). See [CI/CD at a glance](README_CI_ARCHITECTURE.md#cicd-at-a-glance) for current triggers. |
+| 2C.4.2 | [Build isolated Staging history locally](README_ALLURE.md#isolated-staging-history). [Check retry handling and CI isolation](README_QA_RELEASE_ASSESSMENT.md#local-history-acceptance). |
+| 2C.4.3 | Connect approved Staging results to the central publisher after verifying source identity and eligibility. |
+| 2C.4.4 | Show clearly separated CI and Staging reports in the portal. |
+| 2C.4.5 | Verify rejected exports, history isolation, timings, attribution, alerts and rollback. Record the migration boundary. |
 | 2C.5 | Consider one approved trigger removal per reversible PR. Verify fresh-stack coverage, reporting and the next merge. Restore that trigger if any required signal is lost. |
 | 2C.6 | Evaluate broader regression and UI frequency using measured runner minutes. Keep full UI on push until delayed feedback is explicitly accepted. |
 

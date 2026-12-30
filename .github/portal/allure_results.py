@@ -156,12 +156,22 @@ def generate_report(run: dict, history: dict, output: Path, work: Path) -> dict:
                     )
             (folder / "executor.json").write_text(json.dumps(executor), "utf-8")
             inputs.append(folder)
-        if history:
-            restored = inputs[0] / "history"
-            restored.mkdir()
-            for filename, data in history.items():
-                (restored / filename).write_text(json.dumps(data), "utf-8")
-        run_allure(inputs, output)
+        return render_report(run, history, inputs, output)
+
+
+def render_report(run: dict, history: dict, inputs: list[Path], output: Path) -> dict:
+    """Render prepared inputs and check that Allure retained the expected trend.
+
+    Callers own source validation, destination isolation and the scratch inputs.
+    Only pass trusted history filenames. The CLI cleans the output directory.
+    """
+    run_id = run["source_run_id"]
+    if history:
+        restored = inputs[0] / "history"
+        restored.mkdir()
+        for filename, data in history.items():
+            (restored / filename).write_text(json.dumps(data), "utf-8")
+    run_allure(inputs, output)
     if (
         not all(
             (output / name).is_file() and (output / name).stat().st_size
