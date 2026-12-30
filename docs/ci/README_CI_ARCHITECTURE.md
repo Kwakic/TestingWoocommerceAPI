@@ -527,7 +527,11 @@ The first command invokes the [Docker Hub helper](../../.github/scripts/docker_h
 to build with isolated registry authentication and bounded retries. It uses
 `docker/dev/application/` as the context and its Dockerfile as the packaging recipe. `GITHUB_SHA` identifies the
 revision checked out for the PR workflow (normally the temporary merge commit).
-The result is a runner-local Linux AMD64 application image, not the QA runner.
+The result is a runner-local Linux AMD64 application image. The optional
+[QA runner](README_DOCKER_INFRASTRUCTURE.md#verify-the-qa-runner-without-a-stack)
+has a separate build context and a local packaging check. Shared PR tests
+check its recipe directly on Ubuntu, so a green PR alone cannot confirm
+that pytest runs inside the built QA image.
 
 The second command starts that exact image using the base Compose definition
 and the application verification overlay. It initializes a disposable shop

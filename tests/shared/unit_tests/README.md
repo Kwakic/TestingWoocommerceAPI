@@ -18,7 +18,7 @@ Choose the component whose behavior would need fixing if the assertion failed.
 | [execution](execution/) | Checkout locks, metadata and summaries produced by a test execution. |
 | [ci](ci/) | PR impact analysis, required checks and ownership policy. |
 | [analysis](analysis/) | Offline comparisons of workflow selection with release coverage, including browser and parameter identity. |
-| [infrastructure](infrastructure/) | Docker Hub behavior, stack protection and WordPress URL recovery. |
+| [infrastructure](infrastructure/) | QA runner packaging, Docker Hub behavior, stack protection and WordPress URL recovery. |
 | [release](release/) | Application readiness, packaging and candidate publication checks. |
 | [staging](staging/) | Candidate consumption, deployment, validation, teardown and production of approved evidence. |
 | [reporting](reporting/) | Verification of downloaded evidence, Allure history, previews and the published site. |
@@ -50,6 +50,13 @@ workflow = ROOT / ".github/workflows/pr-validation.yml"
 ```
 
 ## Check a change
+
+The [QA packaging tests](infrastructure/test_qa_runner_packaging.py) check
+the runner recipe and exclusions without a Docker daemon. If you add an
+import or open a repository file from a test, also [verify the built image
+without a host mount](../../../docs/ci/README_DOCKER_INFRASTRUCTURE.md#verify-the-qa-runner-without-a-stack).
+Collection catches missing imports. Execution catches missing files read
+inside a fixture or test.
 
 From the repository root with the project environment active, choose the
 smallest command that covers your change.

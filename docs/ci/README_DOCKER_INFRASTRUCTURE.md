@@ -176,14 +176,11 @@ docker build -f docker/qa/Dockerfile -t ecommerceapi-test-runner .
 docker compose -f docker-compose.wp.yml config --quiet
 ```
 
-> [!WARNING]
-> The optional [QA image](../../docker/qa/Dockerfile) copies the test tree
-> and selected shell helpers but omits the Python modules under `scripts/`.
-> Full unit collection in the image currently fails on analysis, Staging
-> and reporting imports. This also affects runs that collect the whole
-> test tree before applying markers. Run the [shared unit checks](../../tests/shared/unit_tests/README.md)
-> from the checkout until the QA packaging is updated. GitHub Actions
-> runs these checks directly on its runner.
+Find the built runner in **Docker Desktop → Images**. The default stack
+uses `ecommerceapi-test-runner:latest`. Named stacks build
+`ecommerceapi-test-runner:<compose-project-name>` and run the resulting
+image by ID. The [offline packaging check](#verify-the-qa-runner-without-a-stack)
+uses a separate tag so it leaves the default runner intact.
 
 The root Compose file delegates each service with `extends`. This preserves
 the default project name, checkout-specific overrides and existing commands.
@@ -833,6 +830,46 @@ mount. For the default runner, rebuild the image after changing the Dockerfile o
 Playwright dependencies. Named runners build automatically.
 
 `make run` remains the normal host-based development workflow. Use `make test-docker` when you want pytest to run inside the packaged image. See [Default Local Execution — Host-Based](#81--default-local-execution--host-based) for the standard workflow.
+
+#### Verify the QA runner without a stack
+
+Use this check after changing the [QA Dockerfile](../../docker/qa/Dockerfile),
+[build exclusions](../../.dockerignore) or the files that tests import or read.
+The build needs access to its dependencies. The following test runs use only
+the built image, with external networking disabled. They require no checkout
+mount, `.env`, Docker socket or WooCommerce services.
+
+Run from the repository root in Bash or PowerShell.
+
+```bash
+docker build -f docker/qa/Dockerfile -t ecommerceapi-qa:r11-validation .
+docker image ls ecommerceapi-qa
+docker run --rm --network none -e API_ENV=ci -e AUTO_ALLURE_REPORT=false ecommerceapi-qa:r11-validation python -m pytest -o addopts= --strict-markers --collect-only -q --browser chromium --browser firefox --browser webkit tests
+docker run --rm --network none -e API_ENV=ci -e AUTO_ALLURE_REPORT=false ecommerceapi-qa:r11-validation python -m pytest -o addopts= --strict-markers -n 2 -q -rs tests/shared -m "unit or preflight"
+```
+
+Collection should finish without import errors. The last command executes
+the full shared unit and preflight selection, including checks that open
+files at runtime. Compare skipped test IDs and reasons with the checkout
+using `-vv -rs`. The image includes Git, Bash and OpenSSL. Tests that
+generate HTML with the optional Java and Allure CLI can skip here. The
+Python Allure adapter still records results when enabled.
+
+| Inputs under `/app` | Why the runner needs them |
+|---|---|
+| `pytest.ini`, `conftest.py`, `EcommerceAPI/` and `tests/` | Keep discovery, fixtures, markers and test IDs aligned with the checkout. |
+| `scripts/`, `.github/scripts/` and `.github/portal/` | Keep reusable modules and their compatibility entry points together. |
+| `.github/workflows/`, `.github/actions/` and `.github/CODEOWNERS` | Check CI configuration and ownership offline. |
+| `docker/dev/application/Dockerfile` and `docker/dev/application/versions.env` | Verify the application build inputs. |
+| `docker/devops/environments/staging/bootstrap.php` and `docs/ci/evidence/staging-run-11.json` | Read the Staging bootstrap script during a simulated setup and replay public evidence metadata. |
+| `docker/qa/Dockerfile` and `.dockerignore` | Run the same [packaging tests](../../tests/shared/unit_tests/infrastructure/test_qa_runner_packaging.py) inside the image. |
+
+When adding a runtime input, preserve its repository-relative path. Update the
+explicit copies and packaging tests together if the file falls outside these
+directories. Keep local secrets, caches and generated reports out at every
+depth. A source mount can hide missing files by supplying them from the host.
+Rebuild the default runner separately when you want `make test-docker` to
+use the reviewed changes.
 
 #### Recover an interrupted Docker run
 

@@ -298,7 +298,7 @@ docker/
 | Responsibility | Where to work |
 |---|---|
 | DEV — Application packaging | `docker/dev/application/` |
-| QA/SDET — Test runner packaging | `docker/qa/Dockerfile`; the build context is the repository root |
+| QA/SDET — Test runner packaging | `docker/qa/Dockerfile` and root `.dockerignore` · [Check the built image](../ci/README_DOCKER_INFRASTRUCTURE.md#verify-the-qa-runner-without-a-stack) |
 | Shared — Service definitions and packaged-image overlay | `docker/shared/`; changes affect multiple consumers |
 | DevOps — Environment-specific deployment and lifecycle | `docker/devops/environments/`, `scripts/staging.py` and the CD workflow |
 
@@ -1022,6 +1022,7 @@ TestEcommerceAPI
 │   │   │   ├── infrastructure
 │   │   │   │   ├── __init__.py
 │   │   │   │   ├── test_docker_hub.py
+│   │   │   │   ├── test_qa_runner_packaging.py
 │   │   │   │   └── test_wordpress_url_recovery.py
 │   │   │   ├── release
 │   │   │   │   ├── __init__.py
