@@ -289,6 +289,8 @@ After a push to `main`, open **Actions → Build WooCommerce candidate → Summa
 The [Staging Allure upload](./docs/ci/README_ALLURE.md#phase-2c33-secure-staging-allure-upload)
 keeps checked results for seven days. **Staging reporting** tracks the upload
 separately from the release verdict. Existing triggers and QA portal history stay unchanged.
+Use the [local Staging history walkthrough](./docs/ci/README_ALLURE.md#isolated-staging-history)
+to open a consolidated report from the three original archives.
 Approval and Production promotion remain future work.
 
 📚 See the [Continuous Delivery Guide](./docs/ci/README_CONTINUOUS_DELIVERY.md)

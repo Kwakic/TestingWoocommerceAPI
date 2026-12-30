@@ -7,6 +7,8 @@
   "image": "ghcr.io/kwakic/testingwoocommerceapi-woocommerce-candidate@sha256:4e51cbca28c6e83174e09d76a0e783e1df81dec48f4456d4931c630d53254d14",
   "release": "PASS",
   "export": "OK",
+  "complete": true,
+  "synthetic": false,
   "sha256": {
     "candidate": "99ea867333d38b6497dc0151ba5c94332fcbb6f115b1035889c04a791d8292a4",
     "evidence": "d4ac60f118d49dd1b482568011f323bc734547479bde8536d7262ba0054bc13f",

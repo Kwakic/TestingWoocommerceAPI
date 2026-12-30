@@ -5,8 +5,8 @@ one phase at a time. Follow the active phase first; the reference sections
 later in this document explain how to assess a complete release.
 
 > [!IMPORTANT]
-> **Phase 2C.4.1 — Hosted evidence verification.** The three original
-> archives from run #11 reconciled. A controlled hosted rejection remains open.
+> **Phase 2C.4.2 — Isolated Staging history.** The verified #11 export
+> now renders locally. Hosted publication and a controlled hosted rejection remain open.
 
 ## 🚦 Quick navigation
 
@@ -14,6 +14,7 @@ later in this document explain how to assess a complete release.
 |---|---|
 | Understand the Actions list | [CI/CD at a glance](README_CI_ARCHITECTURE.md#cicd-at-a-glance) |
 | Verify downloaded artifacts | [Hosted Staging verification](#verify-hosted-staging-evidence) |
+| Review the local Staging trend | [Local history acceptance](#local-history-acceptance) |
 | Verify the offline exporter | [Isolated export acceptance](#isolated-export-acceptance) |
 | Review the migration | [Phase 2C.2 — Operational reporting review](#operational-reporting-review) |
 | Compare test coverage | [Phase 2C.1 — Selection review](#selection-review) |
@@ -46,7 +47,8 @@ later in this document explain how to assess a complete release.
 | Phase 2C.3.2 — Runtime integration | [Review the contracts and rehearsals](README_ALLURE.md#phase-2c32-offline-contracts). | Merged in PR #106 |
 | Phase 2C.3.3 — Secure upload | [Review the upload and separate reporting status](README_ALLURE.md#phase-2c33-secure-staging-allure-upload). | PR #107 merged. Hosted success verified. |
 | Phase 2C.4.1 — Hosted evidence | [Reconcile all three original downloads](#verify-hosted-staging-evidence). | Verified on run #11 |
-| Remaining 2C.4.2–2C.6 work | [Isolate history and validate reporting before considering trigger changes](README_CONTINUOUS_DELIVERY.md#consolidation-roadmap). | ⏳ Planned |
+| Phase 2C.4.2 — Local history | [Check Staging trends and retries](#local-history-acceptance). | Rehearsed offline |
+| Remaining 2C.4.3–2C.6 work | [Validate hosted reporting before considering trigger changes](README_CONTINUOUS_DELIVERY.md#consolidation-roadmap). | ⏳ Planned |
 | Phase 3 — Release gate | A Release Quality Gate evaluates evidence before Production approval. | ⏳ Planned |
 
 ### How the current workflow works
@@ -178,6 +180,7 @@ echo $?
 | `commit`, `image` | Full commit SHA and complete GHCR reference including `@sha256:…` in the candidate summary. |
 | `attempt`, `candidate_attempt` | Staging attempt and publisher attempt as strings. A retry can reuse a previously published candidate. |
 | `release`, `export` | Staging validation `PASS` or `FAIL` and reporting `OK` or `PARTIAL`. Missing or rejected reporting cannot supply a valid set. |
+| `complete`, `synthetic` | Required for history. Record the reporting summary's completeness as a JSON boolean. Set `synthetic` to `false` for authentic hosted downloads. The verifier checks completeness against actual coverage. Only the standalone verifier accepts older records missing both fields. |
 | `sha256` | Copy the 64 hexadecimal digits from each artifact's Digest column. The candidate ZIP checksum and application image digest identify different objects. |
 
 | Exit | Interpretation | QA action |
@@ -221,6 +224,28 @@ found all 180 unique API selections in both paths. Staging assigns 15
 overlapping Integration cases to Smoke. Standalone UI retains 112 additional
 browser-specific selections. These findings do not establish fresh-install
 equivalence or authorize removal of any trigger.
+
+### Local history acceptance
+
+Use the [local walkthrough](README_ALLURE.md#isolated-staging-history).
+The reviewed record captures the hosted reporting outcome. The private
+`safe-status.json` stays on the runner. Offline verification cannot repeat
+the credential scan or grant permission to publish.
+
+- [ ] Compare the four suites with the table above. Run #11 should have
+      185 distinct IDs, 182 passes and three real skips.
+- [ ] Confirm one point for #11 after a duplicate submission. Check
+      `latest_attempt`, `latest_complete` and the CLI version in the ledger.
+- [ ] In the [history tests](../../tests/shared/unit_tests/test_staging_history.py),
+      verify late arrivals, latest-only retries, partial attempts, tampering,
+      recovery and the 21st point. The native CLI check requires Allure 2.29.0.
+- [ ] Confirm the [CI comparison fixture](../../tests/shared/unit_tests/test_portal_publication.py)
+      still passes and that workflow files and published paths are unchanged.
+
+In the local rehearsal, a separate temporary series reused all 185 IDs
+with synthetic run metadata. A complete UI failure recorded 181 passes,
+one failure and three skips. The next attempt replaced that point.
+Only #11 came from a real hosted run. No public Staging series exists yet.
 
 ### Operational reporting review
 

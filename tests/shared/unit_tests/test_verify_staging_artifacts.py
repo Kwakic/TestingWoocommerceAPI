@@ -20,18 +20,18 @@ IMAGE = "ghcr.io/kwakic/testingwoocommerceapi-woocommerce-candidate@" + DIGEST
 
 @pytest.fixture
 def bundle(tmp_path, monkeypatch):
-    """Make an attempt-two validation of an attempt-one candidate."""
+    """Make a hosted-style attempt from synthetic observations and real writers."""
     monkeypatch.delenv("GITHUB_STEP_SUMMARY", raising=False)
-    for key, value in {
-        "GITHUB_SHA": COMMIT,
-        "GITHUB_RUN_ID": "321",
-        "GITHUB_RUN_ATTEMPT": "2",
-        "CANDIDATE_ATTEMPT": "1",
-    }.items():
-        monkeypatch.setenv(key, value)
+    monkeypatch.setenv("CANDIDATE_ATTEMPT", "1")
 
-    def build(problem=None):
-        source = Evidence(tmp_path / "mandatory", IMAGE, allure.SUITES)
+    def build(problem=None, *, number=12, attempt=2):
+        run_id = str(309 + number)
+        commit = COMMIT if number == 12 else f"{number:040x}"
+        monkeypatch.setenv("GITHUB_RUN_ID", run_id)
+        monkeypatch.setenv("GITHUB_RUN_ATTEMPT", str(attempt))
+        monkeypatch.setenv("GITHUB_SHA", commit)
+        folder = tmp_path / f"source-{number}-{attempt}"
+        source = Evidence(folder / "mandatory", IMAGE, allure.SUITES)
         source.data.update(deployment="PASS", runtime="PASS")
         cases = []
         for suite in allure.SUITES:
@@ -95,7 +95,7 @@ def bundle(tmp_path, monkeypatch):
         source.save(problem is None)
         runtime = {name: "synthetic-private-" + name for name in SECRETS}
         result = allure.export_allure(
-            tmp_path, cases, source.data, runtime, run_number=12
+            folder, cases, source.data, runtime, run_number=number
         )
         assert result.status in ("OK", "PARTIAL")
         versions = (ROOT / "docker/dev/application/versions.env").read_text(
@@ -105,10 +105,10 @@ def bundle(tmp_path, monkeypatch):
             "status": "candidate",
             "visibility": "public",
             "repository": allure.REPOSITORY,
-            "commit": COMMIT,
-            "run_id": "321",
+            "commit": commit,
+            "run_id": run_id,
             "attempt": "1",
-            "tag": f"sha-{COMMIT}-321-1",
+            "tag": f"sha-{commit}-{run_id}-1",
             "image": IMAGE,
             "digest": DIGEST,
             "versions": dict(
@@ -119,15 +119,15 @@ def bundle(tmp_path, monkeypatch):
         }
         record = {key: source.data[key] for key in verifier.IDENTITY}
         record.update(
-            run_number=12,
+            run_number=number,
             release=source.data["status"],
             export=result.status,
             sha256={},
         )
         names = {
-            "candidate": f"woocommerce-candidate-{COMMIT}-1.zip",
-            "evidence": f"staging-evidence-{COMMIT}-321-2.zip",
-            "allure": f"staging-allure-{result.status}-{COMMIT}-321-2.zip",
+            "candidate": f"woocommerce-candidate-{commit}-1.zip",
+            "evidence": f"staging-evidence-{commit}-{run_id}-{attempt}.zip",
+            "allure": f"staging-allure-{result.status}-{commit}-{run_id}-{attempt}.zip",
         }
         files = {
             "candidate": {"candidate.json": json.dumps(manifest).encode()},
@@ -228,6 +228,7 @@ def test_reject_cross_run_metadata(tmp_path, bundle, kind, key, bad):
     [
         "case",
         "status",
+        "unskip",
         "label",
         "history",
         "uuid",
@@ -248,11 +249,21 @@ def test_reject_inconsistent_contents_safely(tmp_path, bundle, capsys, damage):
     record, names, files = bundle()
     results = files["allure"]
     first, second, *_ = [n for n in results if n.endswith("-result.json")]
+    if damage in ("status", "unskip"):
+        # UUID filenames have no stable traversal order. Select by outcome so
+        # the mutation always changes the evidence, including on Linux runners.
+        original = "passed" if damage == "status" else "skipped"
+        first = next(
+            name
+            for name, body in results.items()
+            if name.endswith("-result.json") and json.loads(body)["status"] == original
+        )
     data = json.loads(results[first])
     if damage == "case":
         data["name"] = data["fullName"] = "test_store::test_other"
-    elif damage == "status":
-        data["status"] = "skipped"
+    elif damage in ("status", "unskip"):
+        data["status"] = "skipped" if damage == "status" else "passed"
+        assert data["status"] != original
     elif damage == "label":
         data["labels"][0]["value"] = "ci"
     elif damage == "history":

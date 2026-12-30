@@ -7,6 +7,7 @@ publish, merge or deploy. See the QA release handbook for the record format.
 
 import argparse
 from collections import Counter
+from dataclasses import dataclass
 from hashlib import sha256
 from io import BytesIO
 import json
@@ -75,9 +76,12 @@ def _read_zip(path, digest, required, *, results=False):
     return files
 
 
-def _identity(run):
+def validate_record(run):
     """Validate all filename components before selecting this attempt's ZIPs."""
-    _require(set(run) == {*IDENTITY, "run_number", "release", "export", "sha256"})
+    fields = {*IDENTITY, "run_number", "release", "export", "sha256"}
+    if set(run) != fields:
+        _require(set(run) == fields | {"complete", "synthetic"})
+        _require(type(run["synthetic"]) is bool and type(run["complete"]) is bool)
     _require(set(run["sha256"]) == {"candidate", "evidence", "allure"})
     _require(
         all(re.fullmatch("[0-9a-f]{64}", digest) for digest in run["sha256"].values())
@@ -229,12 +233,22 @@ class VerificationError(ValueError):
     """Expose the failed verification stage only, never archive data or paths."""
 
 
-def verify(record: Path, directory: Path) -> dict:
-    """Verify one original download set against an independently trusted run record."""
+@dataclass(frozen=True)
+class VerifiedBundle:
+    """Retain the exact verified bytes so rendering cannot reopen changed ZIPs."""
+
+    record: dict
+    files: dict[str, bytes]
+    outcomes: Counter
+    complete: bool
+
+
+def verified_bundle(record: Path | dict, directory: Path) -> VerifiedBundle:
+    """Recheck a reviewed record or retained ledger entry against the original ZIPs."""
     stage = "run record"
     try:
-        run = _json(record.read_bytes())
-        identity = _identity(run)
+        run = _json(record.read_bytes()) if isinstance(record, Path) else record
+        identity = validate_record(run)
         checksums = run["sha256"]
         suffix = f"{run['commit']}-{run['run_id']}-{run['attempt']}.zip"
         stage = "candidate"
@@ -264,10 +278,22 @@ def verify(record: Path, directory: Path) -> dict:
             {"executor.json", "environment.properties"},
             results=True,
         )
-        counts = _compare(files, evidence, run["run_number"])
-        return {"release": run["release"], "export": run["export"], "outcomes": counts}
+        counts = _compare(files.copy(), evidence, run["run_number"])
+        complete = allure.coverage_reason(evidence) is None
+        _require(run.get("complete", complete) is complete)
+        return VerifiedBundle(run, files, counts, complete)
     except Exception:
         raise VerificationError(stage) from None
+
+
+def verify(record: Path, directory: Path) -> dict:
+    """Verify one original download set against an independently trusted run record."""
+    bundle = verified_bundle(record, directory)
+    return {
+        "release": bundle.record["release"],
+        "export": bundle.record["export"],
+        "outcomes": bundle.outcomes,
+    }
 
 
 def main(argv=None) -> int:

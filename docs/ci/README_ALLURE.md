@@ -329,9 +329,9 @@ requirements apply to the future migration, not to existing published files.
 
 The following design applies to **future Pages publication**. Keep existing
 `<entity>/<suite>/`, `shared/smoke/`, `ui/` and their publication state
-intact. Use a new `staging/` namespace for both reports and replay state,
-for example `staging/products/integration/` and
-`publication-state/staging/products/integration/`. Start with empty history.
+intact. Reserve `staging/release/` for the consolidated report and
+`publication-state/staging/release/` for future hosted replay state.
+The [local rehearsal](#isolated-staging-history) starts with empty history.
 Do not copy checkpoints, merge counts, backfill from JUnit or overwrite CI
 paths. A new prefix alone is insufficient. The current publisher does not
 accept the CD producer or its consolidated artifacts.
@@ -587,6 +587,99 @@ Verification reads the archives in memory and leaves CI history untouched.
 The [history boundary](#history-boundary-and-attribution) applies to future
 publication. The current [Pages publisher](README_CI_ARCHITECTURE.md#why-several-deployments-appear-after-one-merge)
 still consumes operational CI reports only.
+
+### Isolated Staging history
+
+Phase 2C.4.2 builds **one local report** for Smoke, Contract, Integration
+and critical Chromium UI on the deployed image. Use **Suites** to inspect
+each group. The [run #11 comparison](README_QA_RELEASE_ASSESSMENT.md#first-successful-hosted-export)
+shows why the histories stay separate. Mixing five critical journeys into a
+117-case CI series would make 112 browser selections appear to have vanished.
+
+```mermaid
+flowchart TD
+    A[Reviewed run record and three ZIPs] --> B{Hashes, source and coverage agree?}
+    B -->|No| C[Reject and preserve previous report]
+    B -->|Yes| D{Complete?}
+    D -->|No| E[Update latest verified attempt only]
+    D -->|Yes, including test failures| F[Check order and Staging history]
+    F --> G[Generate with Allure in a temporary directory]
+    G --> H{Trend, cases and run match?}
+    H -->|Yes| I[Replace local Staging report and checkpoint together]
+    H -->|No| C
+```
+
+#### Open the report
+
+1. Follow the [download and review instructions](README_QA_RELEASE_ASSESSMENT.md#verify-hosted-staging-evidence).
+   Keep all three original ZIPs together. The builder repeats verification
+   and uses the same bytes in memory. An earlier verifier run is optional.
+2. Use Java and **Allure 2.29.0**, the version in the
+   [CI setup action](../../.github/actions/setup-allure/action.yml).
+   CI uses Java 17. Check the CLI in Git Bash from the repository root.
+   If a different version appears, prepend the pinned installation's
+   `bin` folder to this shell's `PATH`.
+3. Generate and open the local report. This runs no WooCommerce tests.
+
+```bash
+source .venv/Scripts/activate
+allure --version
+python -m scripts.build_staging_history \
+  --record docs/ci/evidence/staging-run-11.json \
+  --artifacts "$HOME/Downloads"
+allure open reports/staging/release
+```
+
+On an empty workspace expect `append`, 182 passed, three skipped and
+one point for #11. Repeating the command returns `unchanged`. A trend
+line needs another complete run. The first public point remains undecided.
+Stop the local server with Ctrl+C before replacing an open report on Windows.
+
+| Local file under the ignored `reports/staging/` folder | What to check |
+|---|---|
+| `release/index.html` | Latest complete report. Check the four suites, environment, commit, image digest and Actions link. |
+| `release/publication.json` | The ledger lists each complete run, attempt and content hash, plus the CLI version, source checksums, latest verified attempt and latest complete run. |
+| `release/history/` | Allure shows the newest 20 trend points and up to 20 items per test. The ledger continues beyond that window. |
+| `before.json` | A checkpoint, meaning the validated history immediately before the latest complete point. A retry starts here so the replaced attempt disappears from the trend. |
+
+#### How the builder decides
+
+The [builder](../../scripts/build_staging_history.py) uses the [same renderer as CI](../../.github/portal/allure_results.py).
+The [Staging rules](../../scripts/staging_history.py) compare numeric
+`(run_number, attempt)`. The workflow run ID identifies the run.
+`executor.json` must use its workflow number for `buildOrder`. The ID of
+each test stays stable across commits, candidates, attempts and outcomes.
+Only the selected browser and test identity in Staging determine its series.
+
+| Input | Effect |
+|---|---|
+| Fully verified `complete: true` | Append one point even if the release failed after a UI assertion. Exit 0 means the history operation succeeded. Read the release verdict separately. |
+| Verified partial | Exit 2. Record the newest verified attempt. The latest complete report stays in place. If none exists yet, there is only metadata. |
+| Same run and attempt | Identical content is a no-op. Conflicting checksums, identity or verdict cause rejection. |
+| Higher attempt of the latest complete point | Rebuild from its checkpoint. Older point replacements and stale retries are rejected. |
+| #12 arrives before #11 | Insert #11 immediately before #12 and replay #12 from its original ZIPs. If a second later point would need replay, reject the insertion. |
+| Missing inputs, invalid history, incompatible CLI or generation failure | Exit 1. Keep the prior report. Never substitute another attempt's archives or rebuild from JUnit. The Allure upload expires after seven days. |
+
+For example, after a partial #13 following a complete #12, `latest_attempt`
+shows #13 and `latest_complete` shows #12. A missing, cancelled or rejected
+upload has no verified bundle. This offline tool cannot discover such runs.
+Checking the live Actions list and alerting remain separate work.
+
+The builder checks history filenames, hashes, sizes, test IDs, item counts,
+statuses and trend order before reuse. It refuses links and junctions.
+Synthetic records are accepted only by the test interface under
+`reports/synthetic/staging/` in a temporary workspace. Never feed CI history,
+local development results or rehearsal data into the hosted series.
+Checksums detect inconsistent content. They rely on an independently trusted
+run record and cannot authenticate someone who controls both inputs.
+
+**Recovery.** Close any process locking the report and retry. The builder
+uses a single-writer directory lock and two local renames with rollback.
+After a forced interruption, check that no build is active before inspecting
+`reports/.staging-lock` and `reports/.staging-previous`. If `reports/staging`
+is absent, restore the previous directory to that name. Preserve both copies
+if uncertain. Clear a stale lock only after checking the report and ledger.
+Keep unrelated files outside this dedicated output tree.
 
 ### Offline Staging export check
 
