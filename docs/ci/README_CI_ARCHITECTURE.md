@@ -977,7 +977,10 @@ Customer A's checkout address.
 
 ### Local bootstrap sequence
 
-The responsibilities are deliberately split between the Makefile and `setup.sh`:
+Make and the CI setup action call the same `scripts/setup.sh` launcher.
+The [infrastructure scripts](../../scripts/infrastructure/README.md) own
+bootstrap and credential handling. Local Make pipes the generated values to
+the writer with Bash `pipefail`. CI captures the stream in the action.
 
 ```text
 make run

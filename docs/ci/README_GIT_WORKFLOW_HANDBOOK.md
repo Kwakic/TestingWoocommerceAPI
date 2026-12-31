@@ -247,10 +247,7 @@ After squash merge, `git branch -d` may refuse because the original commit IDs a
 | `chore/` | Tooling, configuration or dependency maintenance |
 
 Follow the team's conventions. Prefer one logical change per commit and one coherent task per PR. A local WIP commit can be useful; use squash merge or an agreed history-cleanup policy if necessary. Do not mix unrelated refactoring with an urgent fix.
-
 ## 4. Inspecting changes with diff and log
-
-
 
 ### Before committing: git diff
 
@@ -261,27 +258,29 @@ git diff -- docs/framework/README_ENTITY_DISCOVER_ARCHITECTURE_GUIDE.md
 
 Run this after editing a file and before staging it so you can check what changed. The `--` tells Git that everything after it is a file path, not an option. Lines starting with `-` were removed; lines starting with `+` were added. This command never changes your files.
 
+| Command | Comparison |
+| --- | --- |
+| `git diff` | Working directory vs staging area (unstaged tracked changes). |
+| `git diff -- file.py` | Same, limited to a specific path. |
+| `git diff --staged` | Staging area vs HEAD (what is ready to commit). |
+| `git diff --cached` | Same as `--staged`. |
+| `git diff --staged -- file.py` | Staged changes to one file. |
+| `git diff HEAD` | Working directory vs HEAD (staged and unstaged tracked changes). |
+| `git diff HEAD --stat` | Summary (short file list and line counts) of working directory vs HEAD (staged and unstaged tracked changes). |
+| `git diff HEAD -- file.py` | All edits since your last commit, for one file only. |
+| `git diff main` | Working directory vs local `main` (includes all committed, staged, and unstaged tracked changes). |
+| `git diff --name-only` | Names of files with unstaged tracked changes. |
+| `git diff --name-status` | Names and status (`A` added, `M` modified, `D` deleted) of files with unstaged tracked changes. |
+| `git diff --stat` | Summary (short file list) of unstaged changes by file. |
+| `git diff --stat origin/main...HEAD` | Short file list and line counts for everything your branch changed since splitting from `origin/main` (great quick check before a PR). |
+| `git diff --check` | Warns about leftover conflict markers and messy whitespace in unstaged edits. |
 
-| Command                        | Comparison                                                                                                                           |
-|--------------------------------|--------------------------------------------------------------------------------------------------------------------------------------|
-| `git diff`                     | Working directory vs staging area (unstaged tracked changes).                                                                        |
-| `git diff -- file.py`          | Same, limited to a specific path.                                                                                                    |
-| `git diff --staged`            | Staging area vs HEAD (what is ready to commit).                                                                                      |
-| `git diff --cached`            | Same as `--staged`.                                                                                                                  |
-| `git diff --staged -- file.py` | Staged changes to one file.                                                                                                          |
-| `git diff HEAD`                | Working directory vs HEAD (staged and unstaged tracked changes).                                                                     |
-| `git diff HEAD --stat`         | Summary (Short file list and line counts) of working directory vs HEAD (staged and unstaged tracked changes).                                                       |
-| `git diff HEAD -- file.py`     | All edits since your last commit, for one file only.                                                                                 |
-| `git diff --name-only`         | Names of files with unstaged tracked changes.                                                                                        |
-| `git diff --stat`              | Summary (Short file list ) of unstaged changes by file.                                                                              |
-| `git diff --stat origin/main...HEAD`              | Short file list and line counts for everything your branch changed since splitting from origin/main (great quick check before a PR). |
-| `git diff --check`             | Warns about leftover conflict markers and messy whitespace in unstaged edits.                                                        |
+Note: Adding `--stat` turns any full code diff into a short file-by-file summary with `+` and `-` counts, while `--name-status` lists changed filenames alongside their status (`A`, `M`, `D`).
 
-Note: Adding `--stat `turns any full code diff into a short file-by-file summary with + and - counts.
-
-* `git diff `(full code) → `git diff --stat` (file-by-file summary)
-* `git diff --staged `(full code) → `git diff --staged --stat` (file-by-file summary)
+* `git diff` (full code) → `git diff --stat` (file-by-file summary)
+* `git diff --staged` (full code) → `git diff --staged --stat` (file-by-file summary)
 * `git diff HEAD` (full code) → `git diff HEAD --stat` (file-by-file summary)
+* `git diff main` (full code) → `git diff --name-status main` (changed files with `A`/`M`/`D` status)
 * `git diff origin/main...HEAD` (full code) → `git diff --stat origin/main...HEAD` (file-by-file summary)
 
 Untracked files are not included in ordinary diff output; discover them with `git status`. A blank diff may mean your changes are already staged, not that they are gone.
@@ -289,8 +288,6 @@ Untracked files are not included in ordinary diff output; discover them with `gi
 Note:
 `git diff --staged` and `git diff --cached` are 100% identical—they both show the full, line-by-line code changes that are staged.
 `--staged` is newer than `--cached`. It was introduced later to make Git easier to understand for everyday users.
-
-
 
 ### After committing: inspect what will go into the PR
 
@@ -300,6 +297,8 @@ git fetch origin
 git diff --stat origin/main...HEAD
 # Just file paths, with no line counts
 git diff --name-only origin/main...HEAD
+# File paths with Added/Modified/Deleted status
+git diff --name-status origin/main...HEAD
 # Full line-by-line code diff
 git diff origin/main...HEAD
 # Review only workflow configuration changes:
@@ -310,26 +309,63 @@ git diff origin/main...HEAD -- .github/workflows/
 
 ### Two dots vs three dots
 
+When you create a feature branch from `main` at commit `A`, both branches often keep moving forward independently:
+
 ```text
-         B --- C   origin/main
+         B --- C   origin/main (or local main)
         /
 A ------
         \
          D --- E   HEAD (your branch)
 ```
 
+* **`A` (Merge Base / Split Point):** The last commit both branches share.
+* **`B --- C`:** New commits added to `main` by teammates after you branched off.
+* **`D --- E`:** New commits you added on your branch (`HEAD`).
+
+Because `main` has moved on to `C`, comparing your branch to `main` can mean two very different things depending on whether you want to see **only your work** (`A` vs `E`) or **the exact gap between the two branch tips** (`C` vs `E`).
+
+#### When to use which
+
+* **Use three dots (`git diff main...HEAD` or `origin/main...HEAD`) for PR previews and code reviews.**
+  It compares the common ancestor `A` to your latest commit `E`. This isolates *only* the changes introduced on your branch, ignoring commits `B` and `C` that landed on `main` while you were working. This is the exact diff GitHub and GitLab show in a Pull Request.
+* **Use two dots (`git diff main..HEAD` or `origin/main..HEAD`) to check merge readiness or drift.**
+  It compares the current tip of `main` (`C`) directly to the tip of your branch (`E`). Because `E` does not contain commits `B` and `C` yet, those upstream changes appear in the diff as if your branch *deleted* or *reverted* them. Use this when you want to see every difference between the two branch tips right now—for example, before merging `main` into your branch.
+* **Use `git diff main` (no dots, no `HEAD`) to include uncommitted local edits.**
+  Adding `HEAD` compares committed snapshots only. Leaving `HEAD` off compares the tip of `main` (`C`) against your live working directory (including uncommitted and staged edits).
+* **Use `origin/main` vs local `main` based on whether you just fetched.**
+  `origin/main` (after `git fetch`) reflects the true state of the remote repository. Local `main` only reflects the last time you checked out `main` and ran `git pull`.
+
+#### Command reference (`git diff` vs `git log`)
+
+| Command | Nodes Compared | When to use it |
+| --- | --- | --- |
+| `git diff origin/main...HEAD` | `A` vs `E` | **Reviewing your PR:** Shows only the code changes your branch introduced since splitting from `origin/main`. |
+| `git diff main...HEAD` | `A` vs `E` | **Offline PR check:** Same isolated branch diff, compared against your local `main` instead of the remote. |
+| `git diff origin/main..HEAD` | `C` vs `E` | **Checking upstream drift:** Compares the latest remote `main` tip to your last commit (includes upstream changes `B` and `C`). |
+| `git diff main..HEAD` | `C` vs `E` | **Checking local branch gap:** Compares your local `main` tip to your last commit, ignoring uncommitted work. |
+| `git diff origin/main HEAD` | `C` vs `E` | **Alias for two dots:** Identical to `git diff origin/main..HEAD`. |
+| `git log origin/main..HEAD` | `D`, `E` | **Listing unmerged commits:** Shows the individual commits on your branch that are not on `origin/main` yet. |
+| `git log HEAD..origin/main` | `B`, `C` | **Checking what you are behind:** Shows the commits added to `origin/main` that your branch does not have yet. |
+| `git log --left-right origin/main...HEAD` | `B`, `C` (`<`) and `D`, `E` (`>`) | **Full divergence audit:** Lists every commit unique to either branch in one view (`<` = on `origin/main`, `>` = on your branch). |
+
+**Important:** Two dots (`..`) and three dots (`...`) mean opposite things in `git log` versus `git diff`:
+* In **`git diff`**, three dots (`...`) isolates **your side only** (`A` to `E`), while two dots (`..`) compares **both tips** (`C` to `E`).
+* In **`git log`**, two dots (`..`) isolates **one side** (`main..HEAD` = commits reachable from `HEAD` but not `main`), while three dots (`...`) shows **both sides** excluding shared history (`A`).
+
+
 | Command | Meaning |
 | --- | --- |
 | `git diff origin/main...HEAD` | Compares where your branch split off `(A)` to your latest commit `(E)`. Matches what GitHub shows in a PR. |
-| `git diff origin/main..HEAD` | Compares the current tip of `origin/main` (C) to your latest commit `(E)`. New commits on `origin/main` can look like removals on your branch. |
-| `git diff origin/main HEAD` | Same as the two-dot command right above `(C vs E)`.|
+| `git diff main...HEAD` | Same three-dot comparison against your local `main` branch (`A` vs `E`), ignoring uncommitted work. |
+| `git diff origin/main..HEAD` | Compares the current tip of `origin/main` `(C)` to your latest commit `(E)`. New commits on `origin/main` can look like removals on your branch. |
+| `git diff main..HEAD` | Compares the current tip of your local `main` `(C)` to your latest commit `(E)`, ignoring uncommitted work. |
+| `git diff origin/main HEAD` | Same as the two-dot command `git diff origin/main..HEAD` `(C vs E)`. |
 | `git log origin/main..HEAD` | Lists commits on your branch that are not on `origin/main` yet. |
 | `git log HEAD..origin/main` | Lists commits on `origin/main` that your branch does not have yet. |
 | `git log --left-right origin/main...HEAD` | Lists commits that exist on only one of the two branches, marked `<` or `>`. |
 
-
-**Important:** Two dots `(..)` and three dots `(...) `behave differently in `git log` than in `git diff`. A PR-style diff `(...) `
-shows the combined result of everything since the split point `A`, not necessarily each individual commit you wrote.
+**Important:** Two dots `(..)` and three dots `(...)` behave differently in `git log` than in `git diff`. A PR-style diff `(...)` shows the combined result of everything since the split point `A`, not necessarily each individual commit you wrote.
 
 ### Inspect commit history
 
@@ -345,10 +381,10 @@ git diff HEAD~1 HEAD
 * `--graph`: draws simple text lines showing branches and merges; `--decorate`: shows branch and tag names.
 * `--all`: shows all branches and tags; `-10`: stops after ten commits.
 * `git show`: prints one commit's message and full code changes.
-* Press q to close Git's scrollable view, or run `git --no-pager log ...` to print directly in the terminal.
+* Press `q` to close Git's scrollable view, or run `git --no-pager log ...` to print directly in the terminal.
 
-QA use case: CI passed yesterday but fails today. Compare commits, inspect changed test files or workflow YAML,
-and identify where to start investigating. Use `git bisect` for systematic regression isolation (Section 10).
+QA use case: CI passed yesterday but fails today. Compare commits, inspect changed test files or workflow YAML, and identify where to start investigating. Use `git bisect` for systematic regression isolation (Section 10).
+
 
 ## 5. Fetch, pull, merge and rebase
 

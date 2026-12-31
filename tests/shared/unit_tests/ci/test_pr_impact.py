@@ -23,6 +23,25 @@ def impact(monkeypatch):
     return import_module("pr_impact")
 
 
+@pytest.mark.parametrize("folder", ["scripts", "scripts/infrastructure"])
+@pytest.mark.parametrize(
+    "script",
+    [
+        "check_parallel_stacks.sh",
+        "local_stack.sh",
+        "setup.sh",
+        "wordpress_urls.sh",
+        "write_env_credentials.sh",
+    ],
+)
+def test_infrastructure_changes_require_full_validation(impact, folder, script):
+    """A launcher change can affect every entity just like its implementation."""
+    result = impact.select([f"{folder}/{script}"], ENTRIES, ENTITY_METADATA)
+    assert result.mode == "full"
+    assert result.matrix["include"] == ENTRIES
+    assert result.application_required
+
+
 @pytest.mark.parametrize(
     ("paths", "mode", "expected"),
     [
