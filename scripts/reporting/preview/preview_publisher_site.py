@@ -13,7 +13,7 @@ from scripts.reporting.preview.preview_staging_source import read_snapshot
 from scripts.reporting.publisher.publisher_site import stage_batch
 from scripts.reporting.publisher.publisher_sources import source
 from scripts.reporting.allure.staging_history import HistoryError, require
-from scripts.staging_validation import ROOT
+from scripts.staging.validation import ROOT
 
 # Fixed rehearsal boundaries from the CI snapshot at dd38de5d plus release
 # number 11. Hosted enablement must supply its own reviewed post-merge values.

@@ -336,7 +336,7 @@ make run
 ```
 
 Local Make runs the [bootstrap](../../scripts/infrastructure/setup.sh) through
-`scripts/setup.sh`. The setup pipeline performs four steps.
+`scripts/infrastructure/setup.sh`. The setup pipeline performs four steps.
 
 1. removes existing Application Passwords for the configured WordPress admin user;
 2. generates a new WordPress Application Password using WP-CLI;

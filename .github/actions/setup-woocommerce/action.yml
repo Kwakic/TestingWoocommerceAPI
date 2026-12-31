@@ -119,7 +119,7 @@ runs:
     # --------------------------------------------------
     # 3. Bootstrap WooCommerce (with retries)
     #
-    # Executes scripts/setup.sh in a retry loop to tolerate
+    # Executes scripts/infrastructure/setup.sh in a retry loop to tolerate
     # transient CI/network failures (e.g. WordPress downloads).
     #
     # Key behavior:
@@ -161,7 +161,7 @@ runs:
           TMP_ERR=$(mktemp)
           TMP_OUT=$(mktemp)
 
-          bash scripts/setup.sh >"$TMP_OUT" 2>"$TMP_ERR"
+          bash scripts/infrastructure/setup.sh >"$TMP_OUT" 2>"$TMP_ERR"
           RC=$?
 
           set -e
@@ -227,7 +227,7 @@ runs:
     - name: Seed WooCommerce test products
       shell: bash
       run: |
-        bash scripts/seed_test_products.sh
+        bash scripts/data/seed_test_products.sh
 
     # --------------------------------------------------
     # 5. Seed persistent UI test users
@@ -275,7 +275,7 @@ runs:
         : "${UI_CUSTOMER_PROFILE_EMAIL:?UI_CUSTOMER_PROFILE_EMAIL is required}"
         : "${UI_CUSTOMER_PROFILE_PASSWORD:?UI_CUSTOMER_PROFILE_PASSWORD is required}"
 
-        bash scripts/seed_test_users.sh
+        bash scripts/data/seed_test_users.sh
 
     # --------------------------------------------------
     # 6. Configure WordPress / GraphQL credentials

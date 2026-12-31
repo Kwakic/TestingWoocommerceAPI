@@ -6,7 +6,6 @@ from unittest.mock import Mock
 
 import pytest
 
-from scripts import verify_application as launcher
 from scripts.infrastructure import verify_application as readiness
 from tests.shared.unit_tests.paths import ROOT
 
@@ -16,9 +15,7 @@ pytestmark = [pytest.mark.shared, pytest.mark.unit, pytest.mark.pr]
 @pytest.mark.parametrize(
     "entry",
     [
-        "scripts/verify_application.py",
         "scripts/infrastructure/verify_application.py",
-        "scripts.verify_application",
         "scripts.infrastructure.verify_application",
     ],
 )
@@ -46,21 +43,25 @@ def test_cli_without_project_installation(tmp_path, entry, arguments, status):
 
 
 @pytest.mark.parametrize("image", ["wc-pr:local", "wc-candidate:local"])
-def test_launcher_forwards_image_to_canonical_verifier(monkeypatch, image):
+def test_cli_forwards_image_to_verifier(monkeypatch, image):
     """Patch the implementation where the CLI resolves verify(), without Docker."""
     verify = Mock()
     monkeypatch.setattr(readiness, "verify", verify)
-    monkeypatch.setattr(sys, "argv", ["scripts/verify_application.py", image])
-    assert launcher.main() == 0
+    monkeypatch.setattr(
+        sys, "argv", ["scripts/infrastructure/verify_application.py", image]
+    )
+    assert readiness.main() == 0
     verify.assert_called_once_with(image)
 
 
 def test_cli_never_swallows_verification_failure(monkeypatch):
     """Failures in verification or teardown must reach the workflow."""
     monkeypatch.setattr(readiness, "verify", Mock(side_effect=RuntimeError("teardown")))
-    monkeypatch.setattr(sys, "argv", ["scripts/verify_application.py", "wc-pr:local"])
+    monkeypatch.setattr(
+        sys, "argv", ["scripts/infrastructure/verify_application.py", "wc-pr:local"]
+    )
     with pytest.raises(RuntimeError, match="teardown"):
-        launcher.main()
+        readiness.main()
 
 
 def test_explicit_arguments_and_package_location(monkeypatch, tmp_path):

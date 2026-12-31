@@ -29,38 +29,30 @@ def run_cli(*args):
         ("compare_staging_rehearsals", "second_export"),
     ],
 )
-@pytest.mark.parametrize("entry", ["canonical", "legacy", "file"])
-def test_help(tool, option, entry):
-    """Check the public arguments independently of argparse's command name."""
-    command = {
-        "canonical": ["-m", f"scripts.analysis.{tool}"],
-        "legacy": ["-m", f"scripts.{tool}"],
-        "file": [f"scripts/{tool}.py"],
-    }[entry]
-    result = run_cli(*command, "--help")
+def test_help(tool, option):
+    """Check the documented module arguments in a clean interpreter."""
+    result = run_cli("-m", f"scripts.analysis.{tool}", "--help")
     assert result.returncode == 0, result.stderr
     assert option in result.stdout
 
 
 @pytest.mark.parametrize("tool", ["compare_selection", "compare_staging_rehearsals"])
 def test_usage_error_reaches_caller(tool):
-    """Both module paths must preserve argparse's nonzero exit status."""
-    for prefix in ("scripts.", "scripts.analysis."):
-        result = run_cli("-m", prefix + tool, "--unsupported")
-        assert result.returncode == 2
-        assert "usage:" in result.stderr
+    """Preserve argparse's nonzero exit status."""
+    result = run_cli("-m", f"scripts.analysis.{tool}", "--unsupported")
+    assert result.returncode == 2
+    assert "usage:" in result.stderr
 
 
 def test_rehearsal_failure_is_private_and_nonzero(tmp_path):
-    """Pass distinct missing paths and ensure no launcher discloses them."""
+    """Pass distinct missing paths and ensure the command never discloses them."""
     inputs = [str(tmp_path / f"private-{i}") for i in range(5)]
-    for prefix in ("scripts.", "scripts.analysis."):
-        result = run_cli("-m", prefix + "compare_staging_rehearsals", *inputs)
-        assert result.returncode == 1
-        assert result.stdout.strip() == (
-            "Rehearsal comparison failed. Check evidence, approval and history IDs."
-        )
-        assert not result.stderr
+    result = run_cli("-m", "scripts.analysis.compare_staging_rehearsals", *inputs)
+    assert result.returncode == 1
+    assert result.stdout.strip() == (
+        "Rehearsal comparison failed. Check evidence, approval and history IDs."
+    )
+    assert not result.stderr
 
 
 def test_missing_workflows_stop_selection(monkeypatch, tmp_path, capsys):

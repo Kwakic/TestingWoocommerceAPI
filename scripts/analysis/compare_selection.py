@@ -18,7 +18,7 @@ import pytest
 import yaml
 
 from EcommerceAPI.src.metadata.entity_metadata import discover_framework_entities
-from scripts import staging_api, staging_ui
+from scripts.staging import suites as staging_api, ui as staging_ui
 
 API = ("Smoke", "Contract", "Integration")
 BROWSERS = ("chromium", "firefox", "webkit")

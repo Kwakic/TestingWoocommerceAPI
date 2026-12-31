@@ -30,15 +30,14 @@ python -m scripts.infrastructure.verify_application --help
 python -m scripts.infrastructure.verify_application wc-local:check
 ```
 
-The [compatibility launcher](../verify_application.py) keeps both
-`python scripts/verify_application.py IMAGE` and `python -m scripts.verify_application IMAGE`
-working. Import Python helpers from `scripts.infrastructure.verify_application`.
-The module locates `versions.env` and Compose files from its own location.
+The PR and candidate workflows invoke this module directly. Import Python
+helpers from `scripts.infrastructure.verify_application`. It locates
+`versions.env` and Compose files from its own location.
 
 | Caller | How it uses `packaged_store()` |
 |---|---|
 | Local check, PR or candidate build | `verify()` opens a temporary `wc-check-*` shop, checks the packaged files, active components, REST and GraphQL, then exits. |
-| [Staging](../staging.py) | `deploy()` passes a previously pulled image digest with `staging=True`. The `wc-staging-*` shop stays open for bootstrap, authentication and validation. |
+| [Staging](../staging/deploy.py) | `deploy()` passes a previously pulled image digest with `staging=True`. The `wc-staging-*` shop stays open for bootstrap, authentication and validation. |
 
 Each invocation requests temporary loopback ports and fresh storage. The
 verifier checks the Compose configuration before starting services. Once it
@@ -48,17 +47,12 @@ by Staging evidence. A failed check or teardown makes the command fail.
 If cleanup fails, match the printed project name against `docker compose ls -a`
 before investigating. Leave other checkouts and their volumes alone.
 
-## Why the original shell paths still exist
+## Working directory
 
-Make, CI and existing runbooks can keep calling `bash scripts/<name>.sh`.
-Each file launches its counterpart here with `exec` and `"$@"`. That preserves
-the argument boundaries, working directory, standard streams and exit code.
-Run these commands in Bash. Sourcing a launcher would replace your shell.
-
-Locate fixed resources such as `versions.env` relative to the implementation.
-Keep checkout state such as `.env`, the URL journal and Compose configuration
-relative to the caller's checkout. Changing directories in a launcher could
-make a second checkout operate on the wrong stack.
+Make and CI invoke the Bash files here directly. Keep fixed resources such as
+`versions.env` relative to the script. Keep checkout state such as `.env`, the
+URL journal and Compose configuration relative to the caller's checkout.
+Changing directories could make a second checkout operate on the wrong stack.
 
 ## Bootstrap and credentials
 
@@ -87,8 +81,7 @@ Run from the checkout root with the development environment active.
 # Check the lock without starting the stack
 make guard-test-lock
 
-# Parse a launcher and its implementation without running setup
-bash -n scripts/setup.sh
+# Parse the bootstrap script without running setup
 bash -n scripts/infrastructure/setup.sh
 
 # Exercise fake checkouts, lock ownership, credentials and recovery offline

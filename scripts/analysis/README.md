@@ -54,8 +54,3 @@ Add offline comparisons here and put their [unit tests](../../tests/shared/unit_
 in the matching analysis directory. Import and patch the implementation,
 for example `from scripts.analysis import compare_selection`. Keep release
 execution with Staging and report generation in [reporting](../reporting/README.md).
-
-The original commands `python -m scripts.compare_selection` and
-`python -m scripts.compare_staging_rehearsals` still work. The original
-file paths under `scripts/` also support direct Python execution. Those
-files only forward commands. Use the package paths above for new callers.

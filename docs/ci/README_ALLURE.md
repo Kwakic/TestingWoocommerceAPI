@@ -359,7 +359,7 @@ drop in passes or a change in application performance.
 
 ## Phase 2C.3.1 isolated Staging Allure export
 
-The [exporter](../../scripts/staging_allure.py) builds results from approved
+The [exporter](../../scripts/staging/allure_export.py) builds results from approved
 fields. The live runner uses the same exporter for the
 [Actions artifact](#phase-2c33-secure-staging-allure-upload). Staging has
 no public dashboard or history yet.
@@ -412,7 +412,7 @@ a trusted environment for visual investigation.
 
 ### Phase 2C.3.2 offline contracts
 
-The [live runner](../../scripts/staging.py) accepts
+The [live runner](../../scripts/staging/deploy.py) accepts
 `--allure-export-dir` only with `--release --evidence-dir`. It captures
 per-case outcomes in each existing pytest child, validates a private suite
 file in the parent and retains checked cases in memory. Credentials reach
@@ -441,7 +441,7 @@ records cannot satisfy this contract.
 
 **2. What may cross the process boundary?**
 
-The [observation format](../../scripts/staging_allure.py) uses canonical
+The [observation format](../../scripts/staging/allure_export.py) uses canonical
 JSON with exactly `version` (1) and `cases`. Each case requires
 `history_id`, `name`, `suite`, `scope`, `browser`, `status`, `category`,
 `start_ms` and `stop_ms`. Use JSON null for an absent browser or category.
@@ -515,10 +515,10 @@ The local rehearsal command used by this branch is:
 IMAGE="ghcr.io/kwakic/testingwoocommerceapi-woocommerce-candidate@sha256:2800104268de2ab1587af5f1f5f9a9cb12205ad78121906f3932ed88d4afc730"
 RUN="reports/phase2c32"
 
-python scripts/staging.py "$IMAGE" --release --evidence-dir "$RUN/A"
-python scripts/staging.py "$IMAGE" --release --evidence-dir "$RUN/B" \
+python -m scripts.staging.deploy "$IMAGE" --release --evidence-dir "$RUN/A"
+python -m scripts.staging.deploy "$IMAGE" --release --evidence-dir "$RUN/B" \
   --allure-export-dir "$RUN/B-allure"
-python scripts/staging.py "$IMAGE" --release --evidence-dir "$RUN/C" \
+python -m scripts.staging.deploy "$IMAGE" --release --evidence-dir "$RUN/C" \
   --allure-export-dir "$RUN/C-allure"
 python -m scripts.analysis.compare_staging_rehearsals \
   "$RUN/A/staging.json" "$RUN/B/staging.json" "$RUN/B-allure" \
@@ -544,7 +544,7 @@ produces the Staging artifact.
    against the temporary credentials. The parent records the approval file's
    SHA-256 checksum as a validation step output. The credentials stay private.
 2. The release job uploads the three mandatory files for 30 days. On the
-   same runner, the [upload check](../../scripts/staging_upload.py) compares
+   same runner, the [upload check](../../scripts/staging/upload.py) compares
    the approval checksum, files, evidence, commit, image, run ID, validation
    outcome and both attempts. A missing or changed approval blocks upload,
    even if someone recomputes file hashes in a replacement approval.
@@ -915,8 +915,8 @@ still writes CI reports. The following steps are planned.
 
 ### Offline Staging export check
 
-The current [Staging runner](../../scripts/staging_validation.py) disables
-plugin autoload and the [suite child](../../scripts/staging_api.py) disables
+The current [Staging runner](../../scripts/staging/validation.py) disables
+plugin autoload and the [suite child](../../scripts/staging/suites.py) disables
 normal Allure startup and clears default pytest arguments. Enabling Allure
 would change the release execution path. It requires a separate review.
 
@@ -941,10 +941,10 @@ API_ENV=ci python -m pytest -p no:EcommerceAPI.plugins.allure_autogen -o addopts
 ```
 
 The exporter already calls
-[`check_allure_results(directory, runtime)`](../../scripts/check_allure_sanitization.py)
+[`check_allure_results(directory, runtime)`](../../scripts/staging/sanitization.py)
 on the finished private export **before any artifact upload**, while the
 same deployment's credential values are still available in memory. An
-isolated child can instead run `python -m scripts.check_allure_sanitization <directory>`
+isolated child can instead run `python -m scripts.staging.sanitization <directory>`
 with those values supplied by the parent environment. Never paste secrets into
 commands, store them in artifacts or send them to the Pages publisher.
 

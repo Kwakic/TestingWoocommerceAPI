@@ -10,14 +10,13 @@ pytestmark = [pytest.mark.shared, pytest.mark.unit, pytest.mark.pr]
 
 RECIPE = ROOT / "docker/qa/Dockerfile"
 
-# Importable packages, compatibility launchers and workflow definitions evolve
+# Importable packages, commands and workflow definitions evolve
 # together. Other inputs are individual files read by the offline suite.
 DIRECTORIES = {
     "EcommerceAPI",
     "tests",
     "scripts",
     ".github/scripts",
-    ".github/portal",
     ".github/workflows",
     ".github/actions",
 }

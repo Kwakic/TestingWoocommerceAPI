@@ -200,9 +200,8 @@ confirmation that the temporary project and its volumes were removed.
 
 ### What the startup check does
 
-The [workflow launcher](../../scripts/verify_application.py) and the module
-command above both call the [same verifier](../../scripts/infrastructure/verify_application.py).
-[Staging](../../scripts/staging.py) imports its `packaged_store()` helper
+The PR and candidate workflows use the same [verifier](../../scripts/infrastructure/verify_application.py).
+[Staging](../../scripts/staging/deploy.py) imports its `packaged_store()` helper
 directly so the shop remains available until release validation finishes.
 The verifier combines the
 [existing Compose stack](../../docker-compose.wp.yml) with a
@@ -471,11 +470,11 @@ Ignore download counters when assessing identity or readiness.
 
 ### 4. Start the retrieved image in isolation
 
-Use the compatible file command here and in PowerShell below. It also works
-with older candidate checkouts that predate the infrastructure package.
+Run the module from the root of the checkout matching the candidate.
+For older candidates use the command documented at their source revision.
 
 ```bash
-python scripts/verify_application.py "${image:?Missing candidate image}"
+python -m scripts.infrastructure.verify_application "${image:?Missing candidate image}"
 ```
 
 Expect exit code zero and `Verified served files, WooCommerce REST and GraphQL readiness.`
@@ -498,7 +497,7 @@ $candidate = Get-Content -Raw "$HOME/Downloads/candidate.json" | ConvertFrom-Jso
 $candidate | Format-List status, visibility, commit, run_id, attempt, tag, digest, image
 docker pull $candidate.image
 docker image inspect $candidate.image --format '{{json .Config.Labels}}'
-python scripts/verify_application.py $candidate.image
+python -m scripts.infrastructure.verify_application $candidate.image
 ```
 
 Compare the `org.opencontainers.image.revision` label with `commit`. Use a
@@ -584,7 +583,7 @@ first avoids GitHub implicitly creating it without branch protection. See
    QA reaches the shop and database on random loopback ports. Unlike the
    internal Phase 1 bridge this permits outbound networking. WordPress blocks
    external HTTP requests through its HTTP API. Use synthetic data only.
-4. **Verify.** [The lifecycle script](../../scripts/staging.py) checks the
+4. **Verify.** [The lifecycle script](../../scripts/staging/deploy.py) checks the
    running image ID, served files, plugins, REST and GraphQL. WP-CLI creates
    checkout pages, cash on delivery, Spanish flat-rate shipping and fresh
    credentials. A host request confirms the temporary administrator's identity.
@@ -604,7 +603,7 @@ you verified manually. The workflow adds automatic manifest checks.
 
 ```bash
 python .github/scripts/docker_hub.py helpers &&
-python scripts/staging.py "${image:?Load the verified candidate first}" --hold
+python -m scripts.staging.deploy "${image:?Load the verified candidate first}" --hold
 ```
 
 Open the printed loopback URL. Inspect the running project from another
@@ -642,11 +641,11 @@ look healthy. The probe checks the actual MySQL database and compares its
 stored WordPress site URL with the temporary shop's exact loopback port.
 
 The Staging job installs the existing Python project and Chromium. It passes
-the verified image digest to [staging.py](../../scripts/staging.py) once.
-Inside the deployment context, the [QA runner](../../scripts/staging_validation.py)
+the verified image digest to [the deployment module](../../scripts/staging/deploy.py) once.
+Inside the deployment context, the [QA runner](../../scripts/staging/validation.py)
 starts a fresh pytest process with the generated settings. This avoids
 cached client settings and leaves the application and database running.
-The [probe](../../scripts/staging_probe.py) loads the framework's database
+The [probe](../../scripts/staging/probe.py) loads the framework's database
 and UI URL fixtures explicitly. It uses the existing HTTPX clients and
 authentication logic. It does not collect the business suites.
 
@@ -669,7 +668,7 @@ already on this Docker host, you can run just the second command.
 
 ```bash
 python .github/scripts/docker_hub.py helpers &&
-python scripts/staging.py "${image:?Load the verified candidate first}" --validate
+python -m scripts.staging.deploy "${image:?Load the verified candidate first}" --validate
 ```
 
 The default command still performs the Phase 2A deployment check. Use
@@ -701,7 +700,7 @@ own synthetic test data and clean it up. Compose owns the final teardown.
 | Contract | Shared REST and GraphQL contracts, plus any entity contract without an Integration marker. Check the response structure. | 10 minutes |
 | Integration | Remaining Integration cases across all discovered entities. Check operations and persistence, including existing API lifecycle cases. | 25 minutes |
 
-The [Staging pytest selector](../../scripts/staging_api.py) reads the existing
+The [Staging pytest selector](../../scripts/staging/suites.py) reads the existing
 entity registry and markers. Smoke takes precedence. A shared response-format
 test marked both Contract and Integration runs in Contract. An order lifecycle
 test carrying both markers runs in Integration. A single case can check both
@@ -715,7 +714,7 @@ suites create and delete synthetic records, so always use this deployment
 entry point. Do not pass a running shop URL or reuse a developer database.
 
 ```bash
-python scripts/staging.py "${image:?Load the verified candidate first}" --release-api
+python -m scripts.staging.deploy "${image:?Load the verified candidate first}" --release-api
 ```
 
 ### Staging failure handling
@@ -757,7 +756,7 @@ and cart. The application container, database and verified digest stay the same.
 | Login | A disposable customer signs in and reaches My Account. |
 | Checkout | A customer buys a new product using the synthetic store's cash-on-delivery option. The confirmation shows the product and order note. |
 
-The [Staging UI selector](../../scripts/staging_ui.py) names each required
+The [Staging UI selector](../../scripts/staging/ui.py) names each required
 test explicitly. This includes checkout even though its markers are shared
 with PR Smoke. Missing, skipped or duplicate cases fail validation. The
 standalone UI workflow keeps its own browser matrix. Test fixtures generate
@@ -775,7 +774,7 @@ through image verification and helper preparation. Run this one command in
 Git Bash. It includes the earlier phases and removes the shop on exit.
 
 ```bash
-python scripts/staging.py "${image:?Load the verified candidate first}" --release
+python -m scripts.staging.deploy "${image:?Load the verified candidate first}" --release
 ```
 
 Keep `--validate` for runtime diagnostics and `--release-api` for API-only
@@ -791,7 +790,7 @@ the published image. The **Staging validation** summary records what happened
 on that image. Check the commit, full digest and run attempt before comparing
 counts. A Staging retry can use the original publisher attempt.
 
-The [evidence writer](../../scripts/staging_evidence.py) combines sanitized
+The [evidence writer](../../scripts/staging/evidence.py) combines sanitized
 pytest results in memory and writes the following files after the teardown
 attempt. Download `staging-evidence-<commit>-<run ID>-<attempt>` under
 **Artifacts**. The workflow requests 30 days of retention.
@@ -825,7 +824,7 @@ in [runtime setup](#rehearse-phase-2b1-in-git-bash). Use a new directory each ti
 
 ```bash
 out="reports/staging-$(date +%Y%m%d-%H%M%S)"
-python scripts/staging.py "${image:?Load the verified candidate first}" --release --evidence-dir "$out"
+python -m scripts.staging.deploy "${image:?Load the verified candidate first}" --release --evidence-dir "$out"
 cat "$out/summary.md"
 ```
 
@@ -945,7 +944,7 @@ post-merge run, check both the tests it selects and the system it exercises.
 | Application | Fresh CI stack provisioned from the merged checkout for each job | Published WooCommerce image pulled by the digest in `candidate.json` |
 | State | Separate setup, database and fixtures per job | One isolated application and database shared across the release sequence |
 | API selection | Per-entity and shared Smoke, shared Contract and per-entity Integration. A case may run twice. | Full release API selection. Each case belongs to one suite. |
-| UI selection | Full UI on Chromium, Firefox and WebKit | Critical only. Five Chromium journeys from [the release list](../../scripts/staging_ui.py) |
+| UI selection | Full UI on Chromium, Firefox and WebKit | Critical only. Five Chromium journeys from [the release list](../../scripts/staging/ui.py) |
 | Evidence | Job results, diagnostics and eligible operational Allure reports | Candidate identity, deployment, runtime, cases and teardown in [Staging evidence](#staging-release-evidence) |
 
 Equal test IDs demonstrate selection overlap. The fresh setup path, packaged
@@ -974,8 +973,8 @@ Temporary output stays separate from developer traces and Allure results.
 - Standalone uses `smoke and pr` for shared and discovered entities,
   `contract` under shared, `integration` under each entity and `ui` across
   the test tree. These are the push choices. PR filtering is different.
-- Staging reuses [API assignment](../../scripts/staging_api.py) and the
-  [browser selection checks](../../scripts/staging_ui.py). Each API key uses
+- Staging reuses [API assignment](../../scripts/staging/suites.py) and the
+  [browser selection checks](../../scripts/staging/ui.py). Each API key uses
   the complete pytest node ID, including any parameter suffix. UI keys use
   `(nodeid, browser)` even when the browser is supplied only by the CLI.
   Printed names omit parameter values, so multiple rows can look alike.

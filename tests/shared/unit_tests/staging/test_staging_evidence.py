@@ -8,7 +8,7 @@ from xml.etree import ElementTree as ET
 
 import pytest
 
-from scripts import staging, staging_validation as runner
+from scripts.staging import deploy as staging, validation as runner
 from tests.shared.unit_tests.paths import ROOT
 
 pytestmark = [pytest.mark.shared, pytest.mark.unit, pytest.mark.pr]
@@ -46,7 +46,7 @@ def rehearsal(tmp_path, monkeypatch):
 
         def run(command, **kwargs):
             suite = command[-1]
-            if suite == "scripts/staging_probe.py":
+            if suite == "scripts/staging/probe.py":
                 data = "\n".join(f"verified:{check}" for check in runner.CHECKS)
                 return subprocess.CompletedProcess(
                     command, int(problem == "runtime"), data.encode()

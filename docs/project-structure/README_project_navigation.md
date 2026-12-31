@@ -300,7 +300,7 @@ docker/
 | DEV — Application packaging | `docker/dev/application/` |
 | QA/SDET — Test runner packaging | `docker/qa/Dockerfile` and root `.dockerignore` · [Check the built image](../ci/README_DOCKER_INFRASTRUCTURE.md#verify-the-qa-runner-without-a-stack) |
 | Shared — Service definitions and packaged-image overlay | `docker/shared/`; changes affect multiple consumers |
-| DevOps — Environment-specific deployment and lifecycle | `docker/devops/environments/`, `scripts/staging.py` and the CD workflow |
+| DevOps — Environment-specific deployment and lifecycle | `docker/devops/environments/`, `scripts/staging/deploy.py` and the CD workflow |
 
 These are engineering review boundaries, not new GitHub CODEOWNERS rules.
 The root `docker-compose.wp.yml` remains the stable entry point for Make,
@@ -313,7 +313,7 @@ rather than duplicating them.
 - **Change the test runner image?** → Edit `docker/qa/Dockerfile` and review the root `.dockerignore`.
 - **Change services used across environments?** → Review `docker/shared/compose.wp.yml` and its consumers.
 - **Change isolated packaged-application verification?** → Review `docker/shared/compose.application.yml` and [the shared verifier](../../scripts/infrastructure/verify_application.py). Its lifecycle also serves Staging.
-- **Change Staging-specific settings or lifecycle?** → Review `docker/devops/environments/staging/compose.yml` and `scripts/staging.py`. Do not change the ordinary local bootstrap to provision Staging.
+- **Change Staging-specific settings or lifecycle?** → Review `docker/devops/environments/staging/compose.yml` and `scripts/staging/deploy.py`. Do not change the ordinary local bootstrap to provision Staging.
 - **Check QA access to the deployed shop?** → Follow the [Staging runtime check](../ci/README_CONTINUOUS_DELIVERY.md#staging-runtime-check). QA owns the probe and runner. DevOps owns the deployment and teardown.
 
 ### 📖 Read Also
@@ -335,10 +335,6 @@ Automation, workflows, and GitHub-specific configuration.
 │   ├── setup-allure/action.yml          ← Shared Allure CLI/Java setup
 │   ├── setup-python-project/action.yml  ← Python project setup
 │   └── setup-woocommerce/action.yml     ← WooCommerce setup
-├── portal/
-│   ├── __init__.py
-│   ├── generate_portal.py
-│   └── publish_reports.py
 ├── scripts/
 │   ├── generate_codeowners.py          ← Ownership rules
 │   ├── generate_matrix.py              ← Entity matrix
@@ -415,7 +411,8 @@ not approve a Production release.
 
 See the [root scripts guide](../../scripts/README.md) for deployment, setup and
 verification. The [reporting guide](../../scripts/reporting/README.md) maps
-the five reporting packages and explains the existing command paths.
+the reporting packages. The [Staging guide](../../scripts/staging/README.md)
+explains the release checks and evidence handoff.
 
 ```text
 scripts/
@@ -446,30 +443,19 @@ scripts/
 │   ├── publisher
 │   ├── README.md
 │   └── verification
-├── check_allure_sanitization.py      ← Credential check for private Staging Allure results
-├── check_parallel_stacks.sh          ← Compatibility launcher
-├── compare_selection.py              ← Compatibility launcher
-├── compare_staging_rehearsals.py     ← Compatibility launcher
-├── local_stack.sh                    ← Compatibility launcher
-├── seed_test_products.sh             ← Compatibility launcher for Make and CI
-├── seed_test_users.sh                ← Compatibility launcher for Make and CI
-├── setup.sh                          ← Compatibility launcher
-├── staging.py                        ← Isolated Staging deployment, verification and cleanup
-├── staging_evidence.py               ← Staging summary and sanitized JSON and JUnit reports
-├── staging_allure.py                 ← Allowlisted Allure exporter and approval verification
-├── staging_reporting.py              ← Private worker and validation step approval checksum
-├── staging_upload.py                 ← Check the approved files against this release before upload
-├── staging_api.py                    ← API selection and shared release execution checks
-├── staging_ui.py                     ← Required Chromium journeys and Staging browser isolation
-├── staging_probe.py                  ← Read-only pytest checks for the four QA clients
-├── staging_validation.py             ← Validate runtime settings and handle pytest outcomes
-├── verify_application.py             ← Compatibility launcher for PR and candidate builds
-├── verify_staging_artifacts.py       ← Compatibility launcher
-├── build_staging_history.py          ← Compatibility launcher
-├── preview_publisher_site.py         ← Compatibility launcher
-├── preview_staging_source.py         ← Compatibility launcher
-├── wordpress_urls.sh                 ← Compatibility launcher
-└── write_env_credentials.sh          ← Compatibility launcher
+└── staging
+    ├── __init__.py
+    ├── README.md
+    ├── allure_export.py              ← Allowlisted Allure exporter and approval verification
+    ├── deploy.py                     ← Isolated Staging deployment, verification and cleanup
+    ├── evidence.py                   ← Staging summary and sanitized JSON and JUnit reports
+    ├── probe.py                      ← Read-only pytest checks for the four QA clients
+    ├── reporting.py                  ← Private worker and validation step approval checksum
+    ├── sanitization.py               ← Credential check for private Staging Allure results
+    ├── suites.py                     ← API selection and shared release execution checks
+    ├── ui.py                         ← Required Chromium journeys and Staging browser isolation
+    ├── upload.py                     ← Check the approved files against this release before upload
+    └── validation.py                 ← Validate runtime settings and handle pytest outcomes
 ```
 
 ### 📝 When to Edit
@@ -595,7 +581,7 @@ it does not develop WordPress or WooCommerce source code.
    └── .github/actions/                          ← Edit custom actions
    └── docker/shared/                           ← Shared Compose infrastructure
    └── docker/devops/environments/staging/       ← Staging-specific settings
-   └── scripts/staging.py                        ← Staging lifecycle
+   └── scripts/staging/deploy.py                        ← Staging lifecycle
 
 📖 Read:
    └── docs/ci/README_CI_ARCHITECTURE.md
@@ -648,10 +634,6 @@ TestEcommerceAPI
 │   │   │   └── action.yml
 │   │   └── setup-woocommerce
 │   │       └── action.yml
-│   ├── portal
-│   │   ├── __init__.py
-│   │   ├── generate_portal.py
-│   │   └── publish_reports.py
 │   ├── scripts
 │   │   ├── __init__.py
 │   │   ├── ci_static_checks.py
@@ -908,30 +890,19 @@ TestEcommerceAPI
 │   │   └── verification
 │   │       ├── __init__.py
 │   │       └── verify_staging_artifacts.py
-│   ├── build_staging_history.py
-│   ├── preview_staging_source.py
-│   ├── preview_publisher_site.py
-│   ├── check_allure_sanitization.py
-│   ├── check_parallel_stacks.sh
-│   ├── compare_selection.py
-│   ├── compare_staging_rehearsals.py
-│   ├── local_stack.sh
-│   ├── seed_test_products.sh
-│   ├── seed_test_users.sh
-│   ├── setup.sh
-│   ├── staging.py
-│   ├── staging_allure.py
-│   ├── staging_reporting.py
-│   ├── staging_upload.py
-│   ├── staging_api.py
-│   ├── staging_evidence.py
-│   ├── staging_ui.py
-│   ├── staging_probe.py
-│   ├── staging_validation.py
-│   ├── verify_application.py
-│   ├── verify_staging_artifacts.py
-│   ├── wordpress_urls.sh
-│   └── write_env_credentials.sh
+│   └── staging
+│       ├── __init__.py
+│       ├── README.md
+│       ├── allure_export.py
+│       ├── deploy.py
+│       ├── evidence.py
+│       ├── probe.py
+│       ├── reporting.py
+│       ├── sanitization.py
+│       ├── suites.py
+│       ├── ui.py
+│       ├── upload.py
+│       └── validation.py
 ├── tests
 │   ├── coupons
 │   │   ├── api
@@ -1045,6 +1016,7 @@ TestEcommerceAPI
 │   │   │   ├── ci
 │   │   │   │   ├── __init__.py
 │   │   │   │   ├── test_pr_impact.py
+│   │   │   │   ├── test_script_layout.py
 │   │   │   │   ├── test_pr_quality_gate.py
 │   │   │   │   └── test_team_ownership.py
 │   │   │   ├── clients
@@ -1089,6 +1061,7 @@ TestEcommerceAPI
 │   │   │   │   ├── test_staging_allure.py
 │   │   │   │   ├── test_staging_deployment.py
 │   │   │   │   ├── test_staging_evidence.py
+│   │   │   │   ├── test_staging_layout.py
 │   │   │   │   └── test_staging_validation.py
 │   │   │   ├── test_data_infrastructure
 │   │   │   │   ├── __init__.py

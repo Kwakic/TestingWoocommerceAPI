@@ -11,7 +11,7 @@ from pathlib import Path
 import re
 from typing import Callable
 
-from scripts.staging_allure import REPOSITORY
+from scripts.staging.allure_export import REPOSITORY
 from scripts.reporting.verification.verify_staging_artifacts import (
     VerifiedBundle,
     VerificationError,

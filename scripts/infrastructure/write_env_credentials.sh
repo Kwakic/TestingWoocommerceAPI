@@ -36,12 +36,12 @@
 
 #
 # This is the ONLY place in the whole project that writes generated
-# WooCommerce/GraphQL credentials into .env. scripts/setup.sh never
+# WooCommerce/GraphQL credentials into .env. scripts/infrastructure/setup.sh never
 # touches .env directly
 # (see the stdout/stderr split note near the top of that file).
 #
 # Usage:
-#   bash scripts/setup.sh | bash scripts/write_env_credentials.sh
+#   bash scripts/infrastructure/setup.sh | bash scripts/infrastructure/write_env_credentials.sh
 
 set -e
 

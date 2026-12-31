@@ -12,11 +12,11 @@ from unittest.mock import Mock
 import pytest
 import yaml
 
-from scripts import staging_allure as report
-from scripts import staging_reporting, staging_upload
+from scripts.staging import allure_export as report
+from scripts.staging import reporting as staging_reporting, upload as staging_upload
 from scripts.analysis import compare_staging_rehearsals as rehearsals
-from scripts.staging_evidence import Evidence
-from scripts.staging_validation import RUNTIME_IDENTITY, SECRETS
+from scripts.staging.evidence import Evidence
+from scripts.staging.validation import RUNTIME_IDENTITY, SECRETS
 from tests.shared.unit_tests.paths import ROOT
 
 pytestmark = [pytest.mark.shared, pytest.mark.unit, pytest.mark.pr]
@@ -725,7 +725,7 @@ def test_workflow_requires_approval_before_short_lived_upload():
     )["jobs"]
     staging = jobs["staging"]
     approval, upload = staging["steps"][-2:]
-    assert approval["run"] == "python -m scripts.staging_upload"
+    assert approval["run"] == "python -m scripts.staging.upload"
     assert (
         "steps.validation.outputs.approval_sha256" in approval["env"]["APPROVAL_SHA256"]
     )

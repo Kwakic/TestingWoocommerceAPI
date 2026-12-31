@@ -21,7 +21,7 @@ pytestmark = [pytest.mark.unit, pytest.mark.shared, pytest.mark.pr]
 
 
 def test_baseline_ci_only(publisher, submissions, simulate_cli, tmp_path):
-    """Freeze the legacy entry point and the exact scope of a CI update."""
+    """Freeze the CI entry point and the exact scope of a CI update."""
     prepare, _ = submissions
     first, second = tmp_path / "first", tmp_path / "second"
     publisher.publish_reports(tmp_path / "empty", first, **prepare(10))

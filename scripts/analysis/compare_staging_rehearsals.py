@@ -5,7 +5,7 @@ import json
 from pathlib import Path
 import re
 
-from scripts.staging_allure import approved_results
+from scripts.staging.allure_export import approved_results
 
 
 def _normalized(evidence: dict) -> dict:

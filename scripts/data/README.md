@@ -14,10 +14,9 @@ a shared seed ID for test cleanup.
 | [WooCommerce setup action](../../.github/actions/setup-woocommerce/action.yml) | Always when the action runs | Only with `seed_ui_users: true`, requested by [the UI workflow](../../.github/workflows/ui.yml) |
 | Temporary Staging | Uses a [separate bootstrap](../../docker/devops/environments/staging/bootstrap.php) | Uses its own disposable credentials |
 
-Make and CI invoke the original `scripts/seed_test_*.sh` files. Those launchers
-forward to the implementations here. The launcher finds its implementation
-relative to itself, while Docker Compose looks for `docker-compose.wp.yml`
-in the calling directory. Run from the checkout root.
+Make and CI call the Bash scripts in this directory directly. Docker Compose
+looks for `docker-compose.wp.yml` in the calling directory. Run from the
+checkout root.
 
 ## What a repeat run changes
 

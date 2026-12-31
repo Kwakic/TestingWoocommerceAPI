@@ -176,7 +176,7 @@ jobs:
           DOCKERHUB_TOKEN: ${{ github.actor != 'dependabot[bot]' && (github.event_name != 'pull_request' || (github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.user.login != 'dependabot[bot]')) && secrets.DOCKERHUB_TOKEN || '' }}
         run: python3 .github/scripts/docker_hub.py docker build --platform linux/amd64 --tag "wc-pr:$GITHUB_SHA" docker/dev/application
       - name: Verify application readiness
-        run: python3 scripts/verify_application.py "wc-pr:$GITHUB_SHA"
+        run: python3 -m scripts.infrastructure.verify_application "wc-pr:$GITHUB_SHA"
 
   # ENTITY SMOKE — fast, focused business-domain validation before Integration.
   # Select smoke and pr in each entity chosen by impact analysis.

@@ -192,7 +192,7 @@ jobs:
           SOURCE_ATTEMPT: ${{ needs.validate-source-run.outputs.attempt }}
           SOURCE_SUITE: ${{ needs.validate-source-run.outputs.suite }}
         run: |
-          python3 .github/portal/publish_reports.py \
+          python3 -m scripts.reporting.publisher.publish_reports \
             --previous gh-pages --site site --inventory inventory.json --jobs jobs.json --attempt "$SOURCE_ATTEMPT" --suite "$SOURCE_SUITE" \
             --run-id "$SOURCE_RUN_ID" --run-number "$SOURCE_RUN_NUMBER" --commit "$SOURCE_SHA"
           if [[ -d site ]]; then

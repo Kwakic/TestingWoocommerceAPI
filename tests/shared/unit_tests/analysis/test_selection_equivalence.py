@@ -7,7 +7,7 @@ from types import SimpleNamespace
 import pytest
 
 from EcommerceAPI.plugins.entities import build_entity_matrix
-from scripts import staging_ui
+from scripts.staging import ui as staging_ui
 from scripts.analysis import compare_selection as selection
 from tests.shared.unit_tests.paths import ROOT
 

@@ -11,7 +11,7 @@ import subprocess
 import sys
 from tempfile import TemporaryDirectory
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[2]
 RUNTIME_IDENTITY = {
     "API_ENV": "staging",
     "DB_HOST": "127.0.0.1",
@@ -119,7 +119,7 @@ def run_validation(runtime: dict[str, str]) -> None:
         "--tb=no",
         "-s",
         "-q",
-        "scripts/staging_probe.py",
+        "scripts/staging/probe.py",
     ]
     try:
         result = subprocess.run(
@@ -172,7 +172,7 @@ def _run_suite(
             child["STAGING_OBSERVE"] = "1"
         try:
             result = subprocess.run(
-                [sys.executable, "-m", "scripts.staging_api", suite],
+                [sys.executable, "-m", "scripts.staging.suites", suite],
                 cwd=ROOT,
                 env=child,
                 stdin=subprocess.DEVNULL,
@@ -188,7 +188,7 @@ def _run_suite(
             raise ValidationError(f"Could not start Staging {suite}") from None
         if observations is not None:
             try:
-                from scripts.staging_reporting import receive
+                from scripts.staging.reporting import receive
 
                 observations.extend(receive(Path(directory), suite, result.stdout))
             except Exception:

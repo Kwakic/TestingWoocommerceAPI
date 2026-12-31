@@ -10,7 +10,7 @@ from hashlib import sha256
 import json
 import re
 
-from scripts.staging_allure import FAILURES, STATUSES
+from scripts.staging.allure_export import FAILURES, STATUSES
 from scripts.reporting.verification.verify_staging_artifacts import (
     MAX_BYTES,
     MAX_FILES,

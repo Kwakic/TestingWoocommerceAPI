@@ -6,7 +6,7 @@ from .shell import checkout, run_bash, stub
 
 pytestmark = [pytest.mark.shared, pytest.mark.unit, pytest.mark.pr]
 
-STACK = "scripts/local_stack.sh"
+STACK = "scripts/infrastructure/local_stack.sh"
 
 
 def test_named_configuration_is_local_and_exclusive(tmp_path):
@@ -37,7 +37,7 @@ def test_lock_held_for_child_and_released_after_exit(tmp_path, exit_code):
 set -eu
 grep -Fqx "token=$WC_STACK_LOCK_TOKEN" "$WC_STACK_LOCK_OWNER"
 grep -Fqx "checkout=$PWD" "$WC_STACK_LOCK_OWNER"
-if bash scripts/local_stack.sh status; then exit 90; fi
+if bash scripts/infrastructure/local_stack.sh status; then exit 90; fi
 echo "$COMPOSE_PROJECT_NAME"
 exit "$1"
 """,
@@ -73,7 +73,6 @@ def test_unresolved_journal_requires_locked_recovery(tmp_path):
     """Use only the sibling implementation for recovery under the existing lock."""
     root = checkout(tmp_path)
     (root / ".env.wp-url-recovery").touch()
-    (root / "scripts/wordpress_urls.sh").unlink()
     stub(root / "bin/docker", "exit 0")
     stub(
         root / "scripts/infrastructure/wordpress_urls.sh",
@@ -119,7 +118,9 @@ esac
 if [[ -f exit_code ]]; then exit "$(cat exit_code)"; fi
 """,
     )
-    result = run_bash(first, "scripts/check_parallel_stacks.sh", "../second checkout")
+    result = run_bash(
+        first, "scripts/infrastructure/check_parallel_stacks.sh", "../second checkout"
+    )
     assert result.returncode == expected, result.stderr
     for directory in (first, second):
         assert (directory / "ran").exists() == (other_db != "first")

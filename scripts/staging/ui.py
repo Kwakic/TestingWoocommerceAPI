@@ -10,9 +10,9 @@ from urllib.parse import urlsplit
 
 import pytest
 
-from scripts.staging_api import SuiteEvidence
-from scripts.staging_probe import _check_database, _targets
-from scripts.staging_validation import SECRETS
+from scripts.staging.suites import SuiteEvidence
+from scripts.staging.probe import _check_database, _targets
+from scripts.staging.validation import SECRETS
 
 
 JOURNEYS = (
