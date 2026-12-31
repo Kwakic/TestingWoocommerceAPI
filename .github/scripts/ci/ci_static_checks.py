@@ -17,7 +17,7 @@ committed or pushed by this script.
 
 Local reproduction (from the repository root)::
 
-    python .github/scripts/ci_static_checks.py
+    python .github/scripts/ci/ci_static_checks.py
 
 This command can modify tracked files through auto-fixing hooks. Review the
 Git diff before staging any fixes. No pytest, Docker or WooCommerce is needed.

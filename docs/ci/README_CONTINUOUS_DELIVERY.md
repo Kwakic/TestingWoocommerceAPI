@@ -159,7 +159,7 @@ bundled theme version. Changes go through the normal PR review.
 
 ## Which PRs build the application?
 
-[Change-impact analysis](../../.github/scripts/pr_impact.py) emits an application
+[Change-impact analysis](../../.github/scripts/ci/pr_impact.py) emits an application
 decision alongside the existing entity matrix. Moves include both old and new
 paths. A single packaging input selects the check for the whole PR.
 
@@ -173,7 +173,7 @@ paths. A single packaging input selects the check for the whole PR.
 
 Open **Actions → Pull Request Validation → Analyze PR change impact**.
 When selected, **Application image** runs after the early checks, alongside
-the ordinary Smoke path. The [PR gate](../../.github/scripts/pr_quality_gate.py)
+the ordinary Smoke path. The [PR gate](../../.github/scripts/ci/pr_quality_gate.py)
 checks actual build and readiness step conclusions. A missing decision,
 failed build, cancelled check or skipped required step blocks the gate.
 The PR job has read-only repository access and never logs in to GHCR.
@@ -271,7 +271,7 @@ GHCR_CANDIDATE_PACKAGE: testingwoocommerceapi-woocommerce-candidate
 GHCR_CANDIDATE_VISIBILITY: public
 ```
 
-The [publisher](../../.github/scripts/publish_candidate.py) supplies `ghcr.io/<repository-owner>/`.
+The [publisher](../../.github/scripts/release/publish_candidate.py) supplies `ghcr.io/<repository-owner>/`.
 Use a lowercase package name without a path, tag or digest. If omitted, the name
 defaults to `<lowercase-repository>-woocommerce-candidate` and visibility defaults
 to **private**. Empty or invalid values fail. Only an explicit `public` setting
@@ -324,7 +324,7 @@ Limit who can change package settings and investigate any such incident immediat
 
 ### Review a public image
 
-The [public image check](../../.github/scripts/public_image.py) reads a temporary
+The [public image check](../../.github/scripts/release/public_image.py) reads a temporary
 Docker archive before registry login. It compares SHA-256 fingerprints of the
 base layer identities, configuration (including environment and command history)
 and file paths and bytes in each of the two added layers. Only the expected
@@ -351,7 +351,7 @@ docker build --provenance=false --sbom=false --platform linux/amd64 --tag wc-loc
   --label "org.opencontainers.image.source=https://github.com/Kwakic/TestingWoocommerceAPI" `
   --label "org.opencontainers.image.description=WooCommerce release candidate with WordPress, WPGraphQL and WooGraphQL for automated Staging validation. Production approval is separate." `
   --label "org.opencontainers.image.revision=$sha" docker/dev/application
-python .github/scripts/public_image.py wc-local:check
+python .github/scripts/release/public_image.py wc-local:check
 ```
 
 This local inspection command checks fingerprints and returns a nonzero exit
@@ -571,7 +571,7 @@ first avoids GitHub implicitly creating it without branch protection. See
 
 1. **Retrieve.** After a successful candidate job, a fresh runner downloads
    the named artifact from this run using the producer's attempt number.
-   The [validator](../../.github/scripts/validate_candidate.py) compares the
+   The [validator](../../.github/scripts/release/validate_candidate.py) compares the
    manifest to the workflow policy, commit, locked versions and publisher's
    digest. Missing or inconsistent evidence stops deployment. A Staging-only
    retry must still reference the successful publisher attempt.
@@ -602,7 +602,7 @@ step 3. Use the same shell and matching checkout. Local mode trusts the digest
 you verified manually. The workflow adds automatic manifest checks.
 
 ```bash
-python .github/scripts/docker_hub.py helpers &&
+python -m scripts.infrastructure.docker_hub helpers &&
 python -m scripts.staging.deploy "${image:?Load the verified candidate first}" --hold
 ```
 
@@ -667,7 +667,7 @@ For each rehearsal, ensure the pinned helpers are available. If they are
 already on this Docker host, you can run just the second command.
 
 ```bash
-python .github/scripts/docker_hub.py helpers &&
+python -m scripts.infrastructure.docker_hub helpers &&
 python -m scripts.staging.deploy "${image:?Load the verified candidate first}" --validate
 ```
 

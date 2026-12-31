@@ -6,8 +6,8 @@ covers the whole repository. Later rules assign each domain's directories
 and individual files to its team's GitHub reviewer.
 
 Run from the repository root:
-    python .github/scripts/generate_codeowners.py          # Check the file
-    python .github/scripts/generate_codeowners.py --write  # Regenerate it
+    python .github/scripts/ci/generate_codeowners.py          # Check the file
+    python .github/scripts/ci/generate_codeowners.py --write  # Regenerate it
 
 Check mode exits silently on a match and fails if the file is missing or
 out of date. Write mode replaces the file, including any hand edits.
@@ -22,7 +22,7 @@ import argparse
 import sys
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[2]
+ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT))
 
 
@@ -52,8 +52,8 @@ def render_codeowners() -> str:
         "# For example, /EcommerceAPI/src/entities/products/ covers its DAO and API.",
         "#",
         "# Change team or reviewer assignments in EcommerceAPI/src/metadata/entity_metadata.py.",
-        "# Regenerate: python .github/scripts/generate_codeowners.py --write",
-        "# Check:      python .github/scripts/generate_codeowners.py",
+        "# Regenerate: python .github/scripts/ci/generate_codeowners.py --write",
+        "# Check:      python .github/scripts/ci/generate_codeowners.py",
         "# Regeneration replaces hand edits. See the ownership guide for examples:",
         "# docs/framework/README_ENTITY_DISCOVER_ARCHITECTURE_GUIDE.md#read-a-codeowners-rule",
         "",
@@ -96,7 +96,7 @@ def main() -> None:
     elif not path.is_file() or path.read_text(encoding="utf-8") != expected:
         parser.exit(
             1,
-            "Ownership rules have changed. Run python .github/scripts/generate_codeowners.py --write and review .github/CODEOWNERS.\n",
+            "Ownership rules have changed. Run python .github/scripts/ci/generate_codeowners.py --write and review .github/CODEOWNERS.\n",
         )
 
 

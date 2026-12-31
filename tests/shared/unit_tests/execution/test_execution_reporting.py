@@ -7,13 +7,14 @@ import sys
 from importlib import util
 
 import pytest
+import yaml
 
 from EcommerceAPI.plugins.reporting import reporting_labels
 from EcommerceAPI.src.metadata.entity_metadata import ENTITY_METADATA, PLATFORM_TEAM
 from tests.shared.unit_tests.paths import ROOT
 
 pytestmark = [pytest.mark.shared, pytest.mark.unit, pytest.mark.pr]
-SUMMARY_SCRIPT = ROOT / ".github/scripts/summarize_execution.py"
+SUMMARY_SCRIPT = ROOT / ".github/scripts/ci/summarize_execution.py"
 
 
 @pytest.mark.parametrize("workers", [0, 2])
@@ -203,3 +204,43 @@ def test_execution_summary_links_available_artifacts_and_lists_outcomes(
     assert "[JUnit results](https://example.test/artifact/1)" in summary
     assert "At least one artifact upload failed" in summary
     assert "Raw Allure results" not in summary
+
+
+def test_runner_uses_detailed_execution_summary(tmp_path):
+    """The fallback also exits zero, so verify the guard, command and rendered counts."""
+    workflow = ROOT / ".github/workflows/reusable-test-runner.yml"
+    steps = yaml.safe_load(workflow.read_text(encoding="utf-8"))["jobs"]["test"][
+        "steps"
+    ]
+    step = next(s for s in steps if s.get("name") == "Summarize test execution")
+    script = SUMMARY_SCRIPT.relative_to(ROOT).as_posix()
+    assert f"[[ -f {script} ]]" in step["run"]
+    assert f"python3 {script}; then" in step["run"]
+
+    junit = tmp_path / "reports/junit/results.xml"
+    junit.parent.mkdir(parents=True)
+    junit.write_text(
+        '<testsuite><testcase name="example"/></testsuite>', encoding="utf-8"
+    )
+    target = tmp_path / "summary.md"
+    env = {key: "" for key in step["env"]}
+    env.update(
+        GITHUB_STEP_SUMMARY=str(target),
+        TEST_SCOPE="shared",
+        TEST_SUITE="smoke",
+        JOB_STATUS="success",
+        PYTEST_EXIT_CODE="0",
+        PYTEST_OUTCOME="success",
+    )
+    subprocess.run(
+        [sys.executable, "-I", str(SUMMARY_SCRIPT)],
+        cwd=tmp_path,
+        env={**os.environ, **env},
+        capture_output=True,
+        timeout=30,
+        check=True,
+    )
+    summary = target.read_text(encoding="utf-8")
+    assert "Detailed reporting unavailable" not in summary
+    assert "Reported tests: 1 passed, 0 failed, 0 skipped" in summary
+    assert f"Owning team: {PLATFORM_TEAM}" in summary

@@ -5,8 +5,8 @@
 # For example, /EcommerceAPI/src/entities/products/ covers its DAO and API.
 #
 # Change team or reviewer assignments in EcommerceAPI/src/metadata/entity_metadata.py.
-# Regenerate: python .github/scripts/generate_codeowners.py --write
-# Check:      python .github/scripts/generate_codeowners.py
+# Regenerate: python .github/scripts/ci/generate_codeowners.py --write
+# Check:      python .github/scripts/ci/generate_codeowners.py
 # Regeneration replaces hand edits. See the ownership guide for examples:
 # docs/framework/README_ENTITY_DISCOVER_ARCHITECTURE_GUIDE.md#read-a-codeowners-rule
 

@@ -73,7 +73,7 @@ jobs:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         shell: bash
-        run: python .github/scripts/pr_impact.py "$BASE_SHA" "$HEAD_SHA"
+        run: python .github/scripts/ci/pr_impact.py "$BASE_SHA" "$HEAD_SHA"
 
   # STATIC CHECKS — mandatory on every PR, no live application needed.
   # Reuse the local pre-commit configuration through ci_static_checks.py,
@@ -96,7 +96,7 @@ jobs:
         uses: ./.github/actions/setup-python-project
 
       - name: Run pre-commit
-        run: python .github/scripts/ci_static_checks.py
+        run: python .github/scripts/ci/ci_static_checks.py
 
   # Unit and Preflight are deliberately independent so both diagnostics are
   # available even when either suite fails.
@@ -174,7 +174,7 @@ jobs:
         env:
           DOCKERHUB_USERNAME: ${{ github.actor != 'dependabot[bot]' && (github.event_name != 'pull_request' || (github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.user.login != 'dependabot[bot]')) && secrets.DOCKERHUB_USERNAME || '' }}
           DOCKERHUB_TOKEN: ${{ github.actor != 'dependabot[bot]' && (github.event_name != 'pull_request' || (github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.user.login != 'dependabot[bot]')) && secrets.DOCKERHUB_TOKEN || '' }}
-        run: python3 .github/scripts/docker_hub.py docker build --platform linux/amd64 --tag "wc-pr:$GITHUB_SHA" docker/dev/application
+        run: python3 -m scripts.infrastructure.docker_hub docker build --platform linux/amd64 --tag "wc-pr:$GITHUB_SHA" docker/dev/application
       - name: Verify application readiness
         run: python3 -m scripts.infrastructure.verify_application "wc-pr:$GITHUB_SHA"
 
@@ -393,4 +393,4 @@ jobs:
           # Use the scoped workflow token to query Actions execution evidence.
           GH_TOKEN: ${{ github.token }}
         shell: bash
-        run: python3 .github/scripts/pr_quality_gate.py
+        run: python3 .github/scripts/ci/pr_quality_gate.py

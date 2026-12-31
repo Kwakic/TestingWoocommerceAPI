@@ -1,12 +1,12 @@
 """Offline coverage for registry failure policy, credential lifetime and CI wiring."""
 
-from importlib import import_module
 from pathlib import Path
 from unittest.mock import Mock, call
 
 import pytest
 import yaml
 
+from scripts.infrastructure import docker_hub
 from tests.shared.unit_tests.paths import ROOT
 
 pytestmark = [pytest.mark.shared, pytest.mark.unit, pytest.mark.pr]
@@ -15,13 +15,11 @@ pytestmark = [pytest.mark.shared, pytest.mark.unit, pytest.mark.pr]
 @pytest.fixture
 def hub(monkeypatch):
     """Keep simulated pulls, credentials and backoff out of the host environment."""
-    monkeypatch.syspath_prepend(str(ROOT / ".github/scripts"))
-    module = import_module("docker_hub")
-    monkeypatch.setattr(module, "subprocess", Mock())
-    monkeypatch.setattr(module, "time", Mock())
+    monkeypatch.setattr(docker_hub, "subprocess", Mock())
+    monkeypatch.setattr(docker_hub, "time", Mock())
     for name in ("DOCKERHUB_USERNAME", "DOCKERHUB_TOKEN"):
         monkeypatch.delenv(name, raising=False)
-    return module
+    return docker_hub
 
 
 def response(error=""):
@@ -150,13 +148,31 @@ def test_docker_hub_workflow_boundaries():
                 assert isinstance(forwarded, dict)
                 live = job["with"].get("setup_woocommerce") != "false"
                 assert names.intersection(forwarded) == (names if live else set())
-    for workflow, job in [
-        ("pr-validation", "application"),
-        ("reusable-test-runner", "test"),
-        ("continuous-delivery", "candidate"),
+    for workflow, job, mode in [
+        ("pr-validation", "application", "docker build"),
+        ("reusable-test-runner", "test", "compose"),
+        ("continuous-delivery", "candidate", "docker build"),
+        ("continuous-delivery", "staging", "helpers"),
     ]:
-        steps = workflows[workflow]["jobs"][job]["steps"]
-        (step,) = [s for s in steps if "docker_hub.py" in s.get("run", "")]
+        pipeline = workflows[workflow]
+        definition = pipeline["jobs"][job]
+        steps = definition["steps"]
+        command = f"python3 -m scripts.infrastructure.docker_hub {mode}"
+        (step,) = [s for s in steps if s.get("run", "").strip().startswith(command)]
+        # Module lookup and Compose paths both depend on a full checkout at the root.
+        for level in (pipeline, definition):
+            defaults = level.get("defaults", {}).get("run", {})
+            assert defaults.get("working-directory", ".") in (".", "./")
+        assert step.get("working-directory", ".") in (".", "./")
+        (checkout,) = [
+            s
+            for s in steps[: steps.index(step)]
+            if s.get("uses", "").startswith("actions/checkout@")
+        ]
+        assert (
+            not {"ref", "repository", "path", "sparse-checkout"}
+            & checkout.get("with", {}).keys()
+        )
         for name in names:
             value = step["env"][name]
             assert f"secrets.{name}" in value

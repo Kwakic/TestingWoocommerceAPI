@@ -76,7 +76,7 @@ jobs:
           DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
           DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
         run: |
-          python3 .github/scripts/docker_hub.py docker build --provenance=false --sbom=false --platform linux/amd64 --tag "wc-candidate:$GITHUB_SHA" \
+          python3 -m scripts.infrastructure.docker_hub docker build --provenance=false --sbom=false --platform linux/amd64 --tag "wc-candidate:$GITHUB_SHA" \
             --label "org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" \
             --label "org.opencontainers.image.description=WooCommerce release candidate with WordPress, WPGraphQL and WooGraphQL for automated Staging validation. Production approval is separate." \
             --label "org.opencontainers.image.revision=$GITHUB_SHA" \
@@ -111,7 +111,7 @@ jobs:
           SOURCE_VISIBILITY: ${{ github.event.repository.visibility }}
           GH_TOKEN: ${{ github.token }}
           OWNER_TYPE: ${{ github.event.repository.owner.type }}
-        run: python3 .github/scripts/publish_candidate.py
+        run: python3 .github/scripts/release/publish_candidate.py
 
       # ------------------------------------------------------
       # 5. SAVE RELEASE CANDIDATE MANIFEST
@@ -164,13 +164,13 @@ jobs:
           OWNER_TYPE: ${{ github.event.repository.owner.type }}
           CANDIDATE_ATTEMPT: ${{ needs.candidate.outputs.attempt }}
           CANDIDATE_DIGEST: ${{ needs.candidate.outputs.digest }}
-        run: python3 .github/scripts/validate_candidate.py "$RUNNER_TEMP/candidate/candidate.json"
+        run: python3 .github/scripts/release/validate_candidate.py "$RUNNER_TEMP/candidate/candidate.json"
 
       - name: Prepare pinned MySQL and WP-CLI images
         env:
           DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
           DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
-        run: python3 .github/scripts/docker_hub.py helpers
+        run: python3 -m scripts.infrastructure.docker_hub helpers
 
       - uses: ./.github/actions/setup-python-project
 

@@ -16,7 +16,7 @@ Choose the component whose behavior would need fixing if the assertion failed.
 | [transports](transports/) | HTTPX, sync and async senders, signing, network settings and transport errors. |
 | [configuration](configuration/) | Environment profiles, configuration precedence and credential destinations. |
 | [execution](execution/) | Checkout locks, metadata and summaries produced by a test execution. |
-| [ci](ci/) | PR impact analysis, required checks and ownership policy. |
+| [ci](ci/) | Manual selection, PR impact analysis, workflow commands, required checks and ownership policy. |
 | [analysis](analysis/) | [Offline comparisons](../../../scripts/analysis/README.md), browser and parameter identity, command arguments and exit codes. |
 | [infrastructure](infrastructure/) | [Stack and readiness commands](../../../scripts/infrastructure/README.md), isolated startup and teardown, credential handling, stack protection, URL recovery, QA runner packaging and Docker Hub behavior. |
 | [release](release/) | Application packaging, candidate publication and workflow requirements for readiness. |
@@ -25,10 +25,10 @@ Choose the component whose behavior would need fixing if the assertion failed.
 | [test_data_infrastructure](test_data_infrastructure/) | Baseline seeding, factories, resource ownership and cleanup. |
 | [fixtures](fixtures/) | Static, sanitized inputs such as [the run 11 metadata snapshot](fixtures/staging-source-11.json). |
 
-[Manual entity selection](test_manual_entity_selection.py) stays at the suite
-root because the [manual workflow](../../../.github/workflows/manual-entity-tests.yml)
-runs that exact file before it builds a matrix. Move both references together
-in a future CI change. Put new CI policy tests in `ci/`.
+Keep new CI policy tests in `ci/`. The [manual workflow](../../../.github/workflows/manual-entity-tests.yml)
+runs [manual entity selection](ci/test_manual_entity_selection.py) by its exact
+path before building a matrix. Update both together if that path changes.
+See the [GitHub scripts guide](../../../.github/scripts/README.md) for the corresponding commands.
 
 ## Add a case
 

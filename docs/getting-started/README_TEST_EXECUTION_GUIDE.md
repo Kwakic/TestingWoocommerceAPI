@@ -527,7 +527,7 @@ Open/update a PR targeting `main` to trigger the configured workflows. These com
 
 | Lane | Local command | PR gate |
 |---|---|---|
-| Static checks | `python .github/scripts/ci_static_checks.py` (can reformat files) | Mandatory |
+| Static checks | `python .github/scripts/ci/ci_static_checks.py` (can reformat files) | Mandatory |
 | Unit | `pytest tests/shared -m "unit and pr" -v` | Mandatory |
 | Preflight | `pytest tests/shared -m "preflight and pr" -v` | Mandatory |
 | Entity Smoke (example Orders) | `pytest tests/orders -m "smoke and pr" -n 2` | Mandatory for each selected entity |
@@ -537,7 +537,7 @@ Open/update a PR targeting `main` to trigger the configured workflows. These com
 | Full Contract workflow | `pytest tests/shared -m contract -v` | Informational |
 | UI (trusted PRs) | `pytest -m "ui and pr" --browser chromium` | Informational |
 
-Every PR requires static checks, Unit, offline Preflight, Shared Smoke and focused shared Contract. Changes to Customers, Products or Coupons also select Orders. Shared or unknown paths select all entities. Recognized documentation alone skips both entity matrices. To preview the selection locally after fetching both PR commits, run `python .github/scripts/pr_impact.py <base-commit-sha> <head-commit-sha>` from the repository root with the project environment active. Use full commit SHAs.
+Every PR requires static checks, Unit, offline Preflight, Shared Smoke and focused shared Contract. Changes to Customers, Products or Coupons also select Orders. Shared or unknown paths select all entities. Recognized documentation alone skips both entity matrices. To preview the selection locally after fetching both PR commits, run `python .github/scripts/ci/pr_impact.py <base-commit-sha> <head-commit-sha>` from the repository root with the project environment active. Use full commit SHAs.
 
 The **PR Quality Gate** checks that each required test job executed successfully. Its summary identifies intentionally unselected entities. [PR change-impact selection](../ci/README_CI_ARCHITECTURE.md#pr-change-impact-selection)
 

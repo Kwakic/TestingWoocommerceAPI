@@ -1,6 +1,9 @@
 """Check the PR gate against Actions job, matrix and individual leg results."""
 
 import json
+import os
+import subprocess
+import sys
 from importlib import import_module
 
 import pytest
@@ -16,7 +19,7 @@ REGISTERED = {row["entity"] for row in ENTRIES}
 
 @pytest.fixture
 def gate(monkeypatch):
-    monkeypatch.syspath_prepend(str(ROOT / ".github/scripts"))
+    monkeypatch.syspath_prepend(str(ROOT / ".github/scripts/ci"))
     return import_module("pr_quality_gate")
 
 
@@ -246,3 +249,31 @@ def test_required_step_cannot_be_skipped(gate, name):
     needs, jobs = run_results("docs", [])
     jobs[name]["steps"][0]["conclusion"] = "skipped"
     assert not gate.evaluate(needs, REGISTERED, jobs)[0]
+
+
+def test_gate_imports_in_bare_checkout_and_fails_closed(tmp_path):
+    """The final gate has no project install. Missing job evidence must fail it."""
+    summary = tmp_path / "gate.md"
+    env = {
+        key: value
+        for key, value in os.environ.items()
+        if not key.startswith(("GH_", "GITHUB_"))
+    }
+    # Missing run metadata exercises the offline error path before any gh command.
+    env.update(PR_NEEDS=json.dumps(run_results()[0]), GITHUB_STEP_SUMMARY=str(summary))
+    result = subprocess.run(
+        [
+            sys.executable,
+            "-E",
+            "-S",
+            str(ROOT / ".github/scripts/ci/pr_quality_gate.py"),
+        ],
+        cwd=tmp_path,
+        env=env,
+        capture_output=True,
+        timeout=15,
+    )
+    assert result.returncode == 1, result.stderr
+    report = summary.read_text(encoding="utf-8")
+    assert "PR Quality Gate" in report and "FAIL" in report
+    assert "Could not verify" in report

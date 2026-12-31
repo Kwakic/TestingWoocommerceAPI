@@ -227,13 +227,13 @@ GHCR_CANDIDATE_VISIBILITY: public
 This public portfolio lets reviewers download the application without a registry
 login. A package is a named collection of image versions; the Docker image is
 the deployable artifact, and a container is an instance of an image. The
-[`publish_candidate.py`](./.github/scripts/publish_candidate.py) publisher
+[`publish_candidate.py`](./.github/scripts/release/publish_candidate.py) publisher
 requires an existing GHCR package whose actual visibility matches the configured
 policy. Omitting visibility defaults to private. Enterprise users can provision
 a separate private package and change both configuration values, with no change
 to the publishing logic.
 
-For public uploads, [`public_image.py`](./.github/scripts/public_image.py)
+For public uploads, [`public_image.py`](./.github/scripts/release/public_image.py)
 checks the approved application layer fingerprints, base image identities,
 configuration, build history and source/revision labels before publishing.
 This is a reviewed-content safeguard, not a guarantee of secret detection.

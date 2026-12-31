@@ -315,7 +315,7 @@ jobs:
         env:
           DOCKERHUB_USERNAME: ${{ github.actor != 'dependabot[bot]' && (github.event_name != 'pull_request' || (github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.user.login != 'dependabot[bot]')) && secrets.DOCKERHUB_USERNAME || '' }}
           DOCKERHUB_TOKEN: ${{ github.actor != 'dependabot[bot]' && (github.event_name != 'pull_request' || (github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.user.login != 'dependabot[bot]')) && secrets.DOCKERHUB_TOKEN || '' }}
-        run: python3 .github/scripts/docker_hub.py compose
+        run: python3 -m scripts.infrastructure.docker_hub compose
 
       - name: Setup WooCommerce environment
         id: provision
@@ -898,8 +898,8 @@ jobs:
           JUNIT_UPLOAD: ${{ steps.upload_junit.outcome }}
           TRACES_UPLOAD: ${{ steps.upload_playwright_traces.outcome }}
         run: |
-          if [[ -f .github/scripts/summarize_execution.py ]] &&
-             python3 .github/scripts/summarize_execution.py; then
+          if [[ -f .github/scripts/ci/summarize_execution.py ]] &&
+             python3 .github/scripts/ci/summarize_execution.py; then
             exit 0
           fi
           {

@@ -21,7 +21,7 @@ DIGEST = "sha256:" + "a" * 64
 @pytest.fixture
 def publisher(monkeypatch):
     """Import the Actions entry point without running its credentialed main."""
-    monkeypatch.syspath_prepend(str(ROOT / ".github/scripts"))
+    monkeypatch.syspath_prepend(str(ROOT / ".github/scripts/release"))
     return import_module("publish_candidate")
 
 
@@ -151,7 +151,7 @@ def test_candidate_workflow_is_main_only_and_checks_before_publishing():
         commands[1]
         == 'python3 -m scripts.infrastructure.verify_application "wc-candidate:$GITHUB_SHA"'
     )
-    assert "publish_candidate.py" in commands[2]
+    assert "python3 .github/scripts/release/publish_candidate.py" in commands[2]
     assert job["steps"][-2]["env"]["GH_TOKEN"] == "${{ github.token }}"
     assert all("continue-on-error" not in step for step in job["steps"])
 

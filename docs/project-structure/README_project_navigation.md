@@ -140,7 +140,7 @@ tests/
 │   ├── security/             ← Authentication and permission checks
 │   └── unit_tests/           ← Isolated framework and CI logic
 │       ├── analysis/
-│       ├── ci/
+│       ├── ci/                      ← Includes the manual selection workflow test
 │       ├── clients/
 │       ├── configuration/
 │       ├── execution/
@@ -151,8 +151,7 @@ tests/
 │       ├── staging/
 │       ├── test_data_infrastructure/
 │       ├── transports/
-│       ├── paths.py                 ← Find the checkout using pytest.ini
-│       └── test_manual_entity_selection.py  ← Direct manual workflow target
+│       └── paths.py                 ← Find the checkout using pytest.ini
 ├── ui/
 │   ├── components/           ← Shared UI components
 │   ├── config/               ← UI configuration
@@ -198,8 +197,8 @@ Use the registry to find the logical owner and GitHub reviewer for each domain. 
 - **Add domain fixture?** → Add to `tests/{domain}/conftest.py`
 - **Add a shared unit test?** Choose the component under `tests/shared/unit_tests/`
   from the [placement guide](../../tests/shared/unit_tests/README.md#where-to-add-a-test).
-  The [manual selector](../../tests/shared/unit_tests/test_manual_entity_selection.py)
-  stays at the root for the exact path used by GitHub Actions.
+  The [manual selector](../../tests/shared/unit_tests/ci/test_manual_entity_selection.py)
+  lives under `ci/` and runs by its exact path in GitHub Actions.
 - **Add shared API/environment test?** → Add to `tests/shared/{contracts,security,preflight}/`
 
 ### 📖 Read Also
@@ -325,7 +324,7 @@ rather than duplicating them.
 
 ## ⚙️ **.github/** — CI/CD & GitHub Actions
 
-Automation, workflows, and GitHub-specific configuration.
+Use the [GitHub scripts guide](../../.github/scripts/README.md) to trace a job to its implementation. Keep workflow orchestration under `workflows/`, reusable steps under `actions/` and GitHub policy under `scripts/ci/` or `scripts/release/`.
 
 ```text
 .github/
@@ -336,16 +335,18 @@ Automation, workflows, and GitHub-specific configuration.
 │   ├── setup-python-project/action.yml  ← Python project setup
 │   └── setup-woocommerce/action.yml     ← WooCommerce setup
 ├── scripts/
-│   ├── generate_codeowners.py          ← Ownership rules
-│   ├── generate_matrix.py              ← Entity matrix
-│   ├── ci_static_checks.py             ← Run repository hooks on a clean CI checkout
-│   ├── docker_hub.py                   ← Docker Hub authentication and bounded retries
-│   ├── public_image.py                 ← Review public application image contents and metadata
-│   ├── publish_candidate.py           ← Publish a verified candidate to GHCR
-│   ├── validate_candidate.py          ← Validate manifest and pull immutable candidate
-│   ├── pr_impact.py                    ← PR change-impact selection
-│   ├── pr_quality_gate.py              ← Required PR check aggregation
-│   └── summarize_execution.py          ← Execution summaries
+│   ├── README.md                       ← Commands, callers and checks
+│   ├── ci/
+│   │   ├── ci_static_checks.py         ← Repository hooks on a clean checkout
+│   │   ├── generate_codeowners.py      ← Ownership rules
+│   │   ├── generate_matrix.py          ← Entity matrix
+│   │   ├── pr_impact.py                ← PR change-impact selection
+│   │   ├── pr_quality_gate.py          ← Required PR check aggregation
+│   │   └── summarize_execution.py      ← Execution summaries
+│   └── release/
+│       ├── public_image.py             ← Public image contents and labels
+│       ├── publish_candidate.py        ← Publish verified image to GHCR
+│       └── validate_candidate.py       ← Check manifest and pull by digest
 ├── workflows/
 │   ├── pr-validation.yml              ← Central PR Quality Gate
 │   ├── continuous-delivery.yml         ← Candidate publication and temporary Staging
@@ -395,7 +396,7 @@ not approve a Production release.
 - **Add new test pipeline?** → Create `workflows/new-test-type.yml`
 - **Modify CI environment?** → Edit `actions/configure-ci-env/action.yml`
 - **Update ordinary CI Docker setup?** → Review `actions/setup-woocommerce/action.yml` and `docker/shared/`.
-- **Change candidate publication or retrieval?** → Review `workflows/continuous-delivery.yml`, `scripts/publish_candidate.py`, `scripts/public_image.py` and `scripts/validate_candidate.py` (all under `.github/`).
+- **Change candidate publication or retrieval?** → Review the [delivery workflow](../../.github/workflows/continuous-delivery.yml) and [release scripts](../../.github/scripts/release/). For Docker Hub pulls, see the [shared infrastructure helper](../../scripts/infrastructure/docker_hub.py).
 - **Change CI pytest workers or shared flags?** → Edit `workflows/reusable-test-runner.yml`
 - **Change report publication?** → Review the [workflow](../../.github/workflows/dashboard-publisher.yml), [reporting packages](../../scripts/reporting/README.md) and [CI publication tests](../../tests/shared/unit_tests/reporting/test_portal_publication.py).
 
@@ -430,6 +431,7 @@ scripts/
 │   ├── __init__.py
 │   ├── README.md
 │   ├── check_parallel_stacks.sh      ← Parallel stack isolation checks
+│   ├── docker_hub.py                 ← Docker Hub authentication, image pulls and retries
 │   ├── local_stack.sh                ← Stack configuration, ownership and locking
 │   ├── setup.sh                      ← Ordinary WordPress/WooCommerce bootstrap
 │   ├── verify_application.py         ← Packaged image readiness and temporary shop lifecycle
@@ -635,17 +637,20 @@ TestEcommerceAPI
 │   │   └── setup-woocommerce
 │   │       └── action.yml
 │   ├── scripts
-│   │   ├── __init__.py
-│   │   ├── ci_static_checks.py
-│   │   ├── docker_hub.py
-│   │   ├── generate_codeowners.py
-│   │   ├── generate_matrix.py
-│   │   ├── pr_impact.py
-│   │   ├── pr_quality_gate.py
-│   │   ├── public_image.py
-│   │   ├── publish_candidate.py
-│   │   ├── summarize_execution.py
-│   │   └── validate_candidate.py
+│   │   ├── README.md
+│   │   ├── ci
+│   │   │   ├── __init__.py
+│   │   │   ├── ci_static_checks.py
+│   │   │   ├── generate_codeowners.py
+│   │   │   ├── generate_matrix.py
+│   │   │   ├── pr_impact.py
+│   │   │   ├── pr_quality_gate.py
+│   │   │   └── summarize_execution.py
+│   │   └── release
+│   │       ├── __init__.py
+│   │       ├── public_image.py
+│   │       ├── publish_candidate.py
+│   │       └── validate_candidate.py
 │   ├── workflows
 │   │   ├── continuous-delivery.yml
 │   │   ├── contract.yml
@@ -859,6 +864,7 @@ TestEcommerceAPI
 │   │   ├── __init__.py
 │   │   ├── README.md
 │   │   ├── check_parallel_stacks.sh
+│   │   ├── docker_hub.py
 │   │   ├── local_stack.sh
 │   │   ├── setup.sh
 │   │   ├── verify_application.py
@@ -1015,6 +1021,7 @@ TestEcommerceAPI
 │   │   │   │   └── test_selection_equivalence.py
 │   │   │   ├── ci
 │   │   │   │   ├── __init__.py
+│   │   │   │   ├── test_manual_entity_selection.py
 │   │   │   │   ├── test_pr_impact.py
 │   │   │   │   ├── test_script_layout.py
 │   │   │   │   ├── test_pr_quality_gate.py
@@ -1083,8 +1090,7 @@ TestEcommerceAPI
 │   │   │   │   └── test_sync_transport_contracts.py
 │   │   │   ├── README.md
 │   │   │   ├── __init__.py
-│   │   │   ├── paths.py
-│   │   │   └── test_manual_entity_selection.py
+│   │   │   └── paths.py
 │   │   └── __init__.py
 │   ├── ui
 │   │   ├── components

@@ -18,7 +18,7 @@ IMAGE = "ghcr.io/example/candidate@sha256:" + "d" * 64
 @pytest.fixture
 def rehearsal(tmp_path, monkeypatch):
     """Provide deterministic child output and record what the parent would publish."""
-    monkeypatch.syspath_prepend(str(ROOT / ".github/scripts"))
+    monkeypatch.syspath_prepend(str(ROOT / ".github/scripts/ci"))
     monkeypatch.setattr(runner, "validation_environment", lambda settings: {})
     summary = tmp_path / "github.md"
     destination = tmp_path / "evidence"

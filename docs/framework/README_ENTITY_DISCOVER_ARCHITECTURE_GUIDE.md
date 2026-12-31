@@ -181,7 +181,7 @@ The rule: the path on the left starts at the repository root, and the handle on 
 
 In this portfolio, both the catalog team and the QA platform map to `@Kwakic`. That account is therefore the named reviewer for both a Products DAO change and a shared assertion change. The two logical responsibilities are distinct even though they currently resolve to the same GitHub account.
 
-**When to regenerate.** Adding a file under an already covered directory needs no ownership edit. To change a team or its reviewer, edit the registry and follow the worked example below. If a new domain-owned location falls outside the existing rules, update the path patterns in `render_codeowners()`, regenerate with `--write`, and review the generated diff in the same PR. [Generator](../../.github/scripts/generate_codeowners.py)
+**When to regenerate.** Adding a file under an already covered directory needs no ownership edit. To change a team or its reviewer, edit the registry and follow the worked example below. If a new domain-owned location falls outside the existing rules, update the path patterns in `render_codeowners()`, regenerate with `--write`, and review the generated diff in the same PR. [Generator](../../.github/scripts/ci/generate_codeowners.py)
 
 ### Assign two entities to one team
 
@@ -201,15 +201,15 @@ Suppose the commerce team already owns Customers and will also take responsibili
 3. **Regenerate GitHub's review rules.** Run the generator after saving the registry. It writes [`.github/CODEOWNERS`](../../.github/CODEOWNERS) for you. Future runs overwrite hand edits to that file.
 
    ```bash
-   python .github/scripts/generate_codeowners.py --write
+   python .github/scripts/ci/generate_codeowners.py --write
    ```
 
 4. **Verify both assignments.** The first command exits silently on success. Each matrix command should show `"team": "commerce team"` for the requested entity. The final command runs the shared ownership checks.
 
    ```bash
-   python .github/scripts/generate_codeowners.py
-   python .github/scripts/generate_matrix.py --entity customers
-   python .github/scripts/generate_matrix.py --entity products
+   python .github/scripts/ci/generate_codeowners.py
+   python .github/scripts/ci/generate_matrix.py --entity customers
+   python .github/scripts/ci/generate_matrix.py --entity products
    python -m pytest tests/shared/unit_tests/ci/test_team_ownership.py -q
    ```
 
@@ -880,10 +880,10 @@ Introducing a new business entity is an architectural change.
 4. From the repository root regenerate the review rules, inspect the diff, and run the shared checks. Include the registry and generated file together in the PR.
 
 ```bash
-python .github/scripts/generate_codeowners.py --write
+python .github/scripts/ci/generate_codeowners.py --write
 git diff -- .github/CODEOWNERS
-python .github/scripts/generate_codeowners.py
-python -m pytest tests/shared/unit_tests/ci/test_team_ownership.py tests/shared/unit_tests/test_manual_entity_selection.py -q
+python .github/scripts/ci/generate_codeowners.py
+python -m pytest tests/shared/unit_tests/ci/test_team_ownership.py tests/shared/unit_tests/ci/test_manual_entity_selection.py -q
 ```
 
 ---
