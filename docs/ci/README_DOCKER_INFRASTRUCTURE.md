@@ -335,8 +335,8 @@ The local bootstrap process intentionally separates responsibilities across mult
 | docker-compose.wp.yml | Starts the Docker infrastructure. |
 | setup.sh | Installs/configures WordPress and WooCommerce, including the COD payment prerequisite and checkout shipping-destination configuration required by UI tests. |
 | write_env_credentials.sh | Updates the generated REST and GraphQL authentication credentials inside `.env`. |
-| seed_test_products.sh | Creates/repairs deterministic baseline UI/E2E products. |
-| seed_test_users.sh | Creates/reuses the persistent UI test customer profiles and provisions Customer A's baseline billing/shipping address required by checkout UI tests. |
+| [scripts/data/seed_test_products.sh](../../scripts/data/seed_test_products.sh) | Creates baseline products, refreshes descriptions and repairs missing images. |
+| [scripts/data/seed_test_users.sh](../../scripts/data/seed_test_users.sh) | Creates or updates persistent UI customers and restores Customer A's checkout addresses. |
 | EcommerceAPI | Executes the test suite. |
 
 Following the Single Responsibility Principle (SRP), each component owns one specific task. This keeps the bootstrap
@@ -553,9 +553,10 @@ state required by Playwright before pytest starts:
 This keeps checkout prerequisites in the environment bootstrap instead of
 depending on another UI test having created the state first.
 
-The seed operations are idempotent: repeated `make run` executions reuse
-existing users/products and converge Customer A's baseline checkout address
-to the expected values.
+Repeated setup reuses products by SKU and customers by username. It updates
+existing customers' email, password and display name from the environment,
+and restores Customer A's baseline checkout address. Check the
+[seed data guide](../../scripts/data/README.md) before reusing a stack.
 
 ### 🖼️ Repository-local UI image fixtures
 

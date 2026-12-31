@@ -211,7 +211,7 @@ def customer_page(checkout_customer_page: Page) -> Page:
         - Billing and shipping addresses are configured using WC_Customer.
 
     See:
-        scripts/seed_test_users.sh
+        scripts/data/seed_test_users.sh
 
     The fixture only provides authenticated access. It does not create
     or modify the customer account or its application data.
@@ -229,7 +229,7 @@ def checkout_customer_page(
 
     Provisioning:
         The customer account and baseline addresses are provisioned by
-        ``scripts/seed_test_users.sh`` during environment setup.
+        ``scripts/data/seed_test_users.sh`` during environment setup.
 
         The seed script:
             - Creates the WooCommerce customer using WP-CLI.
@@ -272,7 +272,7 @@ def no_address_customer_page(
 
     Provisioning:
         The customer account is provisioned by
-        ``scripts/seed_test_users.sh`` during environment setup.
+        ``scripts/data/seed_test_users.sh`` during environment setup.
 
         The seed script creates the WooCommerce customer using WP-CLI if the
         account does not already exist.
@@ -287,8 +287,8 @@ def no_address_customer_page(
     Important:
         The fixture only authenticates the existing account. It does not
         create the customer or guarantee that the account has no saved
-        addresses. The no-address state must be established by the seed
-        script or the test environment.
+        addresses. Reseeding leaves existing addresses in place. Establish
+        the required address state before testing address entry.
 
     Args:
         page: Fresh page belonging to the test's isolated Browser Context.
@@ -316,7 +316,7 @@ def profile_customer_page(
 
     Provisioning:
         The customer account is provisioned by
-        ``scripts/seed_test_users.sh`` during environment setup.
+        ``scripts/data/seed_test_users.sh`` during environment setup.
 
         The seed script creates the WooCommerce customer using WP-CLI if the
         account does not already exist.

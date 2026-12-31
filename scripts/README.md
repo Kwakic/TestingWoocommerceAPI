@@ -10,7 +10,7 @@ repository root with the project virtual environment active.
 | Record evidence and approve a release export | [Evidence](staging_evidence.py), [reporting worker](staging_reporting.py), [exporter](staging_allure.py), [credential check](check_allure_sanitization.py) and [upload checks](staging_upload.py) |
 | Compare coverage or release rehearsals | [Offline analysis commands](analysis/README.md) |
 | Manage stacks, bootstrap WordPress, update credentials or recover URLs | [Infrastructure scripts](infrastructure/README.md) |
-| Seed baseline data | [Products](seed_test_products.sh) and [UI users](seed_test_users.sh) |
+| Seed baseline products, featured images and UI customers | [Test-data provisioning](data/README.md) |
 | Verify the packaged application or change its disposable stack | [Application readiness](infrastructure/verify_application.py) |
 | Change GitHub job selection or required checks | [CI architecture](../docs/ci/README_CI_ARCHITECTURE.md) and `.github/scripts/` |
 
@@ -25,6 +25,12 @@ The [original command](verify_application.py) forwards PR and delivery calls.
 [Staging](staging.py) imports the shared lifecycle directly. See the
 [readiness guide](infrastructure/README.md#packaged-application-readiness)
 before changing how a temporary shop starts or shuts down.
+
+## Where to change shared test data
+
+Edit [product seeding](data/seed_test_products.sh) or [customer seeding](data/seed_test_users.sh)
+in `data/`. Make and CI still call the original launchers. Keep the provisioning
+of individual test resources with the [existing test-data framework](../docs/development/README_TEST_DATA_ARCHITECTURE.md).
 
 ## Where to change a comparison
 

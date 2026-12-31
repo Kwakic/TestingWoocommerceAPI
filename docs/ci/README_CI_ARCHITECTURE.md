@@ -971,11 +971,15 @@ pytest
 
 This separation allows the same bootstrap script to be reused unchanged by both local development and GitHub Actions.
 
-The shared bootstrap also provisions deterministic UI customer state through
-`seed_test_users.sh`. Customer A's saved billing and shipping address is part
-of that baseline because the authenticated checkout UI tests depend on it.
-Therefore a clean CI environment does not rely on a previous UI test to create
-Customer A's checkout address.
+After bootstrap, the [WooCommerce action](../../.github/actions/setup-woocommerce/action.yml)
+seeds baseline products. The reusable runner defaults `seed_ui_users` to
+`false`. The UI workflow enables it so authenticated checkout tests start
+with Customer A's saved billing and shipping addresses. API jobs can therefore
+use the setup action without customer credentials.
+
+Local Make runs both seeders. The original Bash commands forward to
+[scripts/data/](../../scripts/data/README.md), which documents how repeat
+runs affect existing accounts and products.
 
 ### Local bootstrap sequence
 

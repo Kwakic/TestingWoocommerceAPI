@@ -351,6 +351,10 @@ The framework distinguishes **stable environment seeds** from **dynamic test-own
 
 📚 [Explore the Test Data Architecture](./docs/development/README_TEST_DATA_ARCHITECTURE.md)
 
+For the products, images and customer accounts created during setup, see
+[Baseline test data](./scripts/data/README.md). It explains what a repeat run
+updates and which credentials the UI workflow needs.
+
 ---
 
 ## 🎯 Quality Engineering Scope

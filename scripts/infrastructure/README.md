@@ -16,8 +16,8 @@ covers stack configuration, managed and reuse modes, and teardown.
 | [wordpress_urls.sh](wordpress_urls.sh) | `make test-docker` and `make recover-urls` | Saves and restores separate home and site URLs under the owning lock using `.env.wp-url-recovery`. |
 | [check_parallel_stacks.sh](check_parallel_stacks.sh) | Developer with two provisioned, idle checkouts | Checks different MySQL identities, runs real coupon tests concurrently in reuse mode and checks both identities again. |
 
-Keep product and user provisioning in the existing `scripts/seed_test_*.sh`
-scripts. The ordinary setup script installs components and must never repair
+Keep product and customer provisioning in [scripts/data/](../data/README.md).
+The ordinary setup script installs components and must never repair
 a release candidate.
 
 ## Packaged application readiness

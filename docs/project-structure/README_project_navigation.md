@@ -425,6 +425,10 @@ scripts/
 │   ├── README.md
 │   ├── compare_selection.py          ← Compare coverage and check Staging parameter IDs offline
 │   └── compare_staging_rehearsals.py ← Compare three mandatory reports and two checked exports
+├── data
+│   ├── README.md
+│   ├── seed_test_products.sh         ← Baseline products and featured image repair
+│   └── seed_test_users.sh            ← UI accounts and checkout addresses
 ├── infrastructure
 │   ├── __init__.py
 │   ├── README.md
@@ -447,8 +451,8 @@ scripts/
 ├── compare_selection.py              ← Compatibility launcher
 ├── compare_staging_rehearsals.py     ← Compatibility launcher
 ├── local_stack.sh                    ← Compatibility launcher
-├── seed_test_products.sh             ← Seed UI products
-├── seed_test_users.sh                ← Seed UI users
+├── seed_test_products.sh             ← Compatibility launcher for Make and CI
+├── seed_test_users.sh                ← Compatibility launcher for Make and CI
 ├── setup.sh                          ← Compatibility launcher
 ├── staging.py                        ← Isolated Staging deployment, verification and cleanup
 ├── staging_evidence.py               ← Staging summary and sanitized JSON and JUnit reports
@@ -471,6 +475,7 @@ scripts/
 ### 📝 When to Edit
 
 - Put offline comparisons in [scripts/analysis/](../../scripts/analysis/README.md) and their tests in [unit_tests/analysis/](../../tests/shared/unit_tests/analysis/).
+- Put shared baseline provisioning in [scripts/data/](../../scripts/data/README.md) and its tests in [unit_tests/test_data_infrastructure/](../../tests/shared/unit_tests/test_data_infrastructure/). Keep the [image fixtures](../../tests/ui/data/images/) with the UI suite.
 - Change setup, locking, recovery and packaged image readiness in [scripts/infrastructure/](../../scripts/infrastructure/README.md). Test the shared lifecycle and commands in [unit_tests/infrastructure/](../../tests/shared/unit_tests/infrastructure/). Test release-specific deployment and evidence in [unit_tests/staging/](../../tests/shared/unit_tests/staging/).
 - Put post-run reporting changes in the matching `scripts/reporting/` package. Keep release-time export changes with the Staging worker.
 
@@ -864,6 +869,10 @@ TestEcommerceAPI
 │   │   ├── README.md
 │   │   ├── compare_selection.py
 │   │   └── compare_staging_rehearsals.py
+│   ├── data
+│   │   ├── README.md
+│   │   ├── seed_test_products.sh
+│   │   └── seed_test_users.sh
 │   ├── infrastructure
 │   │   ├── __init__.py
 │   │   ├── README.md
@@ -1083,9 +1092,13 @@ TestEcommerceAPI
 │   │   │   │   └── test_staging_validation.py
 │   │   │   ├── test_data_infrastructure
 │   │   │   │   ├── __init__.py
+│   │   │   │   ├── seeding.py
 │   │   │   │   ├── test_cleanup_outcomes.py
+│   │   │   │   ├── test_data_entrypoints.py
 │   │   │   │   ├── test_product_factory.py
 │   │   │   │   ├── test_resource_ownership.py
+│   │   │   │   ├── test_seed_products.py
+│   │   │   │   ├── test_seed_users.py
 │   │   │   │   └── test_session_cleanup_reporting.py
 │   │   │   ├── transports
 │   │   │   │   ├── __init__.py

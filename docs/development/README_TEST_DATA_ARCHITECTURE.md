@@ -1139,6 +1139,11 @@ The controller combines registered IDs and outcome counts from workers that fini
 
 **Seeds** provide the stable baseline required by the test environment.
 
+The [baseline provisioning guide](../../scripts/data/README.md) lists the
+WooCommerce product SKUs, customer roles and fields that setup refreshes.
+Add environment-level provisioning scripts under `scripts/data/`. Keep the
+records they create outside the per-test cleanup registry.
+
 Examples include:
 
 - predefined UI customer personas
