@@ -17,7 +17,7 @@ pytestmark = [pytest.mark.shared, pytest.mark.unit, pytest.mark.pr]
 
 def generate(*args):
     return subprocess.run(
-        [sys.executable, ".github/scripts/generate_matrix.py", *args],
+        [sys.executable, ".github/scripts/ci/generate_matrix.py", *args],
         cwd=ROOT,
         capture_output=True,
         text=True,

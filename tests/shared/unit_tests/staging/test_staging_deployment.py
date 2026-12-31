@@ -39,7 +39,7 @@ def test_staging_module_imports_without_project_installation():
 @pytest.fixture
 def consumer(monkeypatch):
     """Simulate a Staging-only rerun consuming the previous producer attempt."""
-    monkeypatch.syspath_prepend(str(ROOT / ".github/scripts"))
+    monkeypatch.syspath_prepend(str(ROOT / ".github/scripts/release"))
     for name, value in {
         "GITHUB_EVENT_NAME": "push",
         "GITHUB_REF": "refs/heads/main",

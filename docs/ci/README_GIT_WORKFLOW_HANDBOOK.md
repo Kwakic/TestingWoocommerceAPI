@@ -955,7 +955,7 @@ python -m pre_commit run --all-files
 
 These are recommended manual checks, not mandatory extra steps before every
 commit. On opening/updating a PR, GitHub Actions automatically runs
-`python .github/scripts/ci_static_checks.py` on applicable tracked files,
+`python .github/scripts/ci/ci_static_checks.py` on applicable tracked files,
 with two extra CI-only flags. It uses the same hook rules, even if the local
 Git hook was bypassed. See [how CI static checks work](README_CI_ARCHITECTURE.md#how-ci_static_checkspy-works).
 The final [PR Quality Gate](README_CI_ARCHITECTURE.md#how-pr_quality_gatepy-works)

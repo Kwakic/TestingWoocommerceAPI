@@ -19,7 +19,7 @@ ALL = {row["entity"] for row in ENTRIES}
 
 @pytest.fixture
 def impact(monkeypatch):
-    monkeypatch.syspath_prepend(str(ROOT / ".github/scripts"))
+    monkeypatch.syspath_prepend(str(ROOT / ".github/scripts/ci"))
     return import_module("pr_impact")
 
 
@@ -29,6 +29,7 @@ def impact(monkeypatch):
         "data/seed_test_products.sh",
         "data/seed_test_users.sh",
         "infrastructure/check_parallel_stacks.sh",
+        "infrastructure/docker_hub.py",
         "infrastructure/local_stack.sh",
         "infrastructure/setup.sh",
         "infrastructure/wordpress_urls.sh",
@@ -276,7 +277,7 @@ def test_cli_compares_whole_pr_and_both_sides_of_moves(impact, tmp_path, monkeyp
     }
     output, summary = tmp_path / "output", tmp_path / "summary"
     subprocess.run(
-        [sys.executable, str(ROOT / ".github/scripts/pr_impact.py"), base, head],
+        [sys.executable, str(ROOT / ".github/scripts/ci/pr_impact.py"), base, head],
         env={
             **os.environ,
             "GITHUB_OUTPUT": str(output),

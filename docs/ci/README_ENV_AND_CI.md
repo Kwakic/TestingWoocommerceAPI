@@ -284,14 +284,14 @@ for the job lifecycle and conditional gate policy.
 ### Reproduce a failed static check or inspect the PR gate
 
 Static checks run automatically on every triggered PR validation, using
-`.github/scripts/ci_static_checks.py`. Editing `.pre-commit-config.yaml` does
+`.github/scripts/ci/ci_static_checks.py`. Editing `.pre-commit-config.yaml` does
 not require reinstalling an existing local hook or manually triggering CI.
 For early feedback or to reproduce a CI static failure, activate the project
 virtual environment and run from the repository root:
 
 ```bash
 python -m pre_commit validate-config
-python .github/scripts/ci_static_checks.py
+python .github/scripts/ci/ci_static_checks.py
 git diff
 ```
 

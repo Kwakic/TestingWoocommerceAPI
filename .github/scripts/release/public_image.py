@@ -1,6 +1,6 @@
 """Check a local Docker image against the reviewed public WooCommerce build.
 
-Run 'python .github/scripts/public_image.py IMAGE' to inspect fingerprints
+Run 'python .github/scripts/release/public_image.py IMAGE' to inspect fingerprints
 during dependency review. Never update the allowlist from CI automatically.
 """
 

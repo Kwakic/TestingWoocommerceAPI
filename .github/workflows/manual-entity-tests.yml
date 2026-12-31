@@ -42,7 +42,7 @@ jobs:
           persist-credentials: false
       - uses: ./.github/actions/setup-python-project
       - name: Check dispatch choices and matrix selection
-        run: python -m pytest tests/shared/unit_tests/test_manual_entity_selection.py -q
+        run: python -m pytest tests/shared/unit_tests/ci/test_manual_entity_selection.py -q
       - name: Resolve selection
         id: selection
         shell: bash
@@ -55,7 +55,7 @@ jobs:
             smoke|integration|regression|performance) ;;
             *) echo "Unsupported entity suite: $SUITE" >&2; exit 1 ;;
           esac
-          matrix=$(python .github/scripts/generate_matrix.py --entity="$ENTITY")
+          matrix=$(python .github/scripts/ci/generate_matrix.py --entity="$ENTITY")
           echo "matrix=$matrix" >> "$GITHUB_OUTPUT"
 
       - name: Summarize manual selection

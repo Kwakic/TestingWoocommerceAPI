@@ -389,7 +389,7 @@ local commit cannot replace CI validation.
 | `python -m pre_commit run` | Manual pre-commit | Staged files |
 | `python -m pre_commit run --all-files` | Manual pre-commit | Applicable tracked files |
 | `python -m pre_commit validate-config` | Configuration syntax/structure validation | Hook configuration |
-| `python .github/scripts/ci_static_checks.py` | CI-equivalent static checks | Applicable tracked files with CI-specific flags |
+| `python .github/scripts/ci/ci_static_checks.py` | CI-equivalent static checks | Applicable tracked files with CI-specific flags |
 
 When you edit `.pre-commit-config.yaml`, validate it and run all hooks locally
 before pushing if practical. This provides early feedback; it is not a separate
@@ -399,7 +399,7 @@ the fixes, then rerun the checks or retry the commit.
 
 ### How ci_static_checks.py works
 
-**File:** [`.github/scripts/ci_static_checks.py`](../../.github/scripts/ci_static_checks.py)
+**File:** [`.github/scripts/ci/ci_static_checks.py`](../../.github/scripts/ci/ci_static_checks.py)
 
 **Trigger:** The `Static checks` job in `pr-validation.yml` executes the script
 on each triggered PR run, even if the hook configuration has not changed.
@@ -408,7 +408,7 @@ update a PR targeting `main`.
 
 ```yaml
 - name: Run pre-commit
-  run: python .github/scripts/ci_static_checks.py
+  run: python .github/scripts/ci/ci_static_checks.py
 ```
 
 This wrapper is needed because a clean CI checkout has no staged additions or
@@ -448,7 +448,7 @@ virtual environment activated:
 
 ```bash
 python -m pre_commit validate-config
-python .github/scripts/ci_static_checks.py
+python .github/scripts/ci/ci_static_checks.py
 git diff
 ```
 
@@ -518,12 +518,12 @@ secret environment is omitted here for readability):
 
 ```yaml
 - name: Build application image
-  run: python3 .github/scripts/docker_hub.py docker build --platform linux/amd64 --tag "wc-pr:$GITHUB_SHA" docker/dev/application
+  run: python3 -m scripts.infrastructure.docker_hub docker build --platform linux/amd64 --tag "wc-pr:$GITHUB_SHA" docker/dev/application
 - name: Verify application readiness
   run: python3 -m scripts.infrastructure.verify_application "wc-pr:$GITHUB_SHA"
 ```
 
-The first command invokes the [Docker Hub helper](../../.github/scripts/docker_hub.py)
+The first command invokes the [Docker Hub helper](../../scripts/infrastructure/docker_hub.py)
 to build with isolated registry authentication and bounded retries. It uses
 `docker/dev/application/` as the context and its Dockerfile as the packaging recipe. `GITHUB_SHA` identifies the
 revision checked out for the PR workflow (normally the temporary merge commit).
@@ -813,14 +813,22 @@ in `scripts/reporting/`.
 │   └── setup-woocommerce
 │       └── action.yml
 ├── scripts
-│   ├── __init__.py
-│   ├── generate_codeowners.py
-│   ├── generate_matrix.py
-│   ├── ci_static_checks.py
-│   ├── pr_impact.py
-│   ├── pr_quality_gate.py
-│   └── summarize_execution.py
+│   ├── README.md
+│   ├── ci
+│   │   ├── __init__.py
+│   │   ├── ci_static_checks.py
+│   │   ├── generate_codeowners.py
+│   │   ├── generate_matrix.py
+│   │   ├── pr_impact.py
+│   │   ├── pr_quality_gate.py
+│   │   └── summarize_execution.py
+│   └── release
+│       ├── __init__.py
+│       ├── public_image.py
+│       ├── publish_candidate.py
+│       └── validate_candidate.py
 ├── workflows
+│   ├── continuous-delivery.yml
 │   ├── contract.yml
 │   ├── dashboard-publisher.yml
 │   ├── integration.yml
@@ -1340,10 +1348,10 @@ and examples are legacy and are not part of the active CI process.
 
 The [shared unit suite](../../tests/shared/unit_tests/README.md) groups tests by
 component. GitHub collects `tests/shared/` recursively and selects `unit and pr`.
-The local command below also runs cases without `pr`. Keep
-[manual entity selection](../../tests/shared/unit_tests/test_manual_entity_selection.py)
-at its current path while the [manual workflow](../../.github/workflows/manual-entity-tests.yml)
-invokes the file directly.
+The local command below also runs cases without `pr`. The
+[manual entity selection](../../tests/shared/unit_tests/ci/test_manual_entity_selection.py)
+test lives under `ci/`. The [manual workflow](../../.github/workflows/manual-entity-tests.yml)
+runs it by path before generating its matrix. See the [GitHub command map](../../.github/scripts/README.md).
 
 ```bash
 pytest tests/shared/unit_tests -m unit -v
@@ -2217,7 +2225,7 @@ those matrices. Unselected entities have no matrix job.
 
 ### How pr_quality_gate.py works
 
-**File:** [`.github/scripts/pr_quality_gate.py`](../../.github/scripts/pr_quality_gate.py)
+**File:** [`.github/scripts/ci/pr_quality_gate.py`](../../.github/scripts/ci/pr_quality_gate.py)
 
 **Trigger:** the final `PR Quality Gate` job in `pr-validation.yml`. It declares
 all mandatory jobs as `needs` and uses `if: always()` so failed or skipped
@@ -2231,7 +2239,7 @@ The workflow passes the dependency results and the workflow token:
     PR_NEEDS: ${{ toJSON(needs) }}
     GH_TOKEN: ${{ github.token }}
   shell: bash
-  run: python3 .github/scripts/pr_quality_gate.py
+  run: python3 .github/scripts/ci/pr_quality_gate.py
 ```
 
 The job grants `contents: read` and `actions: read`. The GitHub CLI (`gh`)

@@ -11,7 +11,7 @@ from pathlib import Path
 def main() -> None:
     """Generate the GitHub Actions matrix from the framework."""
 
-    repo_root = Path(__file__).resolve().parents[2]
+    repo_root = Path(__file__).resolve().parents[3]
     sys.path.insert(0, str(repo_root))
 
     from EcommerceAPI.plugins.entities import build_entity_matrix

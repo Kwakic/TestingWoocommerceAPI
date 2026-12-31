@@ -115,7 +115,7 @@ jobs:
         name: Build entity matrix
         shell: bash
         run: |
-          MATRIX=$(python .github/scripts/generate_matrix.py)
+          MATRIX=$(python .github/scripts/ci/generate_matrix.py)
 
           echo "matrix=$MATRIX" >> "$GITHUB_OUTPUT"
 

@@ -1,8 +1,8 @@
 """Prepare Docker Hub inputs before starting a CI stack or checking an image.
 
-Use 'docker_hub.py compose' for the ordinary stack or prefix the workflow's
-'docker build ...' command with this script to also fetch the pinned readiness
-helpers. 'helpers' alone fetches only pinned MySQL and WP-CLI for Staging.
+Run 'python -m scripts.infrastructure.docker_hub compose' from the checkout
+root for the ordinary stack. Pass 'docker build ...' to build an application
+and fetch its readiness helpers, or 'helpers' for just MySQL and WP-CLI.
 The temporary Docker config is discarded before bootstrap, pytest or GHCR.
 """
 

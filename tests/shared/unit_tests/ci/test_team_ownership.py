@@ -1,5 +1,6 @@
 """Review ownership checks run in the normal PR unit lane without GitHub credentials."""
 
+from fnmatch import fnmatchcase
 import os
 import shutil
 import subprocess
@@ -98,7 +99,7 @@ def test_platform_requires_a_reviewer(monkeypatch):
 
 def test_codeowners_matches_registry():
     result = subprocess.run(
-        [sys.executable, ".github/scripts/generate_codeowners.py"],
+        [sys.executable, ".github/scripts/ci/generate_codeowners.py"],
         cwd=ROOT,
         capture_output=True,
         text=True,
@@ -108,10 +109,10 @@ def test_codeowners_matches_registry():
 
 def test_stale_codeowners_fails_check_until_regenerated(tmp_path):
     github = tmp_path / ".github"
-    scripts = github / "scripts"
+    scripts = github / "scripts/ci"
     scripts.mkdir(parents=True)
     script = scripts / "generate_codeowners.py"
-    shutil.copyfile(ROOT / ".github/scripts/generate_codeowners.py", script)
+    shutil.copyfile(ROOT / ".github/scripts/ci/generate_codeowners.py", script)
     checked_in = ROOT / ".github/CODEOWNERS"
     owners = github / "CODEOWNERS"
     owners.write_text("# Outdated review rules\n", encoding="utf-8")
@@ -131,3 +132,32 @@ def test_stale_codeowners_fails_check_until_regenerated(tmp_path):
     assert run("--write").returncode == 0
     assert owners.read_text(encoding="utf-8") == checked_in.read_text(encoding="utf-8")
     assert run().returncode == 0
+
+
+def test_infrastructure_and_github_automation_keep_platform_ownership():
+    """Check the last matching generated rule for each side of the CI boundary."""
+    rules = [
+        line.split()
+        for line in (ROOT / ".github/CODEOWNERS")
+        .read_text(encoding="utf-8")
+        .splitlines()
+        if line and not line.startswith("#")
+    ]
+    for path in (
+        "scripts/infrastructure/docker_hub.py",
+        ".github/scripts/ci/pr_quality_gate.py",
+        ".github/scripts/release/publish_candidate.py",
+    ):
+        # The generator emits a catch-all, root-relative files and directory rules.
+        matches = [
+            owners
+            for pattern, *owners in rules
+            if fnmatchcase(
+                path,
+                pattern.lstrip("/").removesuffix("/")
+                + ("/*" if pattern.endswith("/") else ""),
+            )
+        ]
+        assert matches and matches[-1] == [
+            registry.TEAM_REVIEWERS[registry.PLATFORM_TEAM]
+        ], path

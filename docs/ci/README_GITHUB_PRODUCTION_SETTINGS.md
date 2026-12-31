@@ -577,13 +577,13 @@ Preflight, Shared Smoke and focused shared Contract must still succeed. [PR chan
 
 ### How the automated gate produces the required status
 
-The `PR Quality Gate` job executes `.github/scripts/pr_quality_gate.py`.
+The `PR Quality Gate` job executes `.github/scripts/ci/pr_quality_gate.py`.
 It compares mandatory dependency results (`needs`) and the current run's
 GitHub Actions job records, verifying exact execution steps as well as job
 conclusions. The selection is checked against the entity registry; only a
 valid docs-only selection can skip the entity matrices.
 
-The static lane executes `.github/scripts/ci_static_checks.py`, which reuses
+The static lane executes `.github/scripts/ci/ci_static_checks.py`, which reuses
 the local hook configuration with CI-specific flags. It is required even if
 a developer skipped local hooks. Missing or failed mandatory checks fail the
 gate. The script prints a Markdown expected/actual table to the job summary

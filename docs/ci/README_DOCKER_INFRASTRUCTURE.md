@@ -1036,7 +1036,7 @@ uses its own temporary login with GitHub's built-in token. Docker Hub credential
 grant no access to GHCR. See the [candidate publication flow](README_CONTINUOUS_DELIVERY.md#candidate-publication-flow)
 for the post-merge visibility checks, immutable digest readback and manifest upload.
 
-The [shared helper](../../.github/scripts/docker_hub.py) creates a temporary
+The [shared helper](../../scripts/infrastructure/docker_hub.py) creates a temporary
 Docker configuration for each job. With neither secret set, public pulls are
 anonymous and independent of existing runner logins. Fork PRs and Dependabot
 PRs use this path even when the repository has Docker Hub secrets. Offline

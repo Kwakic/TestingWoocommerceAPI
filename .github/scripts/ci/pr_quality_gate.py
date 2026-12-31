@@ -46,9 +46,9 @@ import subprocess
 import sys
 from pathlib import Path
 
-# The script lives in .github/scripts/. Add the checkout root so the gate
+# The script lives in .github/scripts/ci/. Add the checkout root so the gate
 # can import the framework's entity registry without relying on the cwd.
-ROOT = Path(__file__).resolve().parents[2]
+ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT))
 
 

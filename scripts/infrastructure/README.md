@@ -9,6 +9,7 @@ covers stack configuration, managed and reuse modes, and teardown.
 
 | Implementation | Normal caller | What it owns |
 |---|---|---|
+| [docker_hub.py](docker_hub.py) | CI, release builds and local rehearsals | Uses an isolated Docker configuration to prepare images with bounded retries. |
 | [verify_application.py](verify_application.py) | PR, candidate build and temporary Staging | Starts a disposable shop from an existing image, checks readiness and removes the project. |
 | [local_stack.sh](local_stack.sh) | Make lifecycle targets | Named stack configuration in a fresh checkout, port and ownership checks, execution lock, and named QA runner selection. |
 | [setup.sh](setup.sh) | `make setup` and the [WooCommerce action](../../.github/actions/setup-woocommerce/action.yml) | WordPress, plugins, test policies and generated credentials. Reads the [application version manifest](../../docker/dev/application/versions.env). |
@@ -19,6 +20,22 @@ covers stack configuration, managed and reuse modes, and teardown.
 Keep product and customer provisioning in [scripts/data/](../data/README.md).
 The ordinary setup script installs components and must never repair
 a release candidate.
+
+## Prepare Docker images
+
+Run from the checkout root so Python can find the module and Docker Compose
+can read the project definitions. Both commands can download missing images.
+Use the first for the ordinary stack or the second for a candidate rehearsal.
+
+```bash
+python -m scripts.infrastructure.docker_hub compose
+python -m scripts.infrastructure.docker_hub helpers
+```
+
+The build workflows also pass `docker build` and its arguments to this module.
+Keep registry credentials in the caller's environment. See the [Docker guide](../../docs/ci/README_DOCKER_INFRASTRUCTURE.md)
+for authentication and the [GitHub script map](../../.github/scripts/README.md)
+for the separate candidate publication checks.
 
 ## Packaged application readiness
 

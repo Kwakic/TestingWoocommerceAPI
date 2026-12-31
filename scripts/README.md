@@ -8,10 +8,10 @@ repository root with the project virtual environment active.
 | Check downloaded evidence, build Allure history or assemble a site | [Reporting packages and commands](reporting/README.md) |
 | Deploy, validate, collect release evidence and check uploads | [Staging modules](staging/README.md) |
 | Compare coverage or release rehearsals | [Offline analysis commands](analysis/README.md) |
-| Manage stacks, bootstrap WordPress, update credentials or recover URLs | [Infrastructure scripts](infrastructure/README.md) |
+| Prepare Docker images, manage stacks, bootstrap WordPress, update credentials or recover URLs | [Infrastructure scripts](infrastructure/README.md) |
 | Seed baseline products, featured images and UI customers | [Test-data provisioning](data/README.md) |
 | Verify the packaged application or change its disposable stack | [Application readiness](infrastructure/verify_application.py) |
-| Change GitHub job selection or required checks | [CI architecture](../docs/ci/README_CI_ARCHITECTURE.md) and `.github/scripts/` |
+| Change GitHub job selection or required checks | [CI architecture](../docs/ci/README_CI_ARCHITECTURE.md) and the [GitHub scripts guide](../.github/scripts/README.md) |
 
 ## How commands are organized
 
