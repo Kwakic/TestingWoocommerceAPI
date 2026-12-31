@@ -22,7 +22,7 @@ Choose the component whose behavior would need fixing if the assertion failed.
 | [release](release/) | Application packaging, candidate publication and workflow requirements for readiness. |
 | [staging](staging/) | Candidate consumption, deployment, validation, teardown and production of approved evidence. |
 | [reporting](reporting/) | Verification of downloaded evidence, Allure history, previews and the published site. |
-| [test_data_infrastructure](test_data_infrastructure/) | Factories, resource ownership and cleanup. |
+| [test_data_infrastructure](test_data_infrastructure/) | Baseline seeding, factories, resource ownership and cleanup. |
 | [fixtures](fixtures/) | Static, sanitized inputs such as [the run 11 metadata snapshot](fixtures/staging-source-11.json). |
 
 [Manual entity selection](test_manual_entity_selection.py) stays at the suite
@@ -53,6 +53,13 @@ workflow = ROOT / ".github/workflows/pr-validation.yml"
 ```
 
 ## Check a change
+
+For [baseline data](../../../scripts/data/README.md), test launcher and CI
+behavior in [test_data_entrypoints.py](test_data_infrastructure/test_data_entrypoints.py).
+Add product and media scenarios in [test_seed_products.py](test_data_infrastructure/test_seed_products.py)
+and account scenarios in [test_seed_users.py](test_data_infrastructure/test_seed_users.py).
+Use [the simulated Docker helper](test_data_infrastructure/seeding.py) with
+synthetic values only. It records WP-CLI arguments in a temporary directory.
 
 For application readiness, put command compatibility checks in
 [test_readiness_entrypoints.py](infrastructure/test_readiness_entrypoints.py)

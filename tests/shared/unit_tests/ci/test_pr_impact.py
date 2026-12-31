@@ -23,6 +23,16 @@ def impact(monkeypatch):
     return import_module("pr_impact")
 
 
+@pytest.mark.parametrize("folder", ["scripts", "scripts/data"])
+@pytest.mark.parametrize("script", ["seed_test_products.sh", "seed_test_users.sh"])
+def test_seed_changes_require_full_validation(impact, folder, script):
+    """Baseline provisioning affects every entity using the shared setup action."""
+    result = impact.select([f"{folder}/{script}"], ENTRIES, ENTITY_METADATA)
+    assert result.mode == "full"
+    assert result.matrix["include"] == ENTRIES
+    assert result.application_required
+
+
 @pytest.mark.parametrize("folder", ["scripts", "scripts/infrastructure"])
 @pytest.mark.parametrize(
     "script",
