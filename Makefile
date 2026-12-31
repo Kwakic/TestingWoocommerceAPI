@@ -38,20 +38,20 @@ endif
 #                                     creates .env
 #   .env.example                  -> static local defaults (DB, logging,
 #                                     framework options)
-#   scripts/setup.sh              -> dynamic infra ONLY (WordPress,
+#   scripts/infrastructure/setup.sh              -> dynamic infra ONLY (WordPress,
 #                                     WooCommerce, API credentials). It
 #                                     never touches .env — it just prints
 #                                     fresh credentials to stdout.
 #   seed_test_products.sh         -> Seed deterministic baseline WooCommerce products.
 #   seed_test_users.sh            -> Seed persistent UI customers.
-#   scripts/write_env_credentials.sh -> the ONLY thing that writes
+#   scripts/infrastructure/write_env_credentials.sh -> the ONLY thing that writes
 #                                     generated API credentials into .env
 #   Python                        -> consumes .env, never creates it
 
 .DEFAULT_GOAL := guard-test-lock
 .PHONY: guard-test-lock
 guard-test-lock:
-	@bash scripts/local_stack.sh status
+	@bash scripts/infrastructure/local_stack.sh status
 
 .PHONY: up setup install test test-ci test-docker run down clean ensure-env venv configure-stack
 DOCKER_INFRA ?= managed
@@ -59,15 +59,15 @@ export STACK_ID WP_PORT MYSQL_HOST_PORT
 
 .PHONY: recover-urls
 recover-urls:
-	@bash scripts/local_stack.sh recover-urls
+	@bash scripts/infrastructure/local_stack.sh recover-urls
 
 configure-stack:
-	@bash scripts/local_stack.sh configure
+	@bash scripts/infrastructure/local_stack.sh configure
 
 # All public lifecycle operations hold the project lock through the last change.
 # Recursive Make invokes the implementation directly while the outer lock is held.
 up setup down clean run test-docker: ensure-env
-	@bash scripts/local_stack.sh $@ $(MAKE) --no-print-directory _$@
+	@bash scripts/infrastructure/local_stack.sh $@ $(MAKE) --no-print-directory _$@
 
 .PHONY: _up _setup _down _clean _run _test-docker
 
@@ -106,7 +106,7 @@ endif
 ensure-env:
 	@if [ ! -f .env ]; then \
 		echo "[INFO] .env not found - creating from .env.example"; \
-		if [ -n "$$STACK_ID" ]; then bash scripts/local_stack.sh configure; \
+		if [ -n "$$STACK_ID" ]; then bash scripts/infrastructure/local_stack.sh configure; \
 		else (umask 077; tmp=$$(mktemp .env.init.XXXXXX) || exit 1; \
 			trap 'rm -f "$$tmp"' 0; cp .env.example "$$tmp" && { ln "$$tmp" .env || test -f .env; }); fi; \
 	else \
@@ -236,11 +236,11 @@ _up:
 # --------------------------------------------------
 _setup:
 	@echo "[SETUP] Bootstrapping WooCommerce..."
-	@bash -o pipefail -c 'bash scripts/setup.sh | bash scripts/write_env_credentials.sh'
+	@bash -o pipefail -c 'bash scripts/infrastructure/setup.sh | bash scripts/infrastructure/write_env_credentials.sh'
 	@echo "[SETUP] Seeding WooCommerce test products..."
-	@bash scripts/seed_test_products.sh
+	@bash scripts/data/seed_test_products.sh
 	@echo "[SETUP] Seeding UI test users..."
-	@set -a; . ./.env; set +a; bash scripts/seed_test_users.sh
+	@set -a; . ./.env; set +a; bash scripts/data/seed_test_users.sh
 
 # --------------------------------------------------
 # Install Python framework (editable mode)
@@ -302,7 +302,7 @@ _test-docker:
 		trap - 0 INT TERM; \
 		if [ "$$SITE_URL_SAVED" -eq 1 ]; then \
 			echo "[DOCKER] Restoring WordPress site URLs..."; \
-			if ! bash scripts/wordpress_urls.sh restore; then \
+			if ! bash scripts/infrastructure/wordpress_urls.sh restore; then \
 				echo "[ERROR] Could not restore the original WordPress site URLs."; \
 				CLEANUP_EXIT=1; \
 			fi; \
@@ -361,7 +361,7 @@ _test-docker:
 		echo "[DOCKER] Reusing the existing provisioned WooCommerce environment..."; \
 	fi; \
 	if [ "$$TEST_EXIT" -eq 0 ]; then \
-		bash scripts/wordpress_urls.sh save; \
+		bash scripts/infrastructure/wordpress_urls.sh save; \
 		TEST_EXIT=$$?; \
 		if [ "$$TEST_EXIT" -eq 0 ]; then \
 			SITE_URL_SAVED=1; \

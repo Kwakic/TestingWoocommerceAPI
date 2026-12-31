@@ -520,7 +520,7 @@ secret environment is omitted here for readability):
 - name: Build application image
   run: python3 .github/scripts/docker_hub.py docker build --platform linux/amd64 --tag "wc-pr:$GITHUB_SHA" docker/dev/application
 - name: Verify application readiness
-  run: python3 scripts/verify_application.py "wc-pr:$GITHUB_SHA"
+  run: python3 -m scripts.infrastructure.verify_application "wc-pr:$GITHUB_SHA"
 ```
 
 The first command invokes the [Docker Hub helper](../../.github/scripts/docker_hub.py)
@@ -533,9 +533,8 @@ has a separate build context and a local packaging check. Shared PR tests
 check its recipe directly on Ubuntu, so a green PR alone cannot confirm
 that pytest runs inside the built QA image.
 
-The second command uses the stable [workflow launcher](../../scripts/verify_application.py).
-The [shared verifier](../../scripts/infrastructure/verify_application.py)
-starts that exact image using the base Compose definition
+The second command runs the [shared verifier](../../scripts/infrastructure/verify_application.py),
+which starts that exact image using the base Compose definition
 and the application verification overlay. It initializes a disposable shop
 with fresh storage and temporary credentials, activates the packaged plugins
 without downloading replacements, verifies readiness and cleans up the stack.
@@ -796,8 +795,7 @@ Splitting pipelines by intent because:
 ## 🏛️ Repository Architecture
 
 The [dashboard workflow](../../.github/workflows/dashboard-publisher.yml)
-still runs `python3 .github/portal/publish_reports.py`. Both Python commands
-under `.github/portal/` delegate to the [root reporting package](../../scripts/reporting/README.md).
+runs `python3 -m scripts.reporting.publisher.publish_reports` directly from the checkout root.
 Keep workflow policy in `.github/` and change report generation and styling
 in `scripts/reporting/`.
 
@@ -814,10 +812,6 @@ in `scripts/reporting/`.
 │   │   └── action.yml
 │   └── setup-woocommerce
 │       └── action.yml
-├── portal
-│   ├── __init__.py
-│   ├── generate_portal.py
-│   └── publish_reports.py
 ├── scripts
 │   ├── __init__.py
 │   ├── generate_codeowners.py
@@ -977,13 +971,12 @@ seeds baseline products. The reusable runner defaults `seed_ui_users` to
 with Customer A's saved billing and shipping addresses. API jobs can therefore
 use the setup action without customer credentials.
 
-Local Make runs both seeders. The original Bash commands forward to
-[scripts/data/](../../scripts/data/README.md), which documents how repeat
-runs affect existing accounts and products.
+Local Make runs both [seed scripts](../../scripts/data/README.md) directly.
+The guide explains which fields change when setup runs again.
 
 ### Local bootstrap sequence
 
-Make and the CI setup action call the same `scripts/setup.sh` launcher.
+Make and the CI setup action both run `scripts/infrastructure/setup.sh`.
 The [infrastructure scripts](../../scripts/infrastructure/README.md) own
 bootstrap and credential handling. Local Make pipes the generated values to
 the writer with Bash `pipefail`. CI captures the stream in the action.
@@ -998,7 +991,7 @@ make run
    │
    ├── make setup
    │      │
-   │      ├── scripts/setup.sh
+   │      ├── scripts/infrastructure/setup.sh
    │      │      ├── WordPress
    │      │      ├── WooCommerce
    │      │      ├── Cash on Delivery

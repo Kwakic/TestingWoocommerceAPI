@@ -17,9 +17,9 @@ from uuid import uuid4
 
 from EcommerceAPI.src.metadata.entity_metadata import ENTITY_METADATA
 from EcommerceAPI.src.utils.entity_discovery import extract_entity_from_nodeid
-from scripts.check_allure_sanitization import UnsafeReport, check_allure_results
-from scripts.staging_evidence import FIELDS
-from scripts.staging_validation import API_TIMEOUTS
+from scripts.staging.sanitization import UnsafeReport, check_allure_results
+from scripts.staging.evidence import FIELDS
+from scripts.staging.validation import API_TIMEOUTS
 
 SUITES = (*API_TIMEOUTS, "UI")
 STATUSES = {"PASS": "passed", "FAIL": "failed", "SKIP": "skipped", "ERROR": "broken"}

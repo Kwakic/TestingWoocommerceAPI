@@ -59,14 +59,13 @@ RUN apt-get update \
     && apt-get install -y --no-install-recommends bash git openssl \
     && rm -rf /var/lib/apt/lists/*
 
-# Preserve repository-relative imports and compatibility entry points.
+# Preserve repository-relative imports and executable modules.
 # Copy only the directories used by the runner. No source mount is required.
 COPY pytest.ini conftest.py .dockerignore ./
 COPY EcommerceAPI/ ./EcommerceAPI/
 COPY tests/ ./tests/
 COPY scripts/ ./scripts/
 COPY .github/scripts/ ./.github/scripts/
-COPY .github/portal/ ./.github/portal/
 COPY .github/workflows/ ./.github/workflows/
 COPY .github/actions/ ./.github/actions/
 COPY .github/CODEOWNERS ./.github/CODEOWNERS

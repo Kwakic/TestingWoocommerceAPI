@@ -15,7 +15,7 @@ from pathlib import Path
 import re
 from urllib.parse import unquote_plus
 
-from scripts.staging_validation import RUNTIME_IDENTITY, SECRETS
+from scripts.staging.validation import RUNTIME_IDENTITY, SECRETS
 
 
 class UnsafeReport(ValueError):

@@ -5,7 +5,7 @@ import json
 import os
 from pathlib import Path
 
-from scripts.staging_allure import approved_results
+from scripts.staging.allure_export import approved_results
 
 
 def upload_status(env: dict[str, str]) -> str:

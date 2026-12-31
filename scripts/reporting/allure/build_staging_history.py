@@ -13,9 +13,9 @@ from tempfile import TemporaryDirectory
 
 from scripts.reporting.allure import allure_results as publisher
 from scripts.reporting.allure import staging_history as policy
-from scripts.staging_allure import STATUSES
+from scripts.staging.allure_export import STATUSES
 from scripts.reporting.allure.staging_history import HistoryError, require
-from scripts.staging_validation import ROOT
+from scripts.staging.validation import ROOT
 from scripts.reporting.verification.verify_staging_artifacts import (
     MAX_BYTES,
     VerificationError,

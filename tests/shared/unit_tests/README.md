@@ -17,7 +17,7 @@ Choose the component whose behavior would need fixing if the assertion failed.
 | [configuration](configuration/) | Environment profiles, configuration precedence and credential destinations. |
 | [execution](execution/) | Checkout locks, metadata and summaries produced by a test execution. |
 | [ci](ci/) | PR impact analysis, required checks and ownership policy. |
-| [analysis](analysis/) | [Offline comparisons](../../../scripts/analysis/README.md), browser and parameter identity, command compatibility and exit codes. |
+| [analysis](analysis/) | [Offline comparisons](../../../scripts/analysis/README.md), browser and parameter identity, command arguments and exit codes. |
 | [infrastructure](infrastructure/) | [Stack and readiness commands](../../../scripts/infrastructure/README.md), isolated startup and teardown, credential handling, stack protection, URL recovery, QA runner packaging and Docker Hub behavior. |
 | [release](release/) | Application packaging, candidate publication and workflow requirements for readiness. |
 | [staging](staging/) | Candidate consumption, deployment, validation, teardown and production of approved evidence. |
@@ -43,7 +43,7 @@ in a future CI change. Put new CI policy tests in `ci/`.
 4. For repository files, import [ROOT](paths.py). It finds `pytest.ini`
    above the helper, so changing the working directory or test depth is safe.
 5. For analysis tests, patch the implementation in `scripts.analysis`.
-   Exercise the legacy launchers in a fresh process, as in the
+   Exercise module commands in a fresh process, as in the
    [entry point tests](analysis/test_analysis_entrypoints.py).
 
 ```python
@@ -54,24 +54,23 @@ workflow = ROOT / ".github/workflows/pr-validation.yml"
 
 ## Check a change
 
-For [baseline data](../../../scripts/data/README.md), test launcher and CI
+For [baseline data](../../../scripts/data/README.md), test Bash and CI
 behavior in [test_data_entrypoints.py](test_data_infrastructure/test_data_entrypoints.py).
 Add product and media scenarios in [test_seed_products.py](test_data_infrastructure/test_seed_products.py)
 and account scenarios in [test_seed_users.py](test_data_infrastructure/test_seed_users.py).
 Use [the simulated Docker helper](test_data_infrastructure/seeding.py) with
 synthetic values only. It records WP-CLI arguments in a temporary directory.
 
-For application readiness, put command compatibility checks in
+For application readiness, put command arguments checks in
 [test_readiness_entrypoints.py](infrastructure/test_readiness_entrypoints.py)
 and Docker lifecycle cases in [test_application_readiness.py](infrastructure/test_application_readiness.py).
 Test the digest handoff and evidence callback in
 [test_staging_deployment.py](staging/test_staging_deployment.py).
-Patch the name the caller uses. For example, patch `scripts.staging.packaged_store`
+Patch the name the caller uses. For example, patch `scripts.staging.deploy.packaged_store`
 for deployment tests because Staging imports that function directly.
 
 For Bash changes, use [the shell helpers](infrastructure/shell.py) to mirror
-both paths in a temporary checkout. Test launcher forwarding separately from
-implementation behavior. Use synthetic credentials and stand-ins for external
+the implementation in a temporary checkout. Use synthetic credentials and stand-ins for external
 commands. Never point a unit test at a developer's stack or credential files.
 
 The [QA packaging tests](infrastructure/test_qa_runner_packaging.py) check

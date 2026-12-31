@@ -41,12 +41,12 @@ def stub(path: Path, body: str) -> None:
 
 
 def checkout(tmp_path: Path) -> Path:
-    """Mirror only the launchers and implementations, never the developer's .env."""
+    """Mirror only the infrastructure scripts, never the developer's .env."""
     root = tmp_path / "QA checkout"
     (root / "scripts/infrastructure").mkdir(parents=True)
-    for folder in ("scripts", "scripts/infrastructure"):
-        for name in SCRIPTS:
-            shutil.copyfile(ROOT / folder / name, root / folder / name)
+    for name in SCRIPTS:
+        path = Path("scripts/infrastructure") / name
+        shutil.copyfile(ROOT / path, root / path)
     (root / "bin").mkdir()
     for tool in ("docker", "make", "curl"):
         stub(root / "bin" / tool, 'echo "Unexpected $0" >&2; exit 99')

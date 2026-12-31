@@ -5,7 +5,7 @@ one phase at a time. Follow the active phase first; the reference sections
 later in this document explain how to assess a complete release.
 
 > [!IMPORTANT]
-> **Phase 2C.4.3.3a — Reporting structure.** Check [command compatibility](#reporting-layout-acceptance)
+> **Phase 2C.4.3.3a — Reporting structure.** Check [reporting commands](#reporting-layout-acceptance)
 > and preserve the [combined rehearsal](#combined-site-acceptance).
 > Hosted Staging publication and a controlled hosted rejection remain open.
 
@@ -291,12 +291,12 @@ fixtures for GitHub and Java. The manual preview uses real Allure.
 ### Reporting layout acceptance
 
 - [ ] Follow the [reporting guide](../../scripts/reporting/README.md#verify-the-layout).
-      Compare the previous and current commands, required options and exit codes.
+      Check the documented module commands, required options and exit codes.
       Verification should return 0 for complete evidence, 2 for partial and 1 for corrupt.
-- [ ] Confirm the existing CI file command starts from a clean checkout and
-      portal generation loads the packaged stylesheet from any working directory.
+- [ ] Confirm the CI publisher starts from a clean checkout root and
+      portal generation loads the packaged stylesheet.
 - [ ] Confirm the shared PR selection still collects each moved test exactly once.
-      Check the release runner, export worker and workflow files have no changes.
+      Check the release runner, export worker and workflows use the same module paths.
 - [ ] Compare the generated homepage and CSS at the same time and with the
       same inputs. Keep the known [preview boundary](README_ALLURE.md#open-the-combined-preview)
       in mind when checking a newer Pages snapshot.
@@ -486,7 +486,7 @@ and review the branch history rather than switching with uncommitted changes.
 file list, the Phase 2B.1 implementation and documentation paths are:
 
 ```bash
-git add -- scripts/staging.py scripts/staging_validation.py scripts/staging_probe.py \
+git add -- scripts/staging/deploy.py scripts/staging/validation.py scripts/staging/probe.py \
   .github/workflows/continuous-delivery.yml \
   tests/shared/unit_tests/staging/test_staging_validation.py \
   README.md docs/ci/README_CONTINUOUS_DELIVERY.md \
@@ -671,7 +671,7 @@ pull or identity check fails, stop and investigate.
 **3. Run Phase 2B.1.**
 
 ```bash
-python scripts/staging.py "$image" --validate
+python -m scripts.staging.deploy "$image" --validate
 ```
 
 Expect the five runtime verification messages listed in Step D, teardown
@@ -737,7 +737,7 @@ only if you want to inspect a live copy of the deployment. Set `image` to a
 verified digest as described above, then run:
 
 ```bash
-python scripts/staging.py "$image" --hold
+python -m scripts.staging.deploy "$image" --hold
 ```
 
 Leave this terminal open. Copy the local project name printed after

@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
-# From checkout A run: bash scripts/check_parallel_stacks.sh ../checkout-b
+# From checkout A run: bash scripts/infrastructure/check_parallel_stacks.sh ../checkout-b
 # Run 'make up && make setup' in each checkout first. Use two idle, separately
 # configured stacks with distinct published ports and a working Docker daemon.
 # This runs real coupon tests against both sites at once. Each checkout keeps its
 # own test reports and running services. Use 'make down' in each owner when done.
 set -euo pipefail
-second=$(cd "${1:?Usage: bash scripts/check_parallel_stacks.sh ../second-checkout}" && pwd -P)
+second=$(cd "${1:?Usage: bash scripts/infrastructure/check_parallel_stacks.sh ../second-checkout}" && pwd -P)
 first=$(pwd -P)
 [[ $first != "$second" ]] || { echo "Choose two different checkouts." >&2; exit 2; }
 # Check that each stack is idle and rejects an attempt to target another project.

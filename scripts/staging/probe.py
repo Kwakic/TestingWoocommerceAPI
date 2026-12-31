@@ -18,7 +18,7 @@ from EcommerceAPI.src.configs.runtime_config import get_config
 from EcommerceAPI.src.integrations.woocommerce import check_rest_readiness
 from EcommerceAPI.src.metadata.entity_metadata import discover_framework_entities
 from EcommerceAPI.src.transports.httpx_sync import HttpxSyncTransport
-from scripts.staging_validation import SECRETS, validation_environment
+from scripts.staging.validation import SECRETS, validation_environment
 
 pytest_plugins = ("tests.ui.fixtures.browser", "EcommerceAPI.plugins.db_fixtures")
 

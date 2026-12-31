@@ -10,19 +10,13 @@ import json
 import os
 import re
 import subprocess
-import sys
 from contextlib import contextmanager
 from http.client import HTTPConnection
 from pathlib import Path
 
-# Direct execution in CD starts with scripts/ on the search path. Resolve
-# the checkout before importing the same modules used by pytest.
-if __name__ == "__main__" and not __package__:
-    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-
 from scripts.infrastructure.verify_application import ROOT, packaged_store
-from scripts.staging_evidence import Evidence
-from scripts.staging_validation import (
+from scripts.staging.evidence import Evidence
+from scripts.staging.validation import (
     API_TIMEOUTS,
     ValidationError,
     run_api_validation,
@@ -168,7 +162,7 @@ def main(argv=None):
             if destination:
                 # This boundary must never replace a release exception or exit code.
                 try:
-                    from scripts.staging_reporting import publish_local
+                    from scripts.staging.reporting import publish_local
 
                     status = publish_local(destination, evidence.data, runtime, cases)
                 except Exception:

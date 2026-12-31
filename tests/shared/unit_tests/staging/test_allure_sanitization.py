@@ -10,8 +10,8 @@ from urllib.parse import quote_plus
 
 import pytest
 
-from scripts import check_allure_sanitization as guard
-from scripts.staging_validation import RUNTIME_IDENTITY, SECRETS
+from scripts.staging import sanitization as guard
+from scripts.staging.validation import RUNTIME_IDENTITY, SECRETS
 
 pytestmark = [pytest.mark.shared, pytest.mark.unit, pytest.mark.pr]
 

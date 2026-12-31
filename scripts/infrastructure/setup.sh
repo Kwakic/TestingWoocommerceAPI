@@ -127,8 +127,8 @@ source "$(dirname "${BASH_SOURCE[0]}")/../../docker/dev/application/versions.env
 #     anything that captures this script's stdout
 #   - the final credentials block is written explicitly to fd 3
 #
-# Result: `bash scripts/setup.sh` still shows full progress as
-# before. `OUTPUT=$(bash scripts/setup.sh)` captures ONLY the generated
+# Result: `bash scripts/infrastructure/setup.sh` still shows full progress as
+# before. `OUTPUT=$(bash scripts/infrastructure/setup.sh)` captures ONLY the generated
 # credential lines — nothing else. No .env handling and no log-grepping
 # required by the caller.
 # ------------------------------------------------------------------
@@ -931,7 +931,7 @@ echo "════════════════════════�
 # Hand credentials back to the caller on the real stdout (fd 3).
 #
 # Local dev: Makefile's `setup` target pipes this into
-#            scripts/write_env_credentials.sh, which merges the
+#            scripts/infrastructure/write_env_credentials.sh, which merges the
 #            generated credentials into .env.
 #
 # CI: action.yml can capture the same machine-readable stream into

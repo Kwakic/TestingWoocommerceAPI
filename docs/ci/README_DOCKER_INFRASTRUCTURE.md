@@ -23,7 +23,7 @@ This document describes the Docker layer of the [TestingWoocommerceAPI](https://
         │                      │
         └──────────────┬───────┘
                        ▼
-                scripts/setup.sh
+                scripts/infrastructure/setup.sh
                        │
         ┌──────────────┼─────────────────┐
         │              │                 │
@@ -53,7 +53,7 @@ This document describes the Docker layer of the [TestingWoocommerceAPI](https://
 
 Local runs and GitHub Actions use the same Compose service design, but separate running instances.
 
-Ordinary local and CI pytest stacks execute the same `scripts/setup.sh` bootstrap, so WooCommerce
+Ordinary local and CI pytest stacks execute the same `scripts/infrastructure/setup.sh` bootstrap, so WooCommerce
 checkout configuration and local test-only WordPress policies are applied
 consistently in local development and CI.
 
@@ -105,7 +105,7 @@ The stack gives you a disposable, reproducible WordPress/WooCommerce instance to
 | `wordpress` | WordPress + WooCommerce plugin, exposed on `http://localhost:8080` by default (named stacks use their configured host port) |
 | `wpcli`  | WP-CLI — runs one-off commands (install WP, install/activate WooCommerce, generate API keys) |
 
-This is orchestrated by `docker-compose.wp.yml` at the repo root, and bootstrapped by `scripts/setup.sh`.
+This is orchestrated by `docker-compose.wp.yml` at the repo root, and bootstrapped by `scripts/infrastructure/setup.sh`.
 
 ### Test-only WordPress policies
 
@@ -200,10 +200,9 @@ docker/dev/application/      → independent application packaging context
   .dockerignore          → restricts application build inputs
 docker/shared/compose.application.yml → isolated packaged-application overlay
 docker/devops/environments/staging/compose.yml → Staging-only differences
-scripts/staging.py      → deploys, verifies and attempts cleanup of temporary Staging
+scripts/staging/deploy.py      → deploys, verifies and attempts cleanup of temporary Staging
 scripts/infrastructure/verify_application.py → shared packaged shop lifecycle and checks
-scripts/verify_application.py → compatibility command for PR and candidate builds
-scripts/setup.sh         → waits for containers, fixes permissions,
+scripts/infrastructure/setup.sh         → waits for containers, fixes permissions,
                             installs WordPress + WooCommerce, generates
                             API keys, generates WooCommerce credentials.
 write_env_credentials.sh → merges generated Docker REST and GraphQL credentials into `.env` only
@@ -225,9 +224,9 @@ MySQL remains a separate service, not part of either image.
 
 | Path | Application source | Provisioning |
 |---|---|---|
-| Ordinary local and CI pytest | Official WordPress image | Base Compose + `scripts/setup.sh` installs/configures plugins and test credentials. |
+| Ordinary local and CI pytest | Official WordPress image | Base Compose + `scripts/infrastructure/setup.sh` installs/configures plugins and test credentials. |
 | Application image verification (PR / CD Phase 1) | Custom packaged WooCommerce image | The [readiness verifier](../../scripts/infrastructure/README.md#packaged-application-readiness) combines base Compose and `docker/shared/compose.application.yml` to initialize a fresh store and activate already packaged components. |
-| Temporary Staging (CD Phase 2A) | Verified candidate pulled from GHCR by immutable digest | Shared base and packaged-application overlay + `docker/devops/environments/staging/compose.yml` + `scripts/staging.py`; fresh database, disposable WordPress storage, temporary credentials and random loopback ports. |
+| Temporary Staging (CD Phase 2A) | Verified candidate pulled from GHCR by immutable digest | Shared base and packaged-application overlay + `docker/devops/environments/staging/compose.yml` + `scripts/staging/deploy.py`; fresh database, disposable WordPress storage, temporary credentials and random loopback ports. |
 
 The application verification path deliberately avoids the ordinary `wp-data`
 bind mount: an old WordPress directory could hide the files in the newly built
@@ -272,7 +271,7 @@ Makefile
    ↓
 docker compose up -d
    ↓
-scripts/setup.sh
+scripts/infrastructure/setup.sh
    │
    ├── WordPress + WooCommerce
    ├── Cash on Delivery
@@ -372,7 +371,7 @@ At this point, the infrastructure is running, but WordPress and WooCommerce stil
 
 **3. Install and configure the application**
 
-Make and CI invoke `scripts/setup.sh`, which forwards to the
+Make and CI directly invoke the
 [bootstrap implementation](../../scripts/infrastructure/setup.sh).
 See [infrastructure scripts](../../scripts/infrastructure/README.md)
 for the lock, credential stream and recovery responsibilities.
@@ -409,7 +408,7 @@ MySQL + WordPress + WP-CLI
 Infrastructure is running
         |
         v
-scripts/setup.sh
+scripts/infrastructure/setup.sh
 Installs and configures WordPress + WooCommerce
         |
         v
@@ -433,7 +432,7 @@ On a fresh stack this prepares the Compose services; WP-CLI is used for one-off 
 - ❌ WooCommerce is not installed
 - ❌ No API keys exist
 
-### Step 2 — `scripts/setup.sh` provisions WooCommerce
+### Step 2 — `scripts/infrastructure/setup.sh` provisions WooCommerce
 
 The setup script is intentionally idempotent and can safely be executed multiple times.
 
@@ -865,7 +864,7 @@ Python Allure adapter still records results when enabled.
 | Inputs under `/app` | Why the runner needs them |
 |---|---|
 | `pytest.ini`, `conftest.py`, `EcommerceAPI/` and `tests/` | Keep discovery, fixtures, markers and test IDs aligned with the checkout. |
-| `scripts/`, `.github/scripts/` and `.github/portal/` | Keep reusable modules and their compatibility entry points together. |
+| `scripts/` and `.github/scripts/` | Include reusable packages and GitHub-specific scripts at their checkout paths. |
 | `.github/workflows/`, `.github/actions/` and `.github/CODEOWNERS` | Check CI configuration and ownership offline. |
 | `docker/dev/application/Dockerfile` and `docker/dev/application/versions.env` | Verify the application build inputs. |
 | `docker/devops/environments/staging/bootstrap.php` and `docs/ci/evidence/staging-run-11.json` | Read the Staging bootstrap script during a simulated setup and replay public evidence metadata. |

@@ -12,35 +12,12 @@ pytestmark = [pytest.mark.shared, pytest.mark.unit, pytest.mark.pr]
 
 
 @pytest.mark.parametrize("name", SEEDS)
-def test_launcher_preserves_caller_and_failure(tmp_path, name):
-    """Call from outside the checkout to catch accidental changes of directory."""
-    root = seed_checkout(tmp_path)
-    (root / "scripts/data" / name).write_text(
-        'printf "<%s>" "$@"\ncat\necho diagnostic >&2\ntouch invoked\nexit 7\n',
-        newline="\n",
-    )
-    result = run_bash(
-        tmp_path,
-        "-c",
-        'exec "$BASH" "$1" "a b" "" "*"',
-        "bash",
-        (root / "scripts" / name).as_posix(),
-        stdin="payload\n",
-    )
-    assert result.returncode == 7, result.stderr
-    assert result.stdout == "<a b><><*>payload\n"
-    assert result.stderr == "diagnostic\n"
-    assert (tmp_path / "invoked").exists()
-
-
-@pytest.mark.parametrize("name", SEEDS)
 def test_seed_syntax_and_line_endings(tmp_path, name):
     root = seed_checkout(tmp_path)
-    for folder in ("scripts", "scripts/data"):
-        path = f"{folder}/{name}"
-        assert b"\r" not in (root / path).read_bytes()
-        result = run_bash(root, "-n", path)
-        assert result.returncode == 0, result.stderr
+    path = f"scripts/data/{name}"
+    assert b"\r" not in (root / path).read_bytes()
+    result = run_bash(root, "-n", path)
+    assert result.returncode == 0, result.stderr
 
 
 def test_setup_action_seeds_products_before_optional_profiles():
@@ -54,11 +31,11 @@ def test_setup_action_seeds_products_before_optional_profiles():
 
     steps = load("actions/setup-woocommerce/action.yml")["runs"]["steps"]
     products, customers = [
-        step for step in steps if "bash scripts/seed_test_" in step.get("run", "")
+        step for step in steps if "bash scripts/data/seed_test_" in step.get("run", "")
     ]
-    assert products["run"].strip() == "bash scripts/seed_test_products.sh"
+    assert products["run"].strip() == "bash scripts/data/seed_test_products.sh"
     assert "if" not in products
-    assert "bash scripts/seed_test_users.sh" in customers["run"]
+    assert "bash scripts/data/seed_test_users.sh" in customers["run"]
     assert customers["if"] == "inputs.seed_ui_users == 'true'"
     runner = load("workflows/reusable-test-runner.yml")
     assert (

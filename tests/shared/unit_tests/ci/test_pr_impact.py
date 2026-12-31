@@ -23,31 +23,32 @@ def impact(monkeypatch):
     return import_module("pr_impact")
 
 
-@pytest.mark.parametrize("folder", ["scripts", "scripts/data"])
-@pytest.mark.parametrize("script", ["seed_test_products.sh", "seed_test_users.sh"])
-def test_seed_changes_require_full_validation(impact, folder, script):
-    """Baseline provisioning affects every entity using the shared setup action."""
-    result = impact.select([f"{folder}/{script}"], ENTRIES, ENTITY_METADATA)
-    assert result.mode == "full"
-    assert result.matrix["include"] == ENTRIES
-    assert result.application_required
-
-
-@pytest.mark.parametrize("folder", ["scripts", "scripts/infrastructure"])
 @pytest.mark.parametrize(
     "script",
     [
-        "check_parallel_stacks.sh",
-        "local_stack.sh",
-        "setup.sh",
-        "wordpress_urls.sh",
-        "write_env_credentials.sh",
-        "verify_application.py",
+        "data/seed_test_products.sh",
+        "data/seed_test_users.sh",
+        "infrastructure/check_parallel_stacks.sh",
+        "infrastructure/local_stack.sh",
+        "infrastructure/setup.sh",
+        "infrastructure/wordpress_urls.sh",
+        "infrastructure/write_env_credentials.sh",
+        "infrastructure/verify_application.py",
+        "staging/deploy.py",
+        "staging/validation.py",
+        "staging/suites.py",
+        "staging/ui.py",
+        "staging/evidence.py",
+        "staging/probe.py",
+        "staging/allure_export.py",
+        "staging/reporting.py",
+        "staging/upload.py",
+        "staging/sanitization.py",
     ],
 )
-def test_infrastructure_changes_require_full_validation(impact, folder, script):
-    """A launcher change can affect every entity just like its implementation."""
-    result = impact.select([f"{folder}/{script}"], ENTRIES, ENTITY_METADATA)
+def test_shared_scripts_require_full_validation(impact, script):
+    """Shared environment and release changes must keep every entity selected."""
+    result = impact.select([f"scripts/{script}"], ENTRIES, ENTITY_METADATA)
     assert result.mode == "full"
     assert result.matrix["include"] == ENTRIES
     assert result.application_required
@@ -145,8 +146,8 @@ def test_shared_unit_changes_keep_full_coverage_without_image_build(impact, rela
         (["docker/dev/application/Dockerfile"], True),
         (["docker/dev/application/versions.env", "README.md"], True),
         (["docker-compose.wp.yml"], True),
-        (["scripts/setup.sh"], True),
-        (["scripts/verify_application.py"], True),
+        (["scripts/infrastructure/setup.sh"], True),
+        (["scripts/infrastructure/verify_application.py"], True),
         ([".github/workflows/continuous-delivery.yml"], True),
         (["new-packaging-input"], True),
         ([], True),
@@ -161,7 +162,9 @@ def test_shared_unit_changes_keep_full_coverage_without_image_build(impact, rela
             ["scripts/reporting/publisher/publisher_site.py"], True, id="reporting-code"
         ),
         pytest.param(
-            [".github/portal/publish_reports.py"], True, id="workflow-launcher"
+            ["scripts/reporting/publisher/publish_reports.py"],
+            True,
+            id="workflow-publisher",
         ),
         pytest.param(
             ["tests/shared/unit_tests/reporting/test_publisher_site.py"],

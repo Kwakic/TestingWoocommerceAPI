@@ -11,11 +11,11 @@ from unittest.mock import MagicMock, Mock
 import pytest
 import yaml
 
-from scripts import staging
-from scripts import staging_probe as probe
-from scripts import staging_api as api
-from scripts import staging_ui as ui
-from scripts import staging_validation as runner
+from scripts.staging import deploy as staging
+from scripts.staging import probe
+from scripts.staging import suites as api
+from scripts.staging import ui
+from scripts.staging import validation as runner
 
 pytestmark = [pytest.mark.shared, pytest.mark.unit, pytest.mark.pr]
 ORIGIN = "http://127.0.0.1:49153"
@@ -106,7 +106,7 @@ def test_only_deployment_environment_reaches_pytest(runtime, monkeypatch, capsys
     runner.run_validation(dict(runtime, DB_SOCKET="unexpected"))
     command = child.call_args.args[0]
     env = child.call_args.kwargs["env"]
-    assert command[-1] == "scripts/staging_probe.py"
+    assert command[-1] == "scripts/staging/probe.py"
     assert child.call_args.kwargs["cwd"] == runner.ROOT
     assert runtime.items() <= env.items()
     assert not set(forbidden).intersection(env)
@@ -180,7 +180,8 @@ def test_workflow_uses_the_validated_digest_and_single_runtime():
     assert "playwright install --with-deps chromium" in steps[index - 1]["run"]
     assert "steps.pull.outputs.image" in steps[index]["env"]["STAGING_IMAGE"]
     assert (
-        steps[index]["run"] == 'python scripts/staging.py "$STAGING_IMAGE" --release '
+        steps[index]["run"]
+        == 'python -m scripts.staging.deploy "$STAGING_IMAGE" --release '
         '--evidence-dir "$RUNNER_TEMP/staging-evidence" '
         '--allure-export-dir "$RUNNER_TEMP/staging-allure"'
     )
@@ -312,7 +313,7 @@ def test_real_pytest_hooks_separate_assertions_from_errors(
     )
     script = """
 import pytest, sys
-from scripts.staging_api import SuiteEvidence
+from scripts.staging.suites import SuiteEvidence
 evidence = SuiteEvidence("Contract", ["example"])
 code = pytest.main(["--noconftest", "--tb=no", "-q", sys.argv[1]], plugins=[evidence])
 assert len(evidence.selected) == 2 and len(evidence.skipped) == 1

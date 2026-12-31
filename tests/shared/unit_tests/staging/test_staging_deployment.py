@@ -11,7 +11,7 @@ from unittest.mock import Mock
 import pytest
 import yaml
 
-from scripts import staging
+from scripts.staging import deploy as staging
 from scripts.infrastructure import verify_application as verify
 from tests.shared.unit_tests.paths import ROOT
 
@@ -22,11 +22,11 @@ IMAGE = "ghcr.io/example/shop-rc@" + DIGEST
 VERSIONS = {"WORDPRESS_VERSION": "6.8.3"}
 
 
-def test_direct_staging_launcher_imports_from_outside_checkout(tmp_path):
-    """Exercise direct script imports without installed packages or starting a stack."""
+def test_staging_module_imports_without_project_installation():
+    """Exercise workflow imports without installed packages or starting a stack."""
     result = subprocess.run(
-        [sys.executable, "-E", "-S", ROOT / "scripts/staging.py", "--help"],
-        cwd=tmp_path,
+        [sys.executable, "-E", "-S", "-m", "scripts.staging.deploy", "--help"],
+        cwd=ROOT,
         capture_output=True,
         text=True,
         timeout=15,

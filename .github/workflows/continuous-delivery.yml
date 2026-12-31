@@ -90,7 +90,7 @@ jobs:
       # GraphQL and served-file integrity.
       # Attempt cleanup of the temporary environment on completion.
       - name: Verify application readiness
-        run: python3 scripts/verify_application.py "wc-candidate:$GITHUB_SHA"
+        run: python3 -m scripts.infrastructure.verify_application "wc-candidate:$GITHUB_SHA"
 
       # ------------------------------------------------------
       # 4. PUBLISH VERIFIED RELEASE CANDIDATE
@@ -182,7 +182,7 @@ jobs:
         env:
           CANDIDATE_ATTEMPT: ${{ needs.candidate.outputs.attempt }}
           STAGING_IMAGE: ${{ steps.pull.outputs.image }}
-        run: python scripts/staging.py "$STAGING_IMAGE" --release --evidence-dir "$RUNNER_TEMP/staging-evidence" --allure-export-dir "$RUNNER_TEMP/staging-allure"
+        run: python -m scripts.staging.deploy "$STAGING_IMAGE" --release --evidence-dir "$RUNNER_TEMP/staging-evidence" --allure-export-dir "$RUNNER_TEMP/staging-allure"
 
       # Only the parent runner's allowlisted files may leave this machine.
       - name: Save Staging release evidence
@@ -209,7 +209,7 @@ jobs:
           STAGING_IMAGE: ${{ steps.pull.outputs.image }}
           VALIDATION_OUTCOME: ${{ steps.validation.outcome }}
           APPROVAL_SHA256: ${{ steps.validation.outputs.approval_sha256 }}
-        run: python -m scripts.staging_upload
+        run: python -m scripts.staging.upload
 
       - name: Save approved Staging Allure results
         id: allure_upload

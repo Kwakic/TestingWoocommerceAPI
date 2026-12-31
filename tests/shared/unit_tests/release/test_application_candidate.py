@@ -147,7 +147,10 @@ def test_candidate_workflow_is_main_only_and_checks_before_publishing():
         "github.event.repository.visibility"
         in job["steps"][-2]["env"]["SOURCE_VISIBILITY"]
     )
-    assert "verify_application.py" in commands[1]
+    assert (
+        commands[1]
+        == 'python3 -m scripts.infrastructure.verify_application "wc-candidate:$GITHUB_SHA"'
+    )
     assert "publish_candidate.py" in commands[2]
     assert job["steps"][-2]["env"]["GH_TOKEN"] == "${{ github.token }}"
     assert all("continue-on-error" not in step for step in job["steps"])

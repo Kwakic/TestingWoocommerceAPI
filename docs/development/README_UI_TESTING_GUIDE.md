@@ -833,7 +833,7 @@ alone should not be assumed to remove every related record.
 ## Bootstrap and application configuration
 
 The [bootstrap implementation](../../scripts/infrastructure/setup.sh) called
-by `scripts/setup.sh` configures WooCommerce capabilities and local test policies
+by `scripts/infrastructure/setup.sh` configures WooCommerce capabilities and local test policies
 required by the environment. It enables Cash on Delivery for checkout and
 creates a local-only must-use plugin that disables WordPress's 15-second
 comment flood limit. That policy lets valid parallel review tests share the

@@ -1,6 +1,6 @@
 """Staging-only pytest selection and completion checks for one release suite.
 
-Invoked in a separate process by staging_validation after the runtime probe.
+Invoked in a separate process by the Staging validation module after the runtime probe.
 Ordinary pytest sessions never register this plugin. Optional private case
 observations share the mandatory status decision. Never emit raw parameters.
 """
@@ -13,7 +13,7 @@ import pytest
 
 from EcommerceAPI.plugins.cleanup_reporting import cleanup_failure_count
 from EcommerceAPI.src.metadata.entity_metadata import discover_framework_entities
-from scripts.staging_validation import validation_environment
+from scripts.staging.validation import validation_environment
 
 
 def suite_for(scope: str, markers: set[str]) -> str | None:
@@ -115,7 +115,7 @@ class SuiteEvidence:
 
     def _save_observations(self, outcomes):
         """Write once after mandatory output, with a separate digest on captured stdout."""
-        from scripts.staging_allure import Case, encode_suite
+        from scripts.staging.allure_export import Case, encode_suite
 
         cases = []
         for node, status in outcomes:
@@ -197,7 +197,7 @@ def main(suite: str) -> int:
     if not entities or suite not in {"Smoke", "Contract", "Integration", "UI"}:
         return 2
     if suite == "UI":
-        from scripts.staging_ui import BrowserEvidence, browser_args
+        from scripts.staging.ui import BrowserEvidence, browser_args
 
         evidence = BrowserEvidence()
         targets = browser_args()

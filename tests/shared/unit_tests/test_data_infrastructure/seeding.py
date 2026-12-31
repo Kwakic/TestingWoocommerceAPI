@@ -15,8 +15,8 @@ def seed_checkout(tmp_path):
     root = tmp_path / "Seed checkout"
     (root / "scripts/data").mkdir(parents=True)
     for name in SEEDS:
-        for folder in ("scripts", "scripts/data"):
-            shutil.copyfile(ROOT / folder / name, root / folder / name)
+        path = Path("scripts/data") / name
+        shutil.copyfile(ROOT / path, root / path)
     shutil.copytree(ROOT / IMAGES, root / IMAGES)
     (root / "bin").mkdir()
     (root / ".env").write_text("UNTOUCHED=1\n")
@@ -51,7 +51,7 @@ echo "$*" >> calls
         'if [[ -n "$3" ]]; then export "$3="; fi; export WP_PORT="$1"; exec "$BASH" "$2"',
         "bash",
         port,
-        f"scripts/{name}",
+        f"scripts/data/{name}",
         empty,
     )
     assert (root / ".env").read_text() == "UNTOUCHED=1\n"

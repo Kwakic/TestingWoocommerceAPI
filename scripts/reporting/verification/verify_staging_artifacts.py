@@ -20,9 +20,9 @@ from zipfile import ZIP_DEFLATED, ZIP_STORED, ZipFile
 
 import yaml
 
-from scripts import staging_allure as allure
-from scripts.staging_evidence import Evidence, FIELDS
-from scripts.staging_validation import ROOT
+from scripts.staging import allure_export as allure
+from scripts.staging.evidence import Evidence, FIELDS
+from scripts.staging.validation import ROOT
 
 # These are small, flat text-only artifacts. Bound compressed and expanded
 # bytes separately. No member name is ever used as a filesystem destination.

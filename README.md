@@ -165,9 +165,7 @@ The application has two distinct build stages:
 **Before merge:** the conditional **Application image** job in
 [`pr-validation.yml`](./.github/workflows/pr-validation.yml) builds a real Docker
 image after the early checks pass. The
-[workflow launcher](./scripts/verify_application.py) calls the
-[shared readiness verifier](./scripts/infrastructure/verify_application.py).
-The verifier starts the image in an isolated Docker Compose stack with fresh
+[shared readiness verifier](./scripts/infrastructure/verify_application.py) starts the image in an isolated Docker Compose stack with fresh
 MySQL state. It checks startup, packaged component versions and activation,
 REST and GraphQL readiness, and the integrity of the served application files.
 It attempts to remove the temporary infrastructure on success or failure.

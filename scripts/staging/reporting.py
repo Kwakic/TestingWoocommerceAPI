@@ -14,8 +14,8 @@ import subprocess
 import sys
 from tempfile import TemporaryDirectory
 
-from scripts import staging_allure as allure
-from scripts.staging_validation import ROOT, validation_environment
+from scripts.staging import allure_export as allure
+from scripts.staging.validation import ROOT, validation_environment
 
 EXPORT_TIMEOUT = 60
 MAX_BYTES = 4 * 1024 * 1024
@@ -87,7 +87,7 @@ def _run_worker(workspace, evidence, cases, number, runtime):
         }
     ).encode()
     subprocess.run(
-        [sys.executable, "-m", "scripts.staging_reporting"],
+        [sys.executable, "-m", "scripts.staging.reporting"],
         cwd=ROOT,
         env=env,
         input=payload,
