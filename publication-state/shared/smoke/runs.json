@@ -1,25 +1,6 @@
 {
-  "floor": 321,
+  "floor": 322,
   "runs": [
-    {
-      "commit": "7da1acef518db402210e4f2acc70b37f70fd33b5",
-      "source_run_id": "47326660468",
-      "run_number": 322,
-      "source_attempt": 1,
-      "published_at": "2026-12-04T11:40:47+00:00",
-      "artifacts": [
-        {
-          "id": 15835209921,
-          "name": "shared-smoke-allure-results",
-          "digest": "sha256:081d8b3ab1bbdd8ce9ecc92ac3576a3e37ad3068933356e3defaa507c62394a4",
-          "created_at": "2026-12-04T11:38:49Z",
-          "expired": false,
-          "job_id": 145019433988,
-          "source_attempt": 1,
-          "requires_source_record": true
-        }
-      ]
-    },
     {
       "commit": "0f7f3a608bc513f46351cdaad67e13ab88f7ceec",
       "source_run_id": "48040020957",
@@ -376,6 +357,25 @@
           "created_at": "2026-12-30T23:45:08Z",
           "expired": false,
           "job_id": 163652626563,
+          "source_attempt": 1,
+          "requires_source_record": true
+        }
+      ]
+    },
+    {
+      "commit": "b49c800f04210e9cde64a7f915f12adc63f8c1a0",
+      "source_run_id": "52945481031",
+      "run_number": 342,
+      "source_attempt": 1,
+      "published_at": "2026-12-31T10:14:57+00:00",
+      "artifacts": [
+        {
+          "id": 18322445661,
+          "name": "shared-smoke-allure-results",
+          "digest": "sha256:16db22157b97d9a9e091eb434a559ad8b16dbb3be5043201b446994d2dde99b4",
+          "created_at": "2026-12-31T10:12:59Z",
+          "expired": false,
+          "job_id": 163921897604,
           "source_attempt": 1,
           "requires_source_record": true
         }
