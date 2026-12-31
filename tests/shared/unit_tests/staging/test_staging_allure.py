@@ -12,9 +12,9 @@ from unittest.mock import Mock
 import pytest
 import yaml
 
-from scripts import compare_staging_rehearsals as rehearsals
 from scripts import staging_allure as report
 from scripts import staging_reporting, staging_upload
+from scripts.analysis import compare_staging_rehearsals as rehearsals
 from scripts.staging_evidence import Evidence
 from scripts.staging_validation import RUNTIME_IDENTITY, SECRETS
 from tests.shared.unit_tests.paths import ROOT

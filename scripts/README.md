@@ -8,10 +8,18 @@ repository root with the project virtual environment active.
 | Check downloaded evidence, build Allure history or assemble a site | [Reporting packages and commands](reporting/README.md) |
 | Deploy, validate and clean up temporary Staging | [Staging runner](staging.py), [validation](staging_validation.py), `staging_api.py`, `staging_ui.py` and `staging_probe.py` |
 | Record evidence and approve a release export | [Evidence](staging_evidence.py), [reporting worker](staging_reporting.py), [exporter](staging_allure.py), [credential check](check_allure_sanitization.py) and [upload checks](staging_upload.py) |
-| Compare coverage or release rehearsals | [Selection comparison](compare_selection.py) and [rehearsal comparison](compare_staging_rehearsals.py) |
+| Compare coverage or release rehearsals | [Offline analysis commands](analysis/README.md) |
 | Set up a local stack or seed data | [Stack lifecycle](local_stack.sh), `setup.sh`, `check_parallel_stacks.sh`, `wordpress_urls.sh`, `write_env_credentials.sh` and `seed_test_*.sh` |
 | Verify the packaged application | [Application verification](verify_application.py) |
 | Change GitHub job selection or required checks | [CI architecture](../docs/ci/README_CI_ARCHITECTURE.md) and `.github/scripts/` |
+
+## Where to change a comparison
+
+Put offline comparisons in [analysis/](analysis/). Use
+`python -m scripts.analysis.compare_selection` for coverage and
+`python -m scripts.analysis.compare_staging_rehearsals` for saved evidence.
+The two root `compare_*.py` launchers preserve existing commands. Import
+the modules in `scripts.analysis` when calling or testing the implementation.
 
 ## Why some reporting files stay here
 

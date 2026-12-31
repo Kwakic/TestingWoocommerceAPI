@@ -952,12 +952,12 @@ project's development dependencies. Docker and browser binaries are unnecessary.
 
 ```bash
 source .venv/Scripts/activate
-python -m scripts.compare_selection
+python -m scripts.analysis.compare_selection
 # Optional list of differences within each suite
-python -m scripts.compare_selection --details
+python -m scripts.analysis.compare_selection --details
 ```
 
-The [comparison](../../scripts/compare_selection.py) checks the modeled
+The [comparison](../../scripts/analysis/compare_selection.py) checks the modeled
 workflow inputs, then uses pytest collection hooks to read items after
 directory markers and parameters have been applied. It collects the test tree
 once with the three Playwright browser options. It runs no test bodies.
