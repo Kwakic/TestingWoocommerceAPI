@@ -1,7 +1,7 @@
 # Local and CI infrastructure scripts
 
-Work here when changing the shell code that prepares a WooCommerce environment,
-protects a checkout or recovers its URLs. Use **Make from the checkout root**
+Work here when changing how a WooCommerce environment starts, how a checkout
+is protected or how a packaged image is verified. Use **Make from the checkout root**
 for everyday operations. The [Docker infrastructure guide](../../docs/ci/README_DOCKER_INFRASTRUCTURE.md)
 covers stack configuration, managed and reuse modes, and teardown.
 
@@ -9,6 +9,7 @@ covers stack configuration, managed and reuse modes, and teardown.
 
 | Implementation | Normal caller | What it owns |
 |---|---|---|
+| [verify_application.py](verify_application.py) | PR, candidate build and temporary Staging | Starts a disposable shop from an existing image, checks readiness and removes the project. |
 | [local_stack.sh](local_stack.sh) | Make lifecycle targets | Named stack configuration in a fresh checkout, port and ownership checks, execution lock, and named QA runner selection. |
 | [setup.sh](setup.sh) | `make setup` and the [WooCommerce action](../../.github/actions/setup-woocommerce/action.yml) | WordPress, plugins, test policies and generated credentials. Reads the [application version manifest](../../docker/dev/application/versions.env). |
 | [write_env_credentials.sh](write_env_credentials.sh) | Local setup pipeline | Merges generated values into the existing Docker `.env`. Leaves `.env.wamp` alone. |
@@ -16,11 +17,38 @@ covers stack configuration, managed and reuse modes, and teardown.
 | [check_parallel_stacks.sh](check_parallel_stacks.sh) | Developer with two provisioned, idle checkouts | Checks different MySQL identities, runs real coupon tests concurrently in reuse mode and checks both identities again. |
 
 Keep product and user provisioning in the existing `scripts/seed_test_*.sh`
-scripts. [Packaged application readiness](../verify_application.py) has its own
-deployment lifecycle. The ordinary setup script installs components and must
-never repair a release candidate.
+scripts. The ordinary setup script installs components and must never repair
+a release candidate.
 
-## Why the original paths still exist
+## Packaged application readiness
+
+From the checkout root, use the first command to inspect the arguments.
+The second requires Docker Compose and an [already built image](../../docs/ci/README_CONTINUOUS_DELIVERY.md#what-the-startup-check-does).
+
+```bash
+python -m scripts.infrastructure.verify_application --help
+python -m scripts.infrastructure.verify_application wc-local:check
+```
+
+The [compatibility launcher](../verify_application.py) keeps both
+`python scripts/verify_application.py IMAGE` and `python -m scripts.verify_application IMAGE`
+working. Import Python helpers from `scripts.infrastructure.verify_application`.
+The module locates `versions.env` and Compose files from its own location.
+
+| Caller | How it uses `packaged_store()` |
+|---|---|
+| Local check, PR or candidate build | `verify()` opens a temporary `wc-check-*` shop, checks the packaged files, active components, REST and GraphQL, then exits. |
+| [Staging](../staging.py) | `deploy()` passes a previously pulled image digest with `staging=True`. The `wc-staging-*` shop stays open for bootstrap, authentication and validation. |
+
+Each invocation requests temporary loopback ports and fresh storage. The
+verifier checks the Compose configuration before starting services. Once it
+attempts startup, it runs `down --volumes` for that project even if validation
+fails. Only successful teardown calls the optional `on_removed` callback used
+by Staging evidence. A failed check or teardown makes the command fail.
+If cleanup fails, match the printed project name against `docker compose ls -a`
+before investigating. Leave other checkouts and their volumes alone.
+
+## Why the original shell paths still exist
 
 Make, CI and existing runbooks can keep calling `bash scripts/<name>.sh`.
 Each file launches its counterpart here with `exec` and `"$@"`. That preserves

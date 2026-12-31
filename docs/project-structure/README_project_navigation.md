@@ -312,7 +312,7 @@ rather than duplicating them.
 - **Upgrade or package application components?** → Review `docker/dev/application/versions.env`, `package.sh` and `Dockerfile`.
 - **Change the test runner image?** → Edit `docker/qa/Dockerfile` and review the root `.dockerignore`.
 - **Change services used across environments?** → Review `docker/shared/compose.wp.yml` and its consumers.
-- **Change isolated packaged-application verification?** → Review `docker/shared/compose.application.yml` and `scripts/verify_application.py`.
+- **Change isolated packaged-application verification?** → Review `docker/shared/compose.application.yml` and [the shared verifier](../../scripts/infrastructure/verify_application.py). Its lifecycle also serves Staging.
 - **Change Staging-specific settings or lifecycle?** → Review `docker/devops/environments/staging/compose.yml` and `scripts/staging.py`. Do not change the ordinary local bootstrap to provision Staging.
 - **Check QA access to the deployed shop?** → Follow the [Staging runtime check](../ci/README_CONTINUOUS_DELIVERY.md#staging-runtime-check). QA owns the probe and runner. DevOps owns the deployment and teardown.
 
@@ -426,10 +426,12 @@ scripts/
 │   ├── compare_selection.py          ← Compare coverage and check Staging parameter IDs offline
 │   └── compare_staging_rehearsals.py ← Compare three mandatory reports and two checked exports
 ├── infrastructure
+│   ├── __init__.py
 │   ├── README.md
 │   ├── check_parallel_stacks.sh      ← Parallel stack isolation checks
 │   ├── local_stack.sh                ← Stack configuration, ownership and locking
 │   ├── setup.sh                      ← Ordinary WordPress/WooCommerce bootstrap
+│   ├── verify_application.py         ← Packaged image readiness and temporary shop lifecycle
 │   ├── wordpress_urls.sh             ← WordPress URL handling and recovery
 │   └── write_env_credentials.sh      ← Merge generated credentials into Docker .env
 ├── reporting
@@ -457,7 +459,7 @@ scripts/
 ├── staging_ui.py                     ← Required Chromium journeys and Staging browser isolation
 ├── staging_probe.py                  ← Read-only pytest checks for the four QA clients
 ├── staging_validation.py             ← Validate runtime settings and handle pytest outcomes
-├── verify_application.py             ← Packaged application startup and integrity verification
+├── verify_application.py             ← Compatibility launcher for PR and candidate builds
 ├── verify_staging_artifacts.py       ← Compatibility launcher
 ├── build_staging_history.py          ← Compatibility launcher
 ├── preview_publisher_site.py         ← Compatibility launcher
@@ -469,7 +471,7 @@ scripts/
 ### 📝 When to Edit
 
 - Put offline comparisons in [scripts/analysis/](../../scripts/analysis/README.md) and their tests in [unit_tests/analysis/](../../tests/shared/unit_tests/analysis/).
-- Change setup, locking and recovery in [scripts/infrastructure/](../../scripts/infrastructure/README.md). Test the Bash behavior in [unit_tests/infrastructure/](../../tests/shared/unit_tests/infrastructure/).
+- Change setup, locking, recovery and packaged image readiness in [scripts/infrastructure/](../../scripts/infrastructure/README.md). Test the shared lifecycle and commands in [unit_tests/infrastructure/](../../tests/shared/unit_tests/infrastructure/). Test release-specific deployment and evidence in [unit_tests/staging/](../../tests/shared/unit_tests/staging/).
 - Put post-run reporting changes in the matching `scripts/reporting/` package. Keep release-time export changes with the Staging worker.
 
 ---
@@ -570,7 +572,7 @@ for examples and selection guidance.
 ```
 📍 Workspace:
    └── docker/dev/application/                  ← Package the application
-   └── scripts/verify_application.py             ← Verify packaged image
+   └── scripts/infrastructure/verify_application.py  ← Verify packaged image
 
 📖 Read:
    └── docs/ci/README_CONTINUOUS_DELIVERY.md
@@ -863,10 +865,12 @@ TestEcommerceAPI
 │   │   ├── compare_selection.py
 │   │   └── compare_staging_rehearsals.py
 │   ├── infrastructure
+│   │   ├── __init__.py
 │   │   ├── README.md
 │   │   ├── check_parallel_stacks.sh
 │   │   ├── local_stack.sh
 │   │   ├── setup.sh
+│   │   ├── verify_application.py
 │   │   ├── wordpress_urls.sh
 │   │   └── write_env_credentials.sh
 │   ├── reporting
@@ -1049,10 +1053,12 @@ TestEcommerceAPI
 │   │   │   ├── infrastructure
 │   │   │   │   ├── __init__.py
 │   │   │   │   ├── shell.py
+│   │   │   │   ├── test_application_readiness.py
 │   │   │   │   ├── test_credential_writer.py
 │   │   │   │   ├── test_docker_hub.py
 │   │   │   │   ├── test_infrastructure_entrypoints.py
 │   │   │   │   ├── test_qa_runner_packaging.py
+│   │   │   │   ├── test_readiness_entrypoints.py
 │   │   │   │   ├── test_stack_lifecycle.py
 │   │   │   │   └── test_wordpress_url_recovery.py
 │   │   │   ├── release

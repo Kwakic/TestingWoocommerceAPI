@@ -224,7 +224,7 @@ quality-gate results block a merge.
 | --- | --- | --- |
 | Change-impact analysis | Changed paths and entity/application selection; no pytest | Mandatory input to `PR Quality Gate` |
 | Static checks | All tracked files via `ci_static_checks.py` | Mandatory input to `PR Quality Gate` |
-| Application image | Docker build and `verify_application.py`; no pytest marker | Mandatory when packaging is selected |
+| Application image | Docker build and [application readiness](../../scripts/infrastructure/README.md#packaged-application-readiness) run independently of pytest markers | Mandatory when packaging is selected |
 | Shared Contract | Shared tests marked `contract and pr` | Mandatory after Shared Smoke |
 | Unit | Shared tests marked `unit and pr`; no WooCommerce setup | Mandatory input to `PR Quality Gate` |
 | Preflight | Shared tests marked `preflight and pr`; no WooCommerce setup; runs independently of Unit | Mandatory input to `PR Quality Gate` |
@@ -268,7 +268,7 @@ From the repository root with Docker Desktop running (Git Bash):
 
 ```bash
 docker build --platform linux/amd64 --tag wc-local:check docker/dev/application
-python scripts/verify_application.py wc-local:check
+python -m scripts.infrastructure.verify_application wc-local:check
 ```
 
 This is independent of the ordinary local `make run` stack. For the actual

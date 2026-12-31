@@ -1,7 +1,6 @@
 """Offline tests for the deployment-to-QA boundary. Never contact a real shop."""
 
 from contextlib import contextmanager
-from importlib import import_module
 import subprocess
 import sys
 from subprocess import CompletedProcess, TimeoutExpired
@@ -12,6 +11,7 @@ from unittest.mock import MagicMock, Mock
 import pytest
 import yaml
 
+from scripts import staging
 from scripts import staging_probe as probe
 from scripts import staging_api as api
 from scripts import staging_ui as ui
@@ -138,8 +138,6 @@ def test_subprocess_failures_are_sanitized(runtime, monkeypatch, error):
 
 @pytest.mark.parametrize("mode", ["default", "hold", "validate", "failed"])
 def test_single_deployment_owns_teardown(runtime, monkeypatch, mode):
-    monkeypatch.syspath_prepend(str(runner.ROOT / "scripts"))
-    staging = import_module("staging")
     monkeypatch.delenv("GITHUB_ACTIONS", raising=False)
     events = []
 
@@ -367,8 +365,6 @@ def test_missing_or_untrustworthy_api_summary(runtime, monkeypatch, code, counts
 def test_release_mode_probes_before_suites_and_always_tears_down(
     runtime, monkeypatch, mode, fail_at
 ):
-    monkeypatch.syspath_prepend(str(runner.ROOT / "scripts"))
-    staging = import_module("staging")
     events = []
 
     @contextmanager

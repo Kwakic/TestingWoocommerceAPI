@@ -11,6 +11,8 @@ from unittest.mock import Mock
 import pytest
 import yaml
 
+from scripts import staging
+from scripts.infrastructure import verify_application as verify
 from tests.shared.unit_tests.paths import ROOT
 
 pytestmark = [pytest.mark.shared, pytest.mark.unit, pytest.mark.pr]
@@ -166,23 +168,55 @@ def test_staging_workflow_consumes_same_run():
     ]
 
 
-@pytest.fixture
-def staging(monkeypatch):
-    """Load the host-side lifecycle entry point without invoking Compose."""
-    monkeypatch.syspath_prepend(str(ROOT / "scripts"))
-    return import_module("staging")
+def test_staging_uses_shared_readiness():
+    """Staging must consume the same lifecycle and bootstrap file as the checkout."""
+    assert staging.packaged_store is verify.packaged_store
+    assert (
+        staging.BOOTSTRAP == ROOT / "docker/devops/environments/staging/bootstrap.php"
+    )
 
 
 @pytest.mark.parametrize(
     "image", ["shop:latest", IMAGE[:-1], "docker.io/example/shop@" + DIGEST]
 )
-def test_stage_refuses_tags_and_unknown_sources(staging, image):
+def test_stage_refuses_tags_and_unknown_sources(image):
     with pytest.raises(ValueError, match="digest"):
         with staging.deploy(image):
             pytest.fail("untrusted image reached deployment")
 
 
-def test_bootstrap_failure_releases_stack(staging, monkeypatch):
+def test_staging_hands_digest_and_cleanup_observer_to_readiness(monkeypatch, capsys):
+    """Keep the original image, configure the shop and record cleanup on exit."""
+    credentials = {
+        "WC_KEY": "synthetic-key",
+        "WC_SECRET": "synthetic-secret",
+        "WP_ADMIN_APP_PASSWORD": "synthetic-password",
+    }
+    wp = Mock(return_value=json.dumps(credentials))
+    access = Mock()
+    evidence = Mock()
+
+    @contextmanager
+    def stack(image, *, staging, on_removed):
+        assert image == IMAGE and staging is True
+        yield wp, {"WP_PORT": "39001"}
+        on_removed()
+
+    monkeypatch.setattr(staging, "packaged_store", stack)
+    monkeypatch.setattr(staging, "check_access", access)
+    with staging.deploy(IMAGE, evidence=evidence) as runtime:
+        wp.assert_called_once_with(
+            "eval-file", "-", stdin=staging.BOOTSTRAP.read_text(encoding="utf-8")
+        )
+        assert runtime == {"WP_PORT": "39001", **credentials}
+        access.assert_called_once_with(runtime)
+        evidence.removed.assert_not_called()
+    evidence.removed.assert_called_once_with()
+    output = capsys.readouterr()
+    assert all(value not in output.out + output.err for value in credentials.values())
+
+
+def test_bootstrap_failure_releases_stack(monkeypatch):
     events = []
 
     @contextmanager
@@ -219,9 +253,8 @@ def test_staging_profile_never_loads_checkout_or_external_hosts(tmp_path, monkey
         )
 
 
-def test_staging_rejects_shared_database_and_public_ports(staging):
+def test_staging_rejects_shared_database_and_public_ports():
     """A later Compose edit must not expose the database or reuse another stack."""
-    verify = import_module("verify_application")
     db = {
         "environment": {"MYSQL_DATABASE": "wc_staging", "MYSQL_USER": "staging"},
         "volumes": [

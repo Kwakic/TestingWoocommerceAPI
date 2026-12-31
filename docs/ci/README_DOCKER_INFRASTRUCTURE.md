@@ -201,7 +201,8 @@ docker/dev/application/      → independent application packaging context
 docker/shared/compose.application.yml → isolated packaged-application overlay
 docker/devops/environments/staging/compose.yml → Staging-only differences
 scripts/staging.py      → deploys, verifies and attempts cleanup of temporary Staging
-scripts/verify_application.py → starts and checks the packaged image
+scripts/infrastructure/verify_application.py → shared packaged shop lifecycle and checks
+scripts/verify_application.py → compatibility command for PR and candidate builds
 scripts/setup.sh         → waits for containers, fixes permissions,
                             installs WordPress + WooCommerce, generates
                             API keys, generates WooCommerce credentials.
@@ -225,7 +226,7 @@ MySQL remains a separate service, not part of either image.
 | Path | Application source | Provisioning |
 |---|---|---|
 | Ordinary local and CI pytest | Official WordPress image | Base Compose + `scripts/setup.sh` installs/configures plugins and test credentials. |
-| Application image verification (PR / CD Phase 1) | Custom packaged WooCommerce image | Base Compose + `docker/shared/compose.application.yml` + `scripts/verify_application.py` initializes a fresh store and activates already packaged components. |
+| Application image verification (PR / CD Phase 1) | Custom packaged WooCommerce image | The [readiness verifier](../../scripts/infrastructure/README.md#packaged-application-readiness) combines base Compose and `docker/shared/compose.application.yml` to initialize a fresh store and activate already packaged components. |
 | Temporary Staging (CD Phase 2A) | Verified candidate pulled from GHCR by immutable digest | Shared base and packaged-application overlay + `docker/devops/environments/staging/compose.yml` + `scripts/staging.py`; fresh database, disposable WordPress storage, temporary credentials and random loopback ports. |
 
 The application verification path deliberately avoids the ordinary `wp-data`
