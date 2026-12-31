@@ -18,7 +18,7 @@ Choose the component whose behavior would need fixing if the assertion failed.
 | [execution](execution/) | Checkout locks, metadata and summaries produced by a test execution. |
 | [ci](ci/) | PR impact analysis, required checks and ownership policy. |
 | [analysis](analysis/) | [Offline comparisons](../../../scripts/analysis/README.md), browser and parameter identity, command compatibility and exit codes. |
-| [infrastructure](infrastructure/) | QA runner packaging, Docker Hub behavior, stack protection and WordPress URL recovery. |
+| [infrastructure](infrastructure/) | [Bash launchers and implementations](../../../scripts/infrastructure/README.md), credential handling, stack protection, URL recovery, QA runner packaging and Docker Hub behavior. |
 | [release](release/) | Application readiness, packaging and candidate publication checks. |
 | [staging](staging/) | Candidate consumption, deployment, validation, teardown and production of approved evidence. |
 | [reporting](reporting/) | Verification of downloaded evidence, Allure history, previews and the published site. |
@@ -53,6 +53,11 @@ workflow = ROOT / ".github/workflows/pr-validation.yml"
 ```
 
 ## Check a change
+
+For Bash changes, use [the shell helpers](infrastructure/shell.py) to mirror
+both paths in a temporary checkout. Test launcher forwarding separately from
+implementation behavior. Use synthetic credentials and stand-ins for external
+commands. Never point a unit test at a developer's stack or credential files.
 
 The [QA packaging tests](infrastructure/test_qa_runner_packaging.py) check
 the runner recipe and exclusions without a Docker daemon. If you add an

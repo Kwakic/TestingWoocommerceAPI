@@ -425,6 +425,13 @@ scripts/
 │   ├── README.md
 │   ├── compare_selection.py          ← Compare coverage and check Staging parameter IDs offline
 │   └── compare_staging_rehearsals.py ← Compare three mandatory reports and two checked exports
+├── infrastructure
+│   ├── README.md
+│   ├── check_parallel_stacks.sh      ← Parallel stack isolation checks
+│   ├── local_stack.sh                ← Stack configuration, ownership and locking
+│   ├── setup.sh                      ← Ordinary WordPress/WooCommerce bootstrap
+│   ├── wordpress_urls.sh             ← WordPress URL handling and recovery
+│   └── write_env_credentials.sh      ← Merge generated credentials into Docker .env
 ├── reporting
 │   ├── __init__.py
 │   ├── allure
@@ -434,13 +441,13 @@ scripts/
 │   ├── README.md
 │   └── verification
 ├── check_allure_sanitization.py      ← Credential check for private Staging Allure results
-├── check_parallel_stacks.sh          ← Parallel stack checks
+├── check_parallel_stacks.sh          ← Compatibility launcher
 ├── compare_selection.py              ← Compatibility launcher
 ├── compare_staging_rehearsals.py     ← Compatibility launcher
-├── local_stack.sh                    ← Local stack configuration and lifecycle helpers
+├── local_stack.sh                    ← Compatibility launcher
 ├── seed_test_products.sh             ← Seed UI products
 ├── seed_test_users.sh                ← Seed UI users
-├── setup.sh                          ← Ordinary WordPress/WooCommerce bootstrap
+├── setup.sh                          ← Compatibility launcher
 ├── staging.py                        ← Isolated Staging deployment, verification and cleanup
 ├── staging_evidence.py               ← Staging summary and sanitized JSON and JUnit reports
 ├── staging_allure.py                 ← Allowlisted Allure exporter and approval verification
@@ -455,13 +462,14 @@ scripts/
 ├── build_staging_history.py          ← Compatibility launcher
 ├── preview_publisher_site.py         ← Compatibility launcher
 ├── preview_staging_source.py         ← Compatibility launcher
-├── wordpress_urls.sh                 ← WordPress URL handling and recovery
-└── write_env_credentials.sh          ← Generated credentials setup
+├── wordpress_urls.sh                 ← Compatibility launcher
+└── write_env_credentials.sh          ← Compatibility launcher
 ```
 
 ### 📝 When to Edit
 
 - Put offline comparisons in [scripts/analysis/](../../scripts/analysis/README.md) and their tests in [unit_tests/analysis/](../../tests/shared/unit_tests/analysis/).
+- Change setup, locking and recovery in [scripts/infrastructure/](../../scripts/infrastructure/README.md). Test the Bash behavior in [unit_tests/infrastructure/](../../tests/shared/unit_tests/infrastructure/).
 - Put post-run reporting changes in the matching `scripts/reporting/` package. Keep release-time export changes with the Staging worker.
 
 ---
@@ -854,6 +862,13 @@ TestEcommerceAPI
 │   │   ├── README.md
 │   │   ├── compare_selection.py
 │   │   └── compare_staging_rehearsals.py
+│   ├── infrastructure
+│   │   ├── README.md
+│   │   ├── check_parallel_stacks.sh
+│   │   ├── local_stack.sh
+│   │   ├── setup.sh
+│   │   ├── wordpress_urls.sh
+│   │   └── write_env_credentials.sh
 │   ├── reporting
 │   │   ├── __init__.py
 │   │   ├── allure
@@ -1033,8 +1048,12 @@ TestEcommerceAPI
 │   │   │   │   └── staging-source-11.json
 │   │   │   ├── infrastructure
 │   │   │   │   ├── __init__.py
+│   │   │   │   ├── shell.py
+│   │   │   │   ├── test_credential_writer.py
 │   │   │   │   ├── test_docker_hub.py
+│   │   │   │   ├── test_infrastructure_entrypoints.py
 │   │   │   │   ├── test_qa_runner_packaging.py
+│   │   │   │   ├── test_stack_lifecycle.py
 │   │   │   │   └── test_wordpress_url_recovery.py
 │   │   │   ├── release
 │   │   │   │   ├── __init__.py

@@ -199,7 +199,9 @@ def test_active_profile_selects_matching_endpoints_and_db_contract():
 
 @pytest.mark.unit
 def test_docker_credential_writer_only_targets_docker_dotenv():
-    writer = (ROOT / "scripts" / "write_env_credentials.sh").read_text(encoding="utf-8")
+    writer = (ROOT / "scripts/infrastructure/write_env_credentials.sh").read_text(
+        encoding="utf-8"
+    )
 
     assert "[[ ! -f .env ]]" in writer
     assert 'grep -q "^${key}=" .env' in writer

@@ -461,11 +461,11 @@ service. It never uses `.env.wamp`.
 During the bootstrap process, WooCommerce automatically generates
 a fresh pair of REST API credentials for the newly provisioned
 WordPress installation. These credentials are then merged into
-`.env` by `write_env_credentials.sh`.
+`.env` by the [local credential writer](../../scripts/infrastructure/write_env_credentials.sh).
 
 The WooCommerce bootstrap also enables **Cash on Delivery**. This is an
 environment prerequisite for the checkout UI tests, so the payment method is
-configured by `setup.sh` rather than by individual Playwright tests.
+configured by the [bootstrap script](../../scripts/infrastructure/setup.sh).
 
 The bootstrap also writes a local-only WordPress must-use plugin that disables
 the default 15-second comment flood limit. Parallel browser workers share the

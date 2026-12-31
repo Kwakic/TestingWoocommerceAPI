@@ -9,9 +9,16 @@ repository root with the project virtual environment active.
 | Deploy, validate and clean up temporary Staging | [Staging runner](staging.py), [validation](staging_validation.py), `staging_api.py`, `staging_ui.py` and `staging_probe.py` |
 | Record evidence and approve a release export | [Evidence](staging_evidence.py), [reporting worker](staging_reporting.py), [exporter](staging_allure.py), [credential check](check_allure_sanitization.py) and [upload checks](staging_upload.py) |
 | Compare coverage or release rehearsals | [Offline analysis commands](analysis/README.md) |
-| Set up a local stack or seed data | [Stack lifecycle](local_stack.sh), `setup.sh`, `check_parallel_stacks.sh`, `wordpress_urls.sh`, `write_env_credentials.sh` and `seed_test_*.sh` |
+| Manage stacks, bootstrap WordPress, update credentials or recover URLs | [Infrastructure scripts](infrastructure/README.md) |
+| Seed baseline data | [Products](seed_test_products.sh) and [UI users](seed_test_users.sh) |
 | Verify the packaged application | [Application verification](verify_application.py) |
 | Change GitHub job selection or required checks | [CI architecture](../docs/ci/README_CI_ARCHITECTURE.md) and `.github/scripts/` |
+
+## Where to change a stack
+
+Edit the Bash implementations in [infrastructure/](infrastructure/). The five
+original shell paths remain launchers for Make, CI and existing commands.
+Use Make from the checkout root so ownership checks and cleanup stay in effect.
 
 ## Where to change a comparison
 

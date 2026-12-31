@@ -369,7 +369,12 @@ It instructs Docker Engine to create and start the containers using their respec
 
 At this point, the infrastructure is running, but WordPress and WooCommerce still need to be provisioned.
 
-**3. `scripts/setup.sh` — Installs and configures the application**
+**3. Install and configure the application**
+
+Make and CI invoke `scripts/setup.sh`, which forwards to the
+[bootstrap implementation](../../scripts/infrastructure/setup.sh).
+See [infrastructure scripts](../../scripts/infrastructure/README.md)
+for the lock, credential stream and recovery responsibilities.
 
 The bootstrap script uses WP-CLI to:
 
@@ -936,7 +941,7 @@ Managed mode provisions and removes only its own stack. For repeated runs, use `
 From A, the following checks two already provisioned stacks with real coupon tests and distinct database servers. Both stacks remain available afterwards:
 
 ```bash
-bash scripts/check_parallel_stacks.sh ../checkout-b
+bash scripts/infrastructure/check_parallel_stacks.sh ../checkout-b
 ```
 
 Host pytest reaches WordPress at `http://localhost:<WP_PORT>` and MySQL on `127.0.0.1:<MYSQL_HOST_PORT>`. Inside Docker the same services are always `http://wordpress` and `db:3306`. Configure a separate checkout-local Python environment for host execution as described in [developer onboarding](../getting-started/README_QA_DEVELOPER_ONBOARDING.md#python-in-git-worktrees). Use the updated framework in every participating checkout. A second session against the same project must wait and retry once its lock is released. Make also checks which checkout owns existing containers. Run `make down` from the owner before moving or removing its worktree. Keep one stack within one OS and filesystem lock namespace. Git Bash and native Windows Python share the Windows Public lock location. Linux processes on the same host use /tmp. WSL uses its own Linux lock location. Windows and WSL, separate WSL distributions, VMs and remote hosts may share a Docker engine without sharing locks. Mixed-OS coordination is unsupported. Raw Docker commands bypass the Make guards.

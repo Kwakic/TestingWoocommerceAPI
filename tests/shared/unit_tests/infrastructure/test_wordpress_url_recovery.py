@@ -3,33 +3,17 @@
 import os
 import shutil
 import subprocess
-from pathlib import Path
 
 import pytest
 
 from tests.shared.unit_tests.paths import ROOT
+from .shell import bash_executable
 
 pytestmark = [pytest.mark.unit, pytest.mark.shared, pytest.mark.pr]
 
 
-def bash_executable():
-    """Use Git for Windows' Bash from either a native terminal or a Git Bash hook."""
-    if os.name != "nt":
-        return "bash"
-
-    git = shutil.which("git")
-    if git:
-        # Native terminals usually find cmd/git.exe, Git Bash finds mingw64/bin/git.exe.
-        for directory in Path(git).resolve().parents:
-            # The launcher sets up Git's PATH when pytest starts in PowerShell.
-            bash = directory / "bin/bash.exe"
-            if bash.is_file():
-                return str(bash)
-    raise FileNotFoundError("Git for Windows with Bash is required for these tests.")
-
-
 def test_url_recovery_preserves_ownership_and_distinct_urls(tmp_path, monkeypatch):
-    script = ROOT / "scripts" / "wordpress_urls.sh"
+    script = ROOT / "scripts/infrastructure/wordpress_urls.sh"
     bash = bash_executable()
     shutil.copyfile(script, tmp_path / "urls.sh")
     (tmp_path / "docker").write_text(
@@ -94,7 +78,7 @@ esac
 def test_named_stack_refuses_conflicting_bind_before_docker(
     tmp_path, monkeypatch, prefix
 ):
-    script = ROOT / "scripts" / "local_stack.sh"
+    script = ROOT / "scripts/infrastructure/local_stack.sh"
     shutil.copyfile(script, tmp_path / "stack.sh")
     (tmp_path / ".env").write_text(
         "COMPOSE_PROJECT_NAME=qa-b\nWP_PORT=8181\nMYSQL_HOST_PORT=3311\nSTACK_BIND_PREFIX=127.0.0.1:\n"

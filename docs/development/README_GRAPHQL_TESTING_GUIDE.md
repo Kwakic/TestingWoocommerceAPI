@@ -335,12 +335,13 @@ For normal local development, GraphQL credentials are provisioned automatically 
 make run
 ```
 
-The local Docker setup runs `scripts/setup.sh`, which:
+Local Make runs the [bootstrap](../../scripts/infrastructure/setup.sh) through
+`scripts/setup.sh`. The setup pipeline performs four steps.
 
 1. removes existing Application Passwords for the configured WordPress admin user;
 2. generates a new WordPress Application Password using WP-CLI;
 3. captures the generated password without printing the secret as normal setup output;
-4. writes the generated `WP_ADMIN_APP_PASSWORD` to the local `.env` through `scripts/write_env_credentials.sh`.
+4. writes the generated `WP_ADMIN_APP_PASSWORD` to the local `.env` through the [credential writer](../../scripts/infrastructure/write_env_credentials.sh).
 
 Therefore, developers normally **do not need to create the GraphQL Application Password manually**.
 

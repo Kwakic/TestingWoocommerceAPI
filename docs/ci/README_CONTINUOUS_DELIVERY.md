@@ -145,7 +145,7 @@ credentials, database, local `wp-data`, reports, synthetic customers or QA code.
 3. The build records checksums for the packaged WordPress tree. The startup
    check verifies the files that Apache actually serves against that list.
 
-The ordinary [local and CI bootstrap](../../scripts/setup.sh) reads the same
+The ordinary [local and CI bootstrap](../../scripts/infrastructure/setup.sh) reads the same
 plugin versions and retains its existing installation and credential setup.
 The isolated package check only activates what the image already contains.
 MySQL and WP-CLI have their own digest pins in the check overlay.
