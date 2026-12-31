@@ -487,19 +487,19 @@ Release exit codes stay independent of reporting
 
 The Staging history ID hashes the environment, full pytest node ID and
 browser. Changing commits, image digests, outcomes or timings preserves it.
-CI retains its own history. Run `python -m scripts.compare_selection`
+CI retains its own history. Run `python -m scripts.analysis.compare_selection`
 to flag likely generated parameter IDs in the release selection. UUIDs,
 timestamps and email addresses need stable scenario names such as
 `ids=["valid_customer", "duplicate_email"]`. The heuristic cannot prove
 stability, so compare repeated exports too.
 
-The [comparison tool](../../scripts/compare_staging_rehearsals.py) accepts
+The [comparison tool](../../scripts/analysis/compare_staging_rehearsals.py) accepts
 three saved evidence files and two checked directories. A is the baseline
 without export. B and C use the same candidate with export enabled. This
 example requires existing rehearsal files. It does not deploy anything.
 
 ```bash
-python -m scripts.compare_staging_rehearsals \
+python -m scripts.analysis.compare_staging_rehearsals \
   "$A/staging.json" "$B/staging.json" "$B_CHECKED" \
   "$C/staging.json" "$C_CHECKED"
 ```
@@ -520,7 +520,7 @@ python scripts/staging.py "$IMAGE" --release --evidence-dir "$RUN/B" \
   --allure-export-dir "$RUN/B-allure"
 python scripts/staging.py "$IMAGE" --release --evidence-dir "$RUN/C" \
   --allure-export-dir "$RUN/C-allure"
-python -m scripts.compare_staging_rehearsals \
+python -m scripts.analysis.compare_staging_rehearsals \
   "$RUN/A/staging.json" "$RUN/B/staging.json" "$RUN/B-allure" \
   "$RUN/C/staging.json" "$RUN/C-allure"
 ```

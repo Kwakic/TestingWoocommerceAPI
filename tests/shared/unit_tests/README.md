@@ -17,7 +17,7 @@ Choose the component whose behavior would need fixing if the assertion failed.
 | [configuration](configuration/) | Environment profiles, configuration precedence and credential destinations. |
 | [execution](execution/) | Checkout locks, metadata and summaries produced by a test execution. |
 | [ci](ci/) | PR impact analysis, required checks and ownership policy. |
-| [analysis](analysis/) | Offline comparisons of workflow selection with release coverage, including browser and parameter identity. |
+| [analysis](analysis/) | [Offline comparisons](../../../scripts/analysis/README.md), browser and parameter identity, command compatibility and exit codes. |
 | [infrastructure](infrastructure/) | QA runner packaging, Docker Hub behavior, stack protection and WordPress URL recovery. |
 | [release](release/) | Application readiness, packaging and candidate publication checks. |
 | [staging](staging/) | Candidate consumption, deployment, validation, teardown and production of approved evidence. |
@@ -42,6 +42,9 @@ in a future CI change. Put new CI policy tests in `ci/`.
    in [reporting](reporting/conftest.py).
 4. For repository files, import [ROOT](paths.py). It finds `pytest.ini`
    above the helper, so changing the working directory or test depth is safe.
+5. For analysis tests, patch the implementation in `scripts.analysis`.
+   Exercise the legacy launchers in a fresh process, as in the
+   [entry point tests](analysis/test_analysis_entrypoints.py).
 
 ```python
 from tests.shared.unit_tests.paths import ROOT

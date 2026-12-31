@@ -420,6 +420,11 @@ the five reporting packages and explains the existing command paths.
 ```text
 scripts/
 ├── README.md
+├── analysis
+│   ├── __init__.py
+│   ├── README.md
+│   ├── compare_selection.py          ← Compare coverage and check Staging parameter IDs offline
+│   └── compare_staging_rehearsals.py ← Compare three mandatory reports and two checked exports
 ├── reporting
 │   ├── __init__.py
 │   ├── allure
@@ -430,8 +435,8 @@ scripts/
 │   └── verification
 ├── check_allure_sanitization.py      ← Credential check for private Staging Allure results
 ├── check_parallel_stacks.sh          ← Parallel stack checks
-├── compare_selection.py              ← Compare coverage and check Staging parameter IDs offline
-├── compare_staging_rehearsals.py     ← Compare three mandatory reports and two checked exports
+├── compare_selection.py              ← Compatibility launcher
+├── compare_staging_rehearsals.py     ← Compatibility launcher
 ├── local_stack.sh                    ← Local stack configuration and lifecycle helpers
 ├── seed_test_products.sh             ← Seed UI products
 ├── seed_test_users.sh                ← Seed UI users
@@ -456,6 +461,7 @@ scripts/
 
 ### 📝 When to Edit
 
+- Put offline comparisons in [scripts/analysis/](../../scripts/analysis/README.md) and their tests in [unit_tests/analysis/](../../tests/shared/unit_tests/analysis/).
 - Put post-run reporting changes in the matching `scripts/reporting/` package. Keep release-time export changes with the Staging worker.
 
 ---
@@ -843,6 +849,11 @@ TestEcommerceAPI
 │       └── README_project_navigation.md
 ├── scripts
 │   ├── README.md
+│   ├── analysis
+│   │   ├── __init__.py
+│   │   ├── README.md
+│   │   ├── compare_selection.py
+│   │   └── compare_staging_rehearsals.py
 │   ├── reporting
 │   │   ├── __init__.py
 │   │   ├── allure
@@ -1001,6 +1012,7 @@ TestEcommerceAPI
 │   │   ├── unit_tests
 │   │   │   ├── analysis
 │   │   │   │   ├── __init__.py
+│   │   │   │   ├── test_analysis_entrypoints.py
 │   │   │   │   └── test_selection_equivalence.py
 │   │   │   ├── ci
 │   │   │   │   ├── __init__.py

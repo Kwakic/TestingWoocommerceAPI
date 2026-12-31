@@ -7,8 +7,8 @@ from types import SimpleNamespace
 import pytest
 
 from EcommerceAPI.plugins.entities import build_entity_matrix
-from scripts import compare_selection as selection
 from scripts import staging_ui
+from scripts.analysis import compare_selection as selection
 from tests.shared.unit_tests.paths import ROOT
 
 pytestmark = [pytest.mark.shared, pytest.mark.unit, pytest.mark.pr]
@@ -17,7 +17,7 @@ pytestmark = [pytest.mark.shared, pytest.mark.unit, pytest.mark.pr]
 def test_mandatory_post_merge_coverage():
     """Run real discovery in a child so parent pytest plugins and flags cannot leak."""
     result = subprocess.run(
-        [sys.executable, "-m", "scripts.compare_selection"],
+        [sys.executable, "-m", "scripts.analysis.compare_selection"],
         cwd=ROOT,
         capture_output=True,
         text=True,
@@ -79,6 +79,29 @@ def test_compare_across_suites_and_preserve_parameters(comparison):
 def test_excluded_mandatory_case_fails_even_with_other_coverage(comparison):
     comparison.add_api("tests/new/test_api.py::missing", {"integration", "performance"})
     assert any("missing" in error for error in comparison.errors())
+
+
+def test_coverage_gap_returns_one_with_details(comparison, monkeypatch, capsys):
+    """Keep a genuine coverage gap distinct from a collection error."""
+    missing = "tests/new/test_api.py::create"
+    comparison.staging["Integration"].remove((missing, None))
+
+    def collect(args, plugins):
+        plugins[0].items = [object()]
+        return 0
+
+    monkeypatch.setattr(
+        selection, "os", SimpleNamespace(environ={}, devnull=selection.os.devnull)
+    )
+    monkeypatch.setattr(selection.pytest, "main", collect)
+    monkeypatch.setattr(
+        selection.Inventory, "compare", lambda self, entities: comparison
+    )
+    monkeypatch.setattr(sys, "argv", ["compare_selection", "--details"])
+    assert selection.main() == 1
+    output = capsys.readouterr().out
+    assert f"Integration CI only  {missing}" in output
+    assert f"Integration absent from release: {missing}" in output
 
 
 def test_new_entity_requires_smoke_and_integration(comparison):
@@ -185,7 +208,7 @@ def test_incomplete_collection_never_passes(monkeypatch, exit_code, skipped):
         selection, "os", SimpleNamespace(environ={}, devnull=selection.os.devnull)
     )
     monkeypatch.setattr(sys, "argv", ["compare_selection"])
-    monkeypatch.setattr(pytest, "main", fake_collect)
+    monkeypatch.setattr(selection.pytest, "main", fake_collect)
     assert selection.main() == 2
 
 
