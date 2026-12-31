@@ -15,9 +15,14 @@ from contextlib import contextmanager
 from http.client import HTTPConnection
 from pathlib import Path
 
-from staging_evidence import Evidence
-from verify_application import ROOT, packaged_store
-from staging_validation import (
+# Direct execution in CD starts with scripts/ on the search path. Resolve
+# the checkout before importing the same modules used by pytest.
+if __name__ == "__main__" and not __package__:
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+from scripts.infrastructure.verify_application import ROOT, packaged_store
+from scripts.staging_evidence import Evidence
+from scripts.staging_validation import (
     API_TIMEOUTS,
     ValidationError,
     run_api_validation,
@@ -123,9 +128,6 @@ def main(argv=None):
             or mandatory.is_relative_to(destination.resolve())
         ):
             parser.error("Use a new Allure directory separate from release evidence")
-        # Direct script invocation initially puts only scripts/ on sys.path.
-        if str(ROOT) not in sys.path:
-            sys.path.insert(0, str(ROOT))
     evidence = None
     if args.evidence_dir:
         if not args.release or not re.fullmatch(IMAGE_PATTERN, args.image):

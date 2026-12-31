@@ -165,11 +165,12 @@ The application has two distinct build stages:
 **Before merge:** the conditional **Application image** job in
 [`pr-validation.yml`](./.github/workflows/pr-validation.yml) builds a real Docker
 image after the early checks pass. The
-[`verify_application.py`](./scripts/verify_application.py) script starts it
-in an isolated Docker Compose stack with fresh MySQL state, verifies startup,
-packaged component versions and activation, REST and GraphQL readiness, and
-the integrity of the served application files. It attempts to remove the
-temporary infrastructure on success or failure.
+[workflow launcher](./scripts/verify_application.py) calls the
+[shared readiness verifier](./scripts/infrastructure/verify_application.py).
+The verifier starts the image in an isolated Docker Compose stack with fresh
+MySQL state. It checks startup, packaged component versions and activation,
+REST and GraphQL readiness, and the integrity of the served application files.
+It attempts to remove the temporary infrastructure on success or failure.
 
 This job is not a pytest suite selected by the `pr` marker. Its build and
 readiness results are enforced through the PR Quality Gate whenever the

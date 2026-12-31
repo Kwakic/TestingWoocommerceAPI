@@ -533,7 +533,9 @@ has a separate build context and a local packaging check. Shared PR tests
 check its recipe directly on Ubuntu, so a green PR alone cannot confirm
 that pytest runs inside the built QA image.
 
-The second command starts that exact image using the base Compose definition
+The second command uses the stable [workflow launcher](../../scripts/verify_application.py).
+The [shared verifier](../../scripts/infrastructure/verify_application.py)
+starts that exact image using the base Compose definition
 and the application verification overlay. It initializes a disposable shop
 with fresh storage and temporary credentials, activates the packaged plugins
 without downloading replacements, verifies readiness and cleans up the stack.

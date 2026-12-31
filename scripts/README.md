@@ -11,7 +11,7 @@ repository root with the project virtual environment active.
 | Compare coverage or release rehearsals | [Offline analysis commands](analysis/README.md) |
 | Manage stacks, bootstrap WordPress, update credentials or recover URLs | [Infrastructure scripts](infrastructure/README.md) |
 | Seed baseline data | [Products](seed_test_products.sh) and [UI users](seed_test_users.sh) |
-| Verify the packaged application | [Application verification](verify_application.py) |
+| Verify the packaged application or change its disposable stack | [Application readiness](infrastructure/verify_application.py) |
 | Change GitHub job selection or required checks | [CI architecture](../docs/ci/README_CI_ARCHITECTURE.md) and `.github/scripts/` |
 
 ## Where to change a stack
@@ -19,6 +19,12 @@ repository root with the project virtual environment active.
 Edit the Bash implementations in [infrastructure/](infrastructure/). The five
 original shell paths remain launchers for Make, CI and existing commands.
 Use Make from the checkout root so ownership checks and cleanup stay in effect.
+
+For a packaged image, use `python -m scripts.infrastructure.verify_application --help`.
+The [original command](verify_application.py) forwards PR and delivery calls.
+[Staging](staging.py) imports the shared lifecycle directly. See the
+[readiness guide](infrastructure/README.md#packaged-application-readiness)
+before changing how a temporary shop starts or shuts down.
 
 ## Where to change a comparison
 
@@ -49,8 +55,7 @@ workflow and release coverage, so its tests live in `analysis/`. The
 `staging/` tests cover evidence production and the `reporting/` tests
 cover downloaded artifacts and site generation.
 
-When moving scripts in a future change, include Staging in the readiness
-review because `staging.py` imports `packaged_store` from `verify_application.py`.
-Check direct file execution as well as package imports. Keep the name
+When moving Staging scripts, check direct file execution as well as package
+imports. Keep the name
 `allure_export.py` for the planned Staging exporter move to avoid shadowing
 the installed `allure` library. The current exporter is still `staging_allure.py`.

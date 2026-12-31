@@ -8,6 +8,7 @@ from xml.etree import ElementTree as ET
 
 import pytest
 
+from scripts import staging, staging_validation as runner
 from tests.shared.unit_tests.paths import ROOT
 
 pytestmark = [pytest.mark.shared, pytest.mark.unit, pytest.mark.pr]
@@ -17,10 +18,7 @@ IMAGE = "ghcr.io/example/candidate@sha256:" + "d" * 64
 @pytest.fixture
 def rehearsal(tmp_path, monkeypatch):
     """Provide deterministic child output and record what the parent would publish."""
-    monkeypatch.syspath_prepend(str(ROOT / "scripts"))
     monkeypatch.syspath_prepend(str(ROOT / ".github/scripts"))
-    staging = import_module("staging")
-    runner = import_module("staging_validation")
     monkeypatch.setattr(runner, "validation_environment", lambda settings: {})
     summary = tmp_path / "github.md"
     destination = tmp_path / "evidence"

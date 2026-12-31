@@ -190,16 +190,21 @@ The first build needs access to Docker Hub, WordPress.org and GitHub releases.
 docker build --platform linux/amd64 --tag wc-local:check docker/dev/application
 docker image inspect wc-local:check --format '{{.Id}} {{.Os}}/{{.Architecture}}'
 docker run --rm --network none --entrypoint cat wc-local:check /opt/application/versions.env
-python scripts/verify_application.py wc-local:check
+python -m scripts.infrastructure.verify_application wc-local:check
 ```
 
 The first inspection prints a **local image ID**. The second shows the packaged
-version declarations. The last command checks a working installation and should
-end with `Verified served files, WooCommerce REST and GraphQL readiness.`
+version declarations. The last command checks a working installation. Expect
+`Verified served files, WooCommerce REST and GraphQL readiness.` followed by
+confirmation that the temporary project and its volumes were removed.
 
 ### What the startup check does
 
-[verify_application.py](../../scripts/verify_application.py) combines the
+The [workflow launcher](../../scripts/verify_application.py) and the module
+command above both call the [same verifier](../../scripts/infrastructure/verify_application.py).
+[Staging](../../scripts/staging.py) imports its `packaged_store()` helper
+directly so the shop remains available until release validation finishes.
+The verifier combines the
 [existing Compose stack](../../docker-compose.wp.yml) with a
 [check-only overlay](../../docker/shared/compose.application.yml).
 
@@ -465,6 +470,9 @@ tag even when your local copy has only a digest. No retagging or rebuild is need
 Ignore download counters when assessing identity or readiness.
 
 ### 4. Start the retrieved image in isolation
+
+Use the compatible file command here and in PowerShell below. It also works
+with older candidate checkouts that predate the infrastructure package.
 
 ```bash
 python scripts/verify_application.py "${image:?Missing candidate image}"

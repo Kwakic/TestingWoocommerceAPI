@@ -32,6 +32,7 @@ def impact(monkeypatch):
         "setup.sh",
         "wordpress_urls.sh",
         "write_env_credentials.sh",
+        "verify_application.py",
     ],
 )
 def test_infrastructure_changes_require_full_validation(impact, folder, script):

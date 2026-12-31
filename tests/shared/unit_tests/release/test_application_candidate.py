@@ -11,6 +11,7 @@ from urllib.error import HTTPError
 import pytest
 import yaml
 
+from scripts.infrastructure import verify_application as readiness
 from tests.shared.unit_tests.paths import ROOT
 
 pytestmark = [pytest.mark.shared, pytest.mark.unit, pytest.mark.pr]
@@ -22,13 +23,6 @@ def publisher(monkeypatch):
     """Import the Actions entry point without running its credentialed main."""
     monkeypatch.syspath_prepend(str(ROOT / ".github/scripts"))
     return import_module("publish_candidate")
-
-
-@pytest.fixture
-def readiness(monkeypatch):
-    """Use the same response validators as the live Compose check."""
-    monkeypatch.syspath_prepend(str(ROOT / "scripts"))
-    return import_module("verify_application")
 
 
 def test_locked_build_inputs():
@@ -50,7 +44,7 @@ def test_locked_build_inputs():
 
 
 @pytest.mark.parametrize("service", ["wordpress", "wpcli"])
-def test_check_refuses_checkout_mounts_or_another_image(readiness, service):
+def test_check_refuses_checkout_mounts_or_another_image(service):
     """Fail before the entrypoint can copy files into an existing checkout."""
     mount = {"type": "volume", "source": "application", "target": "/var/www/html"}
     site = {"image": "wc:check", "pull_policy": "never", "volumes": [mount]}
@@ -68,7 +62,7 @@ def test_check_refuses_checkout_mounts_or_another_image(readiness, service):
         readiness.check_stack(config, "test", "wc:check")
 
 
-def test_readiness_requires_both_woocommerce_interfaces(readiness):
+def test_readiness_requires_both_woocommerce_interfaces():
     rest = {"namespace": "wc/v3", "routes": {"/wc/v3/products": {}}}
     graph = {"data": {"products": {"nodes": []}}}
     readiness.check_endpoints(rest, graph)
@@ -79,7 +73,7 @@ def test_readiness_requires_both_woocommerce_interfaces(readiness):
 
 
 @pytest.mark.parametrize("change", [{"status": "inactive"}, {"version": "unexpected"}])
-def test_plugin_must_be_active_at_locked_version(readiness, change):
+def test_plugin_must_be_active_at_locked_version(change):
     versions = {
         "WOOCOMMERCE_VERSION": "1",
         "WPGRAPHQL_VERSION": "1",
