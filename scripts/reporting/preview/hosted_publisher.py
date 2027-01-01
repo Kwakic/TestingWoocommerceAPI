@@ -1,4 +1,4 @@
-"""Prepare a read-only Actions preview. Only the validated site leaves the runner."""
+"""Prepare and compare Pages snapshots for preview and controlled publication."""
 
 from datetime import UTC, datetime
 from pathlib import Path
@@ -14,7 +14,7 @@ from scripts.reporting.publisher import publisher_site as central
 from scripts.reporting.publisher import publisher_sources as sources
 
 
-def _snapshot(checkout, destination):
+def snapshot(checkout, destination):
     """Leave the Pages Git directory and its credentials out of the preview."""
     revision = subprocess.check_output(
         ["git", "-C", checkout, "rev-parse", "--verify", "HEAD"], text=True
@@ -34,19 +34,22 @@ def _snapshot(checkout, destination):
     return revision
 
 
+def load_base(previous, first, pages):
+    """Reconstruct the initial CI receipts independently in each job."""
+    if not (previous / receipts.ROLLOUT).exists():
+        items = sources.reconcile(pages, first, {})
+        return ci_migration.seed(previous, first, items, github.get), True
+    return receipts.validate(previous, first), False
+
+
 def scan(work, checkout, first, requested):
     """Do the read-only inventory and overlap check before installing Allure."""
     pages = github.inventory(first, requested)
     if not pages:
         return False
-    items = sources.reconcile(pages, first, {})
     previous = work / "previous"
-    base = _snapshot(checkout, previous)
-    legacy = not (previous / receipts.ROLLOUT).exists()
-    if legacy:
-        state = ci_migration.seed(previous, first, items, github.get)
-    else:
-        state = receipts.validate(previous, first)
+    base = snapshot(checkout, previous)
+    state, legacy = load_base(previous, first, pages)
     pending = list(central._pending(pages, first, state))
     compare = legacy and any(state.values())
     if not (pending or compare or central._unresolved(state)):
@@ -113,27 +116,37 @@ def changed_paths(previous, site, before, after):
         if a.read_bytes() != b.read_bytes():
             require(
                 filename in {"index.html", "build.json"}
-                and any(before[s] != after[s] for s in before if s != "staging"),
+                and any(
+                    row["status"] == "APPLIED" and row not in before[s]
+                    for s in before
+                    if s != "staging"
+                    for row in after[s]
+                ),
                 "unexpected root change",
             )
             changed.add(filename)
     return sorted(changed)
 
 
-def prepare(work, first):
+def prepare(work, first, *, progress=lambda phase: None):
     """Validate the entire handoff before exposing its fixed directory for upload."""
+    progress("the Pages base and validated receipt snapshot")
     plan = builder._read(work / "plan.json")
     previous, site = work / "previous", work / "site"
     require(receipts.tree_hash(previous) == plan["snapshot"], "changed preview input")
     require(github.current_base() == plan["base"], "stale Pages base")
     before = receipts.validate(previous, first)
+    progress("the pinned Allure CLI")
     builder._check_cli()
     current = sources.reconcile([plan], first, {})
+    if plan["compare"]:
+        progress("retained CI reports against their Actions uploads")
     checked, unavailable = (
         ci_migration.parity(previous, before, set(current), github.read_ci)
         if plan["compare"]
         else (0, 0)
     )
+    progress("eligible sources and generated reports")
     result = central.stage_batch(
         previous,
         site,
@@ -149,6 +162,7 @@ def prepare(work, first):
         require(plan["compare"] and (checked or unavailable), "empty handoff")
         shutil.copytree(previous, site)
         result = central.Handoff(plan["base"], plan["snapshot"], ())
+    progress("site isolation, final source attempts and Pages revision")
     after = receipts.validate(site, first)
     changed = changed_paths(previous, site, before, after)
     if plan["legacy"]:

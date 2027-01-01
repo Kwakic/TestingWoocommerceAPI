@@ -5,7 +5,7 @@ one phase at a time. Follow the active phase first; the reference sections
 later in this document explain how to assess a complete release.
 
 > [!IMPORTANT]
-> **Phase 2C.4.3.3b — Hosted preview.** Check the [combined ZIP](#hosted-preview-acceptance)
+> **Phase 2C.4.3.3c — Controlled Pages writer.** Check the [combined ZIP](#hosted-preview-acceptance)
 > against the Pages revision and the delivery run.
 > Hosted Staging publication and a controlled hosted rejection remain open.
 
@@ -54,7 +54,8 @@ later in this document explain how to assess a complete release.
 | Phase 2C.4.3.2 — Combined site | [Check CI and Staging together](#combined-site-acceptance). | Offline only |
 | Phase 2C.4.3.3a — Reporting structure | [Verify package and command boundaries](#reporting-layout-acceptance). | Local checks |
 | Phase 2C.4.3.3b — Hosted preview | [Compare CI and Staging in the downloaded site](#hosted-preview-acceptance). | Verify after merge |
-| Remaining 2C.4.3.3c–2C.6 work | [Validate hosted reporting before considering trigger changes](README_CONTINUOUS_DELIVERY.md#consolidation-roadmap). | ⏳ Planned |
+| Phase 2C.4.3.3c — Controlled Pages writer | [Validate the writer](#controlled-pages-acceptance) after a clean preview. | Activation pending |
+| Remaining 2C.4.4–2C.6 work | [Validate hosted reporting before considering trigger changes](README_CONTINUOUS_DELIVERY.md#consolidation-roadmap). | ⏳ Planned |
 | Phase 3 — Release gate | A Release Quality Gate evaluates evidence before Production approval. | ⏳ Planned |
 
 ### How the current workflow works
@@ -303,7 +304,7 @@ fixtures for GitHub and Java. The manual preview uses real Allure.
       same inputs. Keep the known [preview boundary](README_ALLURE.md#open-the-combined-preview)
       in mind when checking a newer Pages snapshot.
 
-Hosted preview permissions, CI receipt migration and the eventual writer
+Hosted preview permissions, CI receipt migration and the controlled writer
 have separate [rollout criteria](README_ALLURE.md#hosted-rollout-contract).
 
 ### Hosted preview acceptance
@@ -312,7 +313,7 @@ Follow the [hosted runbook](README_ALLURE.md#hosted-rollout-contract) on
 `main`. Save the preview run URL, source run and attempt, Pages revision
 and site hash with the review. A green CD run alone cannot prove this step.
 
-- [ ] Confirm the job has only read permissions and no Pages write step.
+- [ ] Confirm **prepare** has only read permissions and **write** is skipped in preview mode.
       Check the ZIP contains the site root and `.nojekyll`. Exclude other
       hidden files, raw ZIPs, approval files and Staging attachments.
 - [ ] Require at least one matched CI comparison and investigate any
@@ -324,8 +325,24 @@ and site hash with the review. A green CD run alone cannot prove this step.
 - [ ] Review changed paths and receipts. Check independent CI reports
       survive an unresolved Staging attempt. A confirmed expiry produces
       `ABANDONED_EXPIRED`. Either issue makes that preview red after upload.
-- [ ] Require a clean hosted preview before reviewing 3c. Leave persistence,
-      writer revalidation and the public Staging launch for that review.
+- [ ] Require a clean hosted preview before activation. A ZIP from a failed
+      run is diagnostic evidence only.
+
+### Controlled Pages acceptance
+
+- [ ] Review the [cutover policy](README_ALLURE.md#hosted-rollout-contract),
+      including the first eligible delivery number. Confirm only **write**
+      has repository write permission and no source archives cross into it.
+- [ ] Compare the writer summary commit with `gh-pages`. Check the first
+      rollout record, per-suite receipts and report directories in that
+      revision. Confirm existing CI trends survived the import.
+- [ ] Open the deployed `staging/release/` directly after a complete release.
+      Compare the executor and suite counts with delivery evidence. The
+      homepage link comes later.
+- [ ] Repeat the same eligible source with publication enabled. With no
+      pending changes, expect no commit or duplicate history point.
+- [ ] Check the [offline Git race tests](../../tests/shared/unit_tests/reporting/test_pages_writer.py)
+      for stale-base rejection and recovery. Avoid inducing a live branch race.
 
 ### Operational reporting review
 

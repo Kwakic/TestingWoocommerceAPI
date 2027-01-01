@@ -17,7 +17,13 @@ from scripts.reporting.verification import verify_staging_artifacts as verifier
 from scripts.staging.evidence import Evidence
 from scripts.staging.validation import SECRETS
 from tests.shared.unit_tests.paths import ROOT
-from .helpers import PUBLISHED, STARTED, report
+from scripts.reporting.preview import preview_publisher_site as preview
+from scripts.reporting.publisher import (
+    publisher_site as central,
+    publisher_sources as sources,
+    publication_receipts as receipts,
+)
+from .helpers import PUBLISHED, STARTED, report, read, save, simulate
 
 
 @pytest.fixture
@@ -235,3 +241,105 @@ def bundle(tmp_path, monkeypatch):
         return record, names, files
 
     return build
+
+
+@pytest.fixture
+def batch(tmp_path, submissions, bundle, simulate_cli, monkeypatch):
+    """Use actual ZIP verifiers and both history engines. Stub GitHub and Java only."""
+    builder = central.builder
+    ci_generate = builder.publisher.run_allure
+    monkeypatch.setattr(builder, "_check_cli", lambda: None)
+
+    def render(inputs, out):
+        if out.name == "release":
+            simulate(inputs, out)
+        else:
+            ci_generate(inputs, out)
+
+    monkeypatch.setattr(builder.publisher, "run_allure", render)
+    template = read(preview.SNAPSHOT)["run"]
+    pending = {}
+    calls = []
+
+    def release(number=11, attempt=1, problem=None):
+        record, names, files = bundle(problem, number=number, attempt=attempt)
+        record.update(complete=record["export"] == "OK", synthetic=False)
+        save(tmp_path, record, names, files)
+        run = template | dict(
+            id=int(record["run_id"]),
+            run_attempt=attempt,
+            run_number=number,
+            head_sha=record["commit"],
+            conclusion="failure" if problem else "success",
+        )
+        pending[sources.source(run)] = lambda: verifier.verified_bundle(
+            record, tmp_path
+        )
+        return run
+
+    def operational(number, suite="smoke", entity="orders"):
+        prepare, _ = submissions
+        submission = prepare(number, suite, (entity,))
+        run = template | dict(
+            id=int(submission["run_id"]),
+            run_number=number,
+            head_sha=submission["commit"],
+            path=f".github/workflows/{suite}.yml",
+            name=f"{suite} tests",
+            workflow_id=99,
+        )
+        job = (
+            f"Playwright UI Tests ({entity}) / Test •"
+            if suite == "ui"
+            else f"Test • {entity}"
+        )
+        started = "2026-01-01T00:00:00Z"
+        jobs = [
+            dict(
+                id=10,
+                name=job,
+                run_attempt=1,
+                conclusion="success",
+                steps=[
+                    dict(
+                        name="Upload Allure results",
+                        conclusion="success",
+                        started_at=started,
+                        completed_at=started,
+                    )
+                ],
+            )
+        ]
+        artifacts = [
+            a | dict(created_at=started, expired=False) for a in submission["inventory"]
+        ]
+        pending[sources.source(run)] = lambda: (artifacts, jobs)
+        return run
+
+    def resolve(item):
+        calls.append(item)
+        return pending[item]()
+
+    def stage(previous, *runs, base="b" * 40, first=dict.fromkeys(receipts.SUITES, 11)):
+        output = tmp_path / f"result-{len(list(tmp_path.glob('result-*')))}"
+        pages = [dict(total_count=len(runs), workflow_runs=[run]) for run in runs]
+        result = central.stage_batch(
+            previous or tmp_path / "empty",
+            output,
+            base=base,
+            pages=pages,
+            first=first,
+            read_ci=resolve,
+            read_staging=resolve,
+            now=PUBLISHED,
+            bootstrap=previous is None,
+        )
+        return output, result
+
+    stage.release, stage.ci, stage.calls, stage.pending = (
+        release,
+        operational,
+        calls,
+        pending,
+    )
+    return stage

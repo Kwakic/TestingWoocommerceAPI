@@ -339,8 +339,8 @@ intact. Reserve `staging/release/` for the consolidated report and
 `publication-state/staging/release/` for future hosted replay state.
 The [local rehearsal](#isolated-staging-history) starts with empty history.
 Do not copy checkpoints, merge counts, backfill from JUnit or overwrite CI
-paths. A new prefix alone is insufficient. The current publisher does not
-accept the CD producer or its consolidated artifacts.
+paths. The [controlled publisher](#hosted-rollout-contract) verifies the CD
+producer and its consolidated artifacts before updating Staging separately.
 
 Record the last CI and first Staging run links, UTC times, full commit SHAs,
 first candidate digest and selection differences at cutover. Keep earlier
@@ -860,7 +860,7 @@ tree. Its `exit_code` is 1 with outstanding failures and 0 otherwise.
 The #11-only preview command exits 1 if that source is unresolved.
 The hosted preview reports its own outcome independently of the CD verdict.
 Preview receipts exist only in the ZIP. A new preview starts from Pages, so
-the same expiry can surface again until receipts are persisted in 3c.
+the same expiry can surface again until a successful push persists receipts.
 
 **The site and its receipts must travel in one `gh-pages` commit.** A dry-run
 or failed push advances neither on the remote. The next scan reads only the
@@ -883,51 +883,78 @@ party. Keep the base revision and handoff values independent of the ZIP.
 
 #### Hosted rollout contract
 
-**3b — Hosted preview**
+**2C.4.3.3c — Controlled Pages writer**
 
-[Preview combined QA reports](../../.github/workflows/publisher-preview.yml)
-runs on GitHub Actions once this workflow is on `main`. It reads the same
-source runs and Pages branch as the operational publisher. The only output
-for review is a seven-day Actions artifact. The
-[existing CI publisher](../../.github/workflows/dashboard-publisher.yml)
-remains the only Pages writer. The preview cannot deploy an application,
-approve a release or publish to Pages.
+[Deploy GitHub Pages 🚀](../../.github/workflows/dashboard-publisher.yml)
+handles both previews and writes. The earlier **Preview combined QA reports**
+workflow was a read-only rehearsal alongside the original CI publisher.
+This replacement listens directly to the five CI producers and
+**Build WooCommerce candidate**. No second workflow writes the same branch.
+
+> [!IMPORTANT]
+> The [reviewed policy](../../.github/scripts/ci/publisher-rollout.json) currently
+> has `publish: false`. Merging in this state would pause **all** Pages updates,
+> including CI. Keep the existing workflow live until a clean hosted preview
+> and [cutover review](README_QA_RELEASE_ASSESSMENT.md#hosted-preview-acceptance).
+> A ZIP alone is insufficient. A later error job can still turn the run red.
 
 ```mermaid
 flowchart TD
-    CD[Build WooCommerce candidate completed] --> Scan
-    CI[Deploy GitHub Pages completed] --> Scan
-    ID[Validated manual release run ID] --> Scan
-    Scan[Read all six inventories and the Pages revision] --> Seed[Import matching CI records on a private copy]
-    Seed --> Work{Work or CI comparison needed?}
-    Work -->|No| End[Skip Java and artifact upload]
-    Work -->|Yes| Render[Compare CI and render eligible attempts with Allure]
-    Render --> Check{Valid tree and unchanged Pages base?}
-    Check -->|No| Reject[Fail without a ZIP]
-    Check -->|Yes| Zip[Upload only the checked site]
-    Zip --> Status[Fail if reporting errors remain or expiry was detected]
+    CI[Operational CI or delivery completed] --> Scan
+    ID[Validated manual source ID] --> Scan
+    Scan[Read all six inventories and Pages revision] --> Seed[Check receipts or import retained CI on a private copy]
+    Seed --> Work{Outstanding work or migration?}
+    Work -->|No| End[Skip rendering and publication]
+    Work -->|Yes| Render[Compare legacy CI and render eligible attempts]
+    Render --> Check{Valid tree and unchanged base?}
+    Check -->|No| Reject[Fail before upload]
+    Check -->|Yes| Zip[Upload checked site for seven days]
+    Zip --> Enabled{Writes permitted?}
+    Enabled -->|No| Status
+    Enabled -->|Yes| Verify[Fresh checkout and independent writer checks]
+    Verify -->|Stale or invalid| Stop[Fail and require a new scan]
+    Verify -->|Valid and changed| Push[Push one commit with reports and receipts]
+    Verify -->|Identical| Status
+    Push --> Status[Surface unresolved or newly expired attempts]
 ```
 
-The [reviewed policy](../../.github/scripts/ci/publisher-rollout.json) requires
-`publish: false`. These inclusive run numbers select the preview inputs.
-They do not start public Staging history.
+| Control | Effect |
+|---|---|
+| Reviewed `publish` boolean | Only `true` permits a write. Both jobs read the policy from trusted code on `main`. |
+| Repository variable `QA_PUBLISHER_MODE` | Unset or `publish` respects the reviewed policy. Set `preview` to suspend writes. Unknown values also prevent writes. |
+| Manual `preview_only` | Checked by default. Clear only for an intentional retry with publication enabled. |
+| `first` | Inclusive **workflow run numbers**. The first successful push persists these in `publication-state/rollout.json`. A changed boundary subsequently fails validation. |
 
-| Scope | Smoke | Integration | UI | Regression | Performance | Staging |
+| Proposed first eligible run | Smoke | Integration | UI | Regression | Performance | Staging |
 |---|---:|---:|---:|---:|---:|---:|
-| Hosted preview | 347 | 297 | 236 | 238 | 40 | 22 |
+| Cutover | 347 | 297 | 236 | 238 | 40 | 24 |
 
-The job starts with trusted default-branch code, pinned actions and only
-`actions: read` and `contents: read`. It checks repository and workflow
-identities, branch and event. A failed or timed-out CD run can supply a
-complete failed report. Cancellation is neutral. PR evidence, Contract
-and manual entity runs stay out of public trends.
+Each wake-up scans all six workflows. A manual ID must appear in this
+inventory and cannot narrow the scan. Trusted pushes to `main` supply
+delivery evidence. Complete failed releases can enter history. A valid
+partial updates only the latest attempt. Cancellations are neutral.
+PR evidence, Contract and manual entity runs stay outside published trends.
 
-Each trigger scans all six workflows. A manual ID must appear in this
-inventory. It cannot narrow the scan. Serialized previews use
-`cancel-in-progress: false`. If an event is missed, a later scan can still
-find its source. Incomplete or overlapping pages stop the scan. If the
-current Pages revision changes during preparation, wait for the next scan
-or dispatch again. Never reuse that ZIP.
+The workflow serializes the whole transaction. Both jobs use the same
+trusted default-branch revision, pinned actions and checkouts without
+persisted credentials. Only **prepare** downloads source ZIPs and runs
+Allure. It has `contents: read` and `actions: read`. The output artifact
+contains only the site, including the empty `.nojekyll` marker. The
+artifact ID, site hash and Pages base commit travel separately as job outputs.
+
+The Python verification step requires only the standard library and PyYAML.
+It rebuilds ownership labels from the [entity registry](../../EcommerceAPI/src/metadata/entity_metadata.py).
+Importing a pytest plugin here can reject every Staging result while CI reports
+still render. The [isolated verifier test](../../tests/shared/unit_tests/reporting/test_publisher_sources.py)
+checks passing, failed and partial evidence in a fresh interpreter with only
+PyYAML available. Run it from the repository root with the QA environment active.
+
+```bash
+python -m pytest -p no:EcommerceAPI.plugins.allure_autogen -o addopts= -q tests/shared/unit_tests/reporting/test_publisher_sources.py -k only_pyyaml
+```
+
+Expect three passing cases. A hosted preview also needs an `APPLIED` Staging
+receipt and `staging/release/index.html` for a complete release.
 
 The [migration check](../../scripts/reporting/publisher/ci_migration.py)
 matches retained CI entries to Actions and creates provisional receipts.
@@ -939,15 +966,15 @@ still leave safe independent changes available for review.
 
 **Inspect a hosted run**
 
-1. Open **Actions → Preview combined QA reports**. Select an automatic run
-   or choose **Run workflow → main**. For a manual run, copy the numeric
-   ID after `/actions/runs/` from a completed **Build WooCommerce candidate**
-   push to `main` at or above the boundary. Use a recent run with its three
-   artifacts. The display number such as #22 is a different value.
-2. Check the summary for the Pages commit, site hash, CI comparisons,
+1. Open **Actions → Deploy GitHub Pages 🚀**. Select an automatic run
+   or choose **Run workflow → main**. Leave **preview_only** checked.
+   Copy the numeric ID after `/actions/runs/` from an eligible completed
+   CI or delivery run. The display number such as #24 is a different value.
+2. Check the **prepare** summary for the Pages commit, site hash, CI comparisons,
    reporting errors and changed paths. A no-work scan produces no ZIP.
    Check the [acceptance list](README_QA_RELEASE_ASSESSMENT.md#hosted-preview-acceptance)
-   before considering a writer.
+   before permitting writes.
+
 3. Download `qa-site-preview-<publisher-run-id>-<attempt>.zip` under
    **Artifacts**. Extract it into a fresh directory, for example
    `reports/publisher-previews/hosted`. Keep the extracted CI attachments
@@ -963,20 +990,37 @@ still leave safe independent changes available for review.
    A first partial attempt has metadata only. Stop the server with Ctrl+C.
    The homepage link is planned for 2C.4.4.
 
-**3c — Separately reviewed writer**
+**Cutover and recovery**
 
-1. Seed verified CI receipts at cutover. Give only the replacement writer
-   `contents: write`. Allow `QA_PUBLISHER_MODE` only to downgrade to preview.
-   Start Staging with the first eligible release after activation.
-2. Transfer only the generated site. Keep source archives and private
-   runner files out of the writer. Use trusted default-branch code there.
-   Independently validate the site tree, file allowlist, schemas, receipts
-   and report bytes in the writer, including a test with a forged site and
-   a matching handoff hash. Commit the site and receipts together.
-   Count an attempt as published only after the push succeeds.
-3. Serialize publication with `cancel-in-progress: false`. Fail visibly on
-   a changed Pages base. The next trigger reconciles against the fresh
-   revision. Never force-push or patch a stale preview.
+1. Review the final rehearsal on `main`. Confirm a clean result with real
+   Staging evidence. Check the next delivery run number immediately before
+   activation. If #24 already ran, adjust the proposed Staging boundary
+   to the first post-activation run. Keep the CI boundaries for migration.
+2. Enable `publish` only through reviewed code. Check **Settings → Secrets
+   and variables → Actions → Variables** for a preview override. Never
+   promote a downloaded ZIP or copy rehearsal receipts to Pages.
+3. The [writer](../../scripts/reporting/publisher/pages_writer.py) uses
+   `actions: read` and `contents: write`. It downloads the same run's
+   generated site by artifact ID outside the checkout. It checks hashes,
+   receipts, changed paths, pinned Allure assets, portal HTML and source
+   metadata against a fresh Pages snapshot. Staging permits no attachments.
+   Only the final command receives the write token through `GH_TOKEN`.
+4. The writer pushes one commit only when content changed. A fast-forward
+   adds a commit on top of the original Pages revision. If Pages moved,
+   Git rejects the competing update. Start a new scan from the new revision.
+   Never force-push or reuse a stale preview.
+5. Check the final workflow status separately from the CD verdict. A
+   source-specific failure can leave healthy updates published with an
+   error receipt. **reporting-errors** turns that run red after the transfer.
+   A failed push leaves both reports and receipts unchanged on the remote.
+
+| Symptom | Action |
+|---|---|
+| Preparation exits 1 with a redirected log | Read the last phase in **Summary**. Renderer output stays private. For a changed base, wait for the next scan or dispatch again. |
+| ZIP uploaded and run red | Check the suite, run, attempt and reason in the summary and `publication-state/receipts/<suite>-receipt.json`. A ZIP is provisional until the branch advances. |
+| `INVALID_CANDIDATE`, `INVALID_EVIDENCE` or `INVALID_ALLURE` | Compare the three original ZIPs against the [Staging verifier](#verify-the-staging-publisher-source). Do not edit the archives. |
+| `UNRESOLVED` | Correct the missing evidence, selection or rendering problem. The next scan retries eligible attempts. |
+| `ABANDONED_EXPIRED` | The upload is confirmed expired. After a successful push the same attempt is terminal. A newer eligible attempt may supply fresh evidence. |
 
 ### Offline Staging export check
 
@@ -1119,13 +1163,13 @@ HTML is a standalone report. The operational publisher uses the validated source
 run's raw artifact IDs and the latest committed history for each destination.
 A failed preview-HTML job can therefore be recovered while raw results exist.
 If an HTML artifact advertises a destination whose raw results are missing,
-publication stops. An entity that uploaded neither artifact supplies no evidence.
+publication of that source stops. An entity that uploaded neither artifact supplies no evidence.
 
 ### Publication order and retention
 
 Only the publisher holds the repository-wide `github-pages-publisher` lock.
-One job runs and up to 100 wait with `queue: max`. GitHub can cancel additional
-jobs when the queue is full. Jobs enter the queue when ready, so a later test
+One workflow run proceeds and up to 100 wait with `queue: max`. GitHub can cancel additional
+runs when the queue is full. Runs enter the queue when ready, so a later test
 execution can publish first. Test matrices and pytest workers continue to run
 independently. [GitHub Actions concurrency](https://docs.github.com/en/actions/how-tos/write-workflows/choose-when-workflows-run/control-workflow-concurrency)
 
@@ -1159,7 +1203,7 @@ evidence. Each other browser contributes its preceding evidence. A report's
 
 Superseded automatic requests and already published attempts cannot replace
 newer results. A missing upload, expired raw archive, ambiguous match or
-conflicting archive provenance stops staging before the branch write. Legacy
+conflicting archive provenance blocks that source while independent reports can proceed. Legacy
 uploads can be attributed using GitHub's job and upload records. A report
 imported as a legacy baseline has no pre-run checkpoint, so replacing that
 baseline with a newer attempt is unavailable.
@@ -1185,17 +1229,15 @@ Migration requires an identifiable source run for the existing report.
    For a late insertion or attempt replacement, the raw artifacts for subsequent runs being replayed
    must also remain available. HTML previews remain downloadable for 30 days.
 2. Open **Actions → Deploy GitHub Pages 🚀 → Run workflow** on the default
-   branch. Enter the source test run ID. This requests publication only.
-3. Open the publisher job (`deploy-dashboard`). Check **Validate report source**
-   in the separate validation job, then **Generate reports and stage the
-   dashboard** and **Publish staged site to gh-pages** in the publisher job. The first failing step
-   identifies validation, artifact, rendering or branch-write failures. A retry
-   starts with a fresh branch checkout. A completed duplicate skips the push.
-4. If publication changes the site, inspect the new `gh-pages` commit. Its `build.json` identifies the triggering
-   run and affected paths. Each report's `publication.json` identifies the run
-   currently shown. The index, reports, history and run records move together in
-   one fast-forward push. A failed stage or rejected push leaves the prior commit
-   available in full. Retry if another writer moved the branch.
+   branch. Enter the source test run ID. Clear **preview_only** only for
+   an enabled publication retry. The scan can include other pending sources.
+3. Inspect **prepare**, **write** and **reporting-errors** using the
+   [recovery table](#hosted-rollout-contract). A completed duplicate skips the push.
+4. Inspect the new `gh-pages` commit. Its receipts identify the processed
+   attempts. Each report's `publication.json` identifies the results shown.
+   Root `build.json` describes the most recent CI update. A Staging-only
+   publication leaves it and the CI portal unchanged.
+
 5. Check the separate **Pages build and deployment** run and the live report's
    **Source run** link. GitHub controls deployment of the branch to the live
    site and may supersede intermediate deployments. If the branch already
@@ -1217,11 +1259,12 @@ historical report requires its raw inputs.
 3. Confirm the separate GitHub-managed Pages deployment and open the live
    report to verify the same evidence.
 4. Dispatch **Deploy GitHub Pages 🚀** on the default branch with the same
-   source run ID and unchanged attempt. Confirm a skipped push, one history
+   source run ID and unchanged attempt. Clear **preview_only** for this check when enabled. Confirm a skipped push, one history
    point and no additional commit for that source. Other suites may advance
    the branch during this check.
 
-A successful duplicate dispatch may report `Source run ... already accounted for or outside retained history.` For a known current run, verify the `deploy-dashboard` job skips **Publish staged site to gh-pages**. An out-of-window run can also be a no-op, so choose a known current run for this check.
+For a known current source with no other pending updates, expect
+**No eligible work. Pages unchanged.** Verify that **write** was skipped.
 
 Pre-merge hosted validation requires an isolated repository with its own
 eligible default-branch source runs and Pages configuration. Local checks and

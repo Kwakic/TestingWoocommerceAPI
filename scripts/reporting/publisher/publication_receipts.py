@@ -20,7 +20,25 @@ SUITES = {name for name, _ in PRODUCERS.values()}
 STATE = Path("publication-state")
 ROLLOUT = STATE / "rollout.json"
 ROOT_FILES = {"index.html", "style.css", "build.json", ".nojekyll"}
-REASONS = {"EXPIRED", "INVALID_SOURCE", "REPLAY_UNAVAILABLE", "GENERATION_FAILED"}
+# Only these fixed codes may cross into the public ledger or Actions summary.
+SOURCE_ERRORS = {
+    "candidate": "INVALID_CANDIDATE",
+    "release evidence": "INVALID_EVIDENCE",
+    "Allure results": "INVALID_ALLURE",
+    "source API": "SOURCE_API_FAILED",
+    "source inventory or download": "DOWNLOAD_FAILED",
+    "missing or ambiguous artifact": "MISSING_OR_AMBIGUOUS_UPLOAD",
+    "upload interval": "UPLOAD_TIMING_MISMATCH",
+    "required job outcome": "JOB_OUTCOME_MISMATCH",
+    "artifact digest": "INVALID_DIGEST",
+    "expired or unavailable artifact": "EXPIRED",
+}
+REASONS = {
+    *SOURCE_ERRORS.values(),
+    "INVALID_SOURCE",
+    "REPLAY_UNAVAILABLE",
+    "GENERATION_FAILED",
+}
 # These are static assets emitted by the pinned Allure CLI, never test uploads.
 PLUGINS = {
     "behaviors/index.js": "1db0d55ecf6ba837a75f327fd2e7e8be4c22167ce47cfea00d793018fe62f4b8",
@@ -81,12 +99,12 @@ def receipt_path(suite):
     return STATE / "receipts" / f"{suite}-receipt.json"
 
 
-def tree_hash(root):
+def tree_hash(root, *, exclude=()):
     """Bind relative paths and file bytes without timestamps or ambiguous joins."""
     files = {}
     for path in root.rglob("*"):
         builder._plain(path)
-        if path.is_file():
+        if path.is_file() and path.relative_to(root).as_posix() not in exclude:
             with path.open("rb") as stream:
                 files[path.relative_to(root).as_posix()] = file_digest(
                     stream, "sha256"

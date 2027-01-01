@@ -2,6 +2,9 @@
 
 import json
 from pathlib import Path
+import shutil
+import subprocess
+import sys
 from zipfile import ZipFile
 
 import pytest
@@ -69,6 +72,44 @@ def verify(metadata, paths):
         metadata["artifacts"],
         paths.__getitem__,
     )
+
+
+@pytest.mark.parametrize("problem", [None, "UI", "Smoke"])
+def test_hosted_verifier_with_only_pyyaml(metadata, archives, tmp_path, problem):
+    """Keep local pytest plugins and installed packages out of the hosted verifier."""
+    paths = archives(problem)
+    dependencies = tmp_path / "dependencies"
+    shutil.copytree(Path(yaml.__file__).parent, dependencies / "yaml")
+    # A fresh isolated interpreter cannot inherit pytest's module cache or
+    # PYTHONPATH. The prepare job installs only PyYAML for the candidate policy.
+    program = """
+import json
+from pathlib import Path
+import sys
+
+sys.path[:0] = sys.argv[1:]
+from scripts.reporting.publisher import publisher_sources as sources
+
+data, paths = json.load(sys.stdin)
+run = data["run"]
+bundle = sources.verify_staging(
+    sources.source(run), run, data["jobs"], data["artifacts"],
+    lambda artifact_id: Path(paths[str(artifact_id)]),
+)
+assert "pytest" not in sys.modules and "EcommerceAPI.plugins.reporting" not in sys.modules
+print(bundle.record["release"], bundle.complete)
+"""
+    result = subprocess.run(
+        [sys.executable, "-I", "-S", "-B", "-c", program, str(ROOT), str(dependencies)],
+        input=json.dumps([metadata, {key: str(path) for key, path in paths.items()}]),
+        capture_output=True,
+        text=True,
+        timeout=30,
+        cwd=tmp_path,
+    )
+    assert result.returncode == 0, result.stderr
+    expected = {None: "PASS True", "UI": "FAIL True", "Smoke": "FAIL False"}
+    assert result.stdout.strip() == expected[problem]
 
 
 def test_snapshot_matches_reviewed_record_and_current_workflow(metadata):
@@ -369,9 +410,12 @@ def test_hosted_download_uses_verified_ids_and_discards_archives(
         result, checked, unavailable, changes = hosted.prepare(tmp_path, first)
         assert result.exit_code == checked == unavailable == 0
         assert "staging/release/" in changes and len(downloads) == 3
+        metadata_only = github.staging_metadata(item)
+        assert len(downloads) == 3
         report = tmp_path / "site/staging/release"
         assert (report / "index.html").exists() is (problem != "Smoke")
         state = json.loads((report / "publication.json").read_bytes())
+        assert metadata_only["sha256"] == state["latest_attempt"]["sha256"]
         assert state["latest_attempt"]["release"] == ("FAIL" if problem else "PASS")
         assert bool(state["latest_complete"]) is (problem != "Smoke")
     assert all(not path.parent.exists() for path in downloads)

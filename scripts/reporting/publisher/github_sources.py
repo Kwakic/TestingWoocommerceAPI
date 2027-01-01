@@ -1,4 +1,4 @@
-"""Repository-scoped GitHub reads for the combined report preview."""
+"""Repository-scoped GitHub reads for the combined report publisher."""
 
 import json
 from pathlib import Path
@@ -52,7 +52,7 @@ def current_base():
 
 
 def inventory(first, requested=""):
-    """Read all six inventories, even when only one producer woke the preview.
+    """Read all six inventories, even when only one producer woke the publisher.
 
     A dispatch ID is a required member of the scan, never a way to narrow it
     or to bypass the reviewed boundary. Cancelled releases are neutral.
@@ -61,11 +61,13 @@ def inventory(first, requested=""):
     if requested:
         require(re.fullmatch("[1-9][0-9]{0,18}", requested), "invalid dispatch ID")
         run = get(f"actions/runs/{requested}")
-        require(run["id"] == int(requested) and run["path"] == sources.CD_PATH)
+        require(run["id"] == int(requested) and run["path"] in sources.PRODUCERS)
+        suite = sources.PRODUCERS[run["path"]][0]
+        require(run["workflow_id"] == WORKFLOWS[suite], "unexpected workflow")
         # Apply the same origin and workflow guards even to neutral cancellations.
         cancelled = run["conclusion"] == "cancelled"
         required = sources.source(run | {"conclusion": "failure"} if cancelled else run)
-        require(required and required.number >= first["staging"], "ineligible release")
+        require(required and required.number >= first[suite], "ineligible source")
         if cancelled:
             return []
     runs = []
@@ -96,8 +98,7 @@ def check_current(item):
 def read_ci(item):
     """Supply the same report inventory shape as the operational publisher."""
     check_current(item)
-    endpoint = f"actions/runs/{item.run_id}"
-    jobs = sources._inventory(pages(f"{endpoint}/jobs?filter=all&per_page=100"), "jobs")
+    jobs, uploads = sources.run_inventory(item, pages)
     require(
         all(
             j["run_id"] == item.run_id
@@ -108,9 +109,7 @@ def read_ci(item):
         "job identity",
     )
     artifacts = []
-    for raw in sources._inventory(
-        pages(f"{endpoint}/artifacts?per_page=100"), "artifacts"
-    ):
+    for raw in uploads:
         name = raw["name"]
         if not (name.endswith("-allure-results") or name.startswith("report-")):
             continue
@@ -134,6 +133,15 @@ def read_ci(item):
         )
     check_current(item)
     return artifacts, jobs
+
+
+def staging_metadata(item):
+    """Recheck the three upload digests without bringing any ZIP into the writer."""
+    check_current(item)
+    jobs, uploads = sources.run_inventory(item, pages)
+    _, record = sources._select(item, jobs, uploads)
+    check_current(item)
+    return record
 
 
 def read_staging(item):

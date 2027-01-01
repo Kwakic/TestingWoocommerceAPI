@@ -331,6 +331,14 @@ def verify_staging(
         raise VerificationError("source inventory or download") from None
 
 
+def run_inventory(item, get_pages):
+    """List complete job and artifact inventories for one run across all attempts."""
+    endpoint = f"actions/runs/{item.run_id}"
+    jobs = _inventory(get_pages(f"{endpoint}/jobs?filter=all&per_page=100"), "jobs")
+    uploads = _inventory(get_pages(f"{endpoint}/artifacts?per_page=100"), "artifacts")
+    return jobs, uploads
+
+
 def read_staging_run(expected: Source, get_run, get_pages, download) -> VerifiedBundle:
     """Read fresh REST data before and after the three ID-based downloads.
 
@@ -345,10 +353,7 @@ def read_staging_run(expected: Source, get_run, get_pages, download) -> Verified
     try:
         run = get_run(endpoint)
         _require(source(run) == expected, "superseded attempt")
-        jobs = _inventory(get_pages(f"{endpoint}/jobs?filter=all&per_page=100"), "jobs")
-        artifacts = _inventory(
-            get_pages(f"{endpoint}/artifacts?per_page=100"), "artifacts"
-        )
+        jobs, artifacts = run_inventory(expected, get_pages)
         result = verify_staging(expected, run, jobs, artifacts, download)
         _require(source(get_run(endpoint)) == expected, "superseded attempt")
         return result

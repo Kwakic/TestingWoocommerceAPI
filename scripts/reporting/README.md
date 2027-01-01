@@ -1,7 +1,7 @@
 # Reporting after a test run
 
 This package holds reporting code shared by the CI publisher, local
-rehearsals and hosted preview. The [root scripts guide](../README.md) covers the release
+rehearsals and controlled publication. The [root scripts guide](../README.md) covers the release
 worker that produces the archives. The [Allure guide](../../docs/ci/README_ALLURE.md)
 owns operating instructions, retention, history rules and recovery.
 
@@ -11,36 +11,42 @@ owns operating instructions, retention, history rules and recovery.
 |---|---|
 | `verification/` | [Verify the three Staging ZIPs](verification/verify_staging_artifacts.py) against the run record, checksums and individual case outcomes. |
 | `allure/` | [Read CI results and render reports](allure/allure_results.py). [Staging history rules](allure/staging_history.py) govern ordering, retries and restored state. The [builder](allure/build_staging_history.py) applies those rules and replaces a validated report. |
-| `publisher/` | [Select CI attempts](publisher/source_attempts.py) and [publish CI reports](publisher/publish_reports.py). For the combined preview, [check source runs](publisher/publisher_sources.py), [assemble the site](publisher/publisher_site.py) and [validate receipts](publisher/publication_receipts.py). A receipt records which source attempt produced the files and their hashes. |
+| `publisher/` | [Select CI attempts](publisher/source_attempts.py) and [publish CI reports](publisher/publish_reports.py). For the combined site, [check source runs](publisher/publisher_sources.py), [assemble the site](publisher/publisher_site.py) and [validate receipts](publisher/publication_receipts.py). A receipt records which source attempt produced the files and their hashes. |
 | `portal/` | [Generate the QA index](portal/generate_portal.py) using the [adjacent stylesheet](portal/style.css) and the existing entity registry. |
 | `preview/` | Rehearse a [single Staging source](preview/preview_staging_source.py) or a [combined site](preview/preview_publisher_site.py) locally. The [hosted preview](preview/hosted_publisher.py) checks the source inventory, Pages revision and changed paths around the same batch engine. |
 
 Keep GitHub job inputs, summaries and exit handling in the
-[Actions command](../../.github/scripts/ci/preview_reports.py). The
+[Actions command](../../.github/scripts/ci/dashboard_publisher.py). The
 [GitHub reader](publisher/github_sources.py) supplies source data to the
 publisher. The [CI migration check](publisher/ci_migration.py) imports
 existing records and rebuilds overlapping CI reports for comparison.
+The [Pages writer](publisher/pages_writer.py) checks the transferred site against
+a fresh base, rechecks upload metadata and makes one fast-forward push.
+The [transaction tests](../../tests/shared/unit_tests/reporting/test_pages_writer.py)
+use local Git remotes to exercise conflicts without changing Pages.
 See the [hosted runbook](../../docs/ci/README_ALLURE.md#hosted-rollout-contract)
 and [workflow tests](../../tests/shared/unit_tests/reporting/test_hosted_publisher.py).
 
 ```mermaid
 flowchart LR
-    CI[Existing CI workflow] --> Pub[CI publisher]
+    Hosted[Read-only preparation] --> Pub[CI publisher]
     Pub --> Render[Shared Allure renderer]
     Pub --> Portal[QA index and CSS]
     Local[Local preview] --> Check[Verify Staging evidence]
-    Hosted[Read-only Actions preview] --> Check
+    Hosted --> Check
     Hosted --> Compare[Compare existing CI reports]
     Compare --> Site
     Check --> Build[Isolated Staging history]
     Build --> Render
     Build --> Site[Check site and receipts]
     Base[Private Pages snapshot] --> Site
-    Site --> Zip[Preview ZIP]
+    Pub --> Site
+    Site --> Zip[Generated site ZIP]
+    Zip -->|When enabled| Write[Recheck against Pages and push one commit]
 ```
 
-The [current workflow](../../.github/workflows/dashboard-publisher.yml) publishes
-CI reports. The [combined preview](../../docs/ci/README_ALLURE.md#rehearse-the-combined-site)
+The [current workflow](../../.github/workflows/dashboard-publisher.yml) prepares
+CI and Staging reports together. The [combined preview](../../docs/ci/README_ALLURE.md#rehearse-the-combined-site)
 keeps Staging under `staging/release/`. A local preview never marks a hosted run as published.
 
 ## Commands

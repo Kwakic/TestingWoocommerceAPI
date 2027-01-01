@@ -1,223 +1,170 @@
 name: Deploy GitHub Pages 🚀
 
 on:
-
-  workflow_dispatch:
-    inputs:
-      source_run_id:
-        description: Workflow run ID containing the reports to republish
-        required: true
-        type: number
-
   workflow_run:
-
     workflows:
       - Smoke Tests 🔥
       - Integration Tests 🔗
       - Regression Tests 🔬
       - Performance Tests ⏱️
       - UI Tests 🎭
+      - Build WooCommerce candidate
+    branches: [main]
+    types: [completed]
+  workflow_dispatch:
+    inputs:
+      source_run_id:
+        description: Completed operational CI or delivery run ID on main
+        required: true
+        type: string
+      preview_only:
+        description: Validate and upload the site without updating Pages
+        type: boolean
+        default: true
 
-    types:
-      - completed
-
-# Every job starts with no token permissions. Each job grants only the
-# permissions it needs below.
 permissions: {}
 
-jobs:
+# Serialize the entire read/check/write transaction, including manual retries.
+concurrency:
+  group: github-pages-publisher
+  cancel-in-progress: false
+  queue: max
 
-  # Validate the source run before any privileged job downloads its files.
-  # workflow_run grants this workflow access to write credentials even though
-  # the completed test workflow may have been triggered by less-trusted code.
-  validate-source-run:
-    name: Validate report source
+env:
+  QA_PUBLISHER_MODE: ${{ vars.QA_PUBLISHER_MODE }}
+  PREVIEW_ONLY: ${{ inputs.preview_only }}
+
+jobs:
+  prepare:
     if: >-
-      github.event_name == 'workflow_dispatch' ||
-      (github.event.workflow_run.head_branch == github.event.repository.default_branch &&
-       github.event.workflow_run.head_repository.full_name == github.repository &&
-       contains(fromJSON('["push", "schedule", "workflow_dispatch"]'), github.event.workflow_run.event))
+      github.repository == 'Kwakic/TestingWoocommerceAPI' &&
+      github.event.repository.default_branch == 'main' &&
+      github.ref == 'refs/heads/main' &&
+      (github.event_name == 'workflow_dispatch' ||
+       (github.event.workflow_run.head_repository.full_name == github.repository &&
+        github.event.workflow_run.head_branch == 'main' &&
+        contains(fromJSON('["success","failure","timed_out"]'), github.event.workflow_run.conclusion) &&
+        ((github.event.workflow_run.workflow_id == 457007566 && github.event.workflow_run.event == 'push') ||
+         (contains(fromJSON('[273393230,274193297,353354739]'), github.event.workflow_run.workflow_id) &&
+          contains(fromJSON('["push","workflow_dispatch"]'), github.event.workflow_run.event)) ||
+         (contains(fromJSON('[273393226,273393222]'), github.event.workflow_run.workflow_id) &&
+          contains(fromJSON('["schedule","workflow_dispatch"]'), github.event.workflow_run.event)))))
     runs-on: ubuntu-latest
-    timeout-minutes: 3
+    timeout-minutes: 60
     permissions:
+      contents: read
       actions: read
     outputs:
-      run_id: ${{ steps.validate.outputs.run_id }}
-      head_sha: ${{ steps.validate.outputs.head_sha }}
-      run_number: ${{ steps.validate.outputs.run_number }}
-      attempt: ${{ steps.validate.outputs.attempt }}
-      suite: ${{ steps.validate.outputs.suite }}
+      publish: ${{ steps.prepare.outputs.publish }}
+      base: ${{ steps.prepare.outputs.base }}
+      sha256: ${{ steps.prepare.outputs.sha256 }}
+      failed: ${{ steps.prepare.outputs.failed }}
+      artifact_id: ${{ steps.transfer.outputs.artifact-id }}
     steps:
-      - name: Validate source workflow run
-        id: validate
-        shell: bash
+      - name: Check out trusted publisher code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+
+      - name: Read current Pages revision
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: gh-pages
+          path: pages-base
+          persist-credentials: false
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: "3.13"
+
+      - name: Install workflow policy reader
+        run: |
+          python -m pip install --only-binary=:all: --no-deps PyYAML==6.0.3
+
+      - name: Reconcile producer inventory and CI receipts
+        id: scan
         env:
           GH_TOKEN: ${{ github.token }}
-          REPOSITORY: ${{ github.repository }}
-          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
-          EVENT_ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
-          EVENT_NAME: ${{ github.event_name }}
-          SOURCE_RUN_ID: ${{ github.event.workflow_run.id || inputs.source_run_id }}
+          SOURCE_RUN_ID: ${{ inputs.source_run_id }}
+        run: python .github/scripts/ci/dashboard_publisher.py scan
+
+      - uses: ./.github/actions/setup-allure
+        if: steps.scan.outputs.work == 'true'
+
+      - name: Compare CI and prepare isolated Staging reports
+        id: prepare
+        if: steps.scan.outputs.work == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
-          set -euo pipefail
-
-          if [[ ! "$SOURCE_RUN_ID" =~ ^[0-9]+$ ]]; then
-            echo "A numeric source_run_id is required."
+          # Keep renderer diagnostics out of the public job log and artifact.
+          if ! python .github/scripts/ci/dashboard_publisher.py prepare > "$RUNNER_TEMP/preview-render.log" 2>&1; then
+            echo "::error::Preparation failed. Open the run Summary for the last check and recovery hint."
             exit 1
           fi
 
-          if [[ "$EVENT_NAME" == "workflow_dispatch" && "$GITHUB_REF" != "refs/heads/$DEFAULT_BRANCH" ]]; then
-            echo "Manual report publishing must run from the default branch ($DEFAULT_BRANCH)."
-            exit 1
-          fi
+      - name: Upload only the validated site
+        id: transfer
+        if: steps.prepare.outcome == 'success'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: qa-site-preview-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/publisher-preview/site/
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 7
 
-          run_json=$(gh api "repos/$REPOSITORY/actions/runs/$SOURCE_RUN_ID")
-          head_branch=$(jq -r '.head_branch // ""' <<< "$run_json")
-          head_repository=$(jq -r '.head_repository.full_name // ""' <<< "$run_json")
-          source_event=$(jq -r '.event // ""' <<< "$run_json")
-          source_name=$(jq -r '.name // ""' <<< "$run_json")
-          head_sha=$(jq -r '.head_sha // ""' <<< "$run_json")
-
-          if [[ "$head_branch" != "$DEFAULT_BRANCH" || "$head_repository" != "$REPOSITORY" ]]; then
-            echo "Reports may only be published from runs on this repository's default branch."
-            exit 1
-          fi
-
-          case "$source_event" in
-            push|schedule|workflow_dispatch) ;;
-            *) echo "Source event '$source_event' is not approved for report publishing."; exit 1 ;;
-          esac
-
-          case "$source_name" in
-            "Smoke Tests 🔥") suite=smoke ;;
-            "Integration Tests 🔗") suite=integration ;;
-            "Regression Tests 🔬") suite=regression ;;
-            "Performance Tests ⏱️") suite=performance ;;
-            "UI Tests 🎭") suite=ui ;;
-            *) echo "Workflow '$source_name' does not produce publishable reports."; exit 1 ;;
-          esac
-
-          if [[ ! "$head_sha" =~ ^[0-9a-f]{40}$ ]]; then
-            echo "Source workflow returned an invalid commit SHA."
-            exit 1
-          fi
-
-          attempt=$(jq -er '.run_attempt | select(type == "number" and . > 0)' <<< "$run_json")
-          if [[ -n "$EVENT_ATTEMPT" && "$EVENT_ATTEMPT" != "$attempt" ]]; then
-            echo "Source attempt $EVENT_ATTEMPT has been superseded by $attempt."
-            exit 0
-          fi
-          echo "attempt=$attempt" >> "$GITHUB_OUTPUT"
-          run_number=$(jq -er 'select(.status == "completed") | .run_number | select(type == "number" and . > 0)' <<< "$run_json")
-          echo "run_number=$run_number" >> "$GITHUB_OUTPUT"
-          echo "suite=$suite" >> "$GITHUB_OUTPUT"
-          echo "run_id=$SOURCE_RUN_ID" >> "$GITHUB_OUTPUT"
-          echo "head_sha=$head_sha" >> "$GITHUB_OUTPUT"
-
-  deploy-dashboard:
-
-    needs: validate-source-run
-    if: needs.validate-source-run.outputs.run_id != ''
-
+  write:
+    needs: prepare
+    if: >-
+      needs.prepare.result == 'success' && needs.prepare.outputs.publish == 'true' &&
+      needs.prepare.outputs.artifact_id != '' && github.ref == 'refs/heads/main' &&
+      (vars.QA_PUBLISHER_MODE == '' || vars.QA_PUBLISHER_MODE == 'publish') &&
+      (github.event_name == 'workflow_run' || inputs.preview_only == false)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
     permissions:
       contents: write
       actions: read
-
-    timeout-minutes: 60
-    concurrency:
-      group: github-pages-publisher
-      cancel-in-progress: false
-      queue: max
-
-    runs-on: ubuntu-latest
-
     steps:
-
-      # --------------------------------------------------
-      # Checkout repository
-      # --------------------------------------------------
-      - name: Checkout repository
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Check out trusted publisher code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
+          ref: ${{ github.sha }}
           persist-credentials: false
 
-      - name: Check for an existing Pages branch
-        id: existing_pages
-        shell: bash
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          set -euo pipefail
-          refs=$(gh api "repos/$GITHUB_REPOSITORY/git/matching-refs/heads/gh-pages")
-          exists=$(jq -er 'any(.[]; .ref == "refs/heads/gh-pages") | tostring' <<< "$refs")
-          echo "exists=$exists" >> "$GITHUB_OUTPUT"
-
-      - name: Checkout GitHub Pages
-        if: steps.existing_pages.outputs.exists == 'true'
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Read current Pages revision
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          persist-credentials: false
           ref: gh-pages
-          path: gh-pages
+          path: pages-base
+          persist-credentials: false
 
-      - uses: ./.github/actions/setup-allure
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: "3.13"
 
-      - name: List source artifacts
-        id: evidence
-        env:
-          SOURCE_ATTEMPT: ${{ needs.validate-source-run.outputs.attempt }}
-          GH_TOKEN: ${{ github.token }}
-          SOURCE_RUN_ID: ${{ needs.validate-source-run.outputs.run_id }}
-        run: |
-          set -euo pipefail
-          latest=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$SOURCE_RUN_ID" --jq .run_attempt)
-          if [[ "$latest" != "$SOURCE_ATTEMPT" ]]; then
-            echo "Source attempt $SOURCE_ATTEMPT was superseded while queued." >> "$GITHUB_STEP_SUMMARY"
-            exit 0
-          fi
-          echo "current=true" >> "$GITHUB_OUTPUT"
-          gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/actions/runs/$SOURCE_RUN_ID/artifacts?per_page=100" \
-            | jq '[.[].artifacts[] | select((.name | endswith("-allure-results")) or (.name | startswith("report-"))) | {id, name, digest, created_at, expired}]' > inventory.json
-          gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/actions/runs/$SOURCE_RUN_ID/jobs?filter=all&per_page=100" \
-            | jq '[.[].jobs[] | {id, name, run_attempt, conclusion, steps}]' > jobs.json
+      - name: Download this run's generated site outside the checkout
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          artifact-ids: ${{ needs.prepare.outputs.artifact_id }}
+          merge-multiple: true
+          path: ${{ runner.temp }}/publisher-preview/site/
 
-      - name: Generate reports and stage the dashboard
-        id: stage
-        if: steps.evidence.outputs.current == 'true'
+      - name: Revalidate and publish reports and receipts together
         env:
           GH_TOKEN: ${{ github.token }}
-          SOURCE_SHA: ${{ needs.validate-source-run.outputs.head_sha }}
-          SOURCE_RUN_ID: ${{ needs.validate-source-run.outputs.run_id }}
-          SOURCE_RUN_NUMBER: ${{ needs.validate-source-run.outputs.run_number }}
-          SOURCE_ATTEMPT: ${{ needs.validate-source-run.outputs.attempt }}
-          SOURCE_SUITE: ${{ needs.validate-source-run.outputs.suite }}
-        run: |
-          python3 -m scripts.reporting.publisher.publish_reports \
-            --previous gh-pages --site site --inventory inventory.json --jobs jobs.json --attempt "$SOURCE_ATTEMPT" --suite "$SOURCE_SUITE" \
-            --run-id "$SOURCE_RUN_ID" --run-number "$SOURCE_RUN_NUMBER" --commit "$SOURCE_SHA"
-          if [[ -d site ]]; then
-            echo "changed=true" >> "$GITHUB_OUTPUT"
-            echo "## Report paths staged for source run $SOURCE_RUN_ID" >> "$GITHUB_STEP_SUMMARY"
-            jq -r '.reports[] | "- " + .' site/build.json >> "$GITHUB_STEP_SUMMARY"
-          else
-            echo "Source run $SOURCE_RUN_ID already accounted for or outside retained history." >> "$GITHUB_STEP_SUMMARY"
-          fi
+          PAGES_BASE: ${{ needs.prepare.outputs.base }}
+          SITE_SHA256: ${{ needs.prepare.outputs.sha256 }}
+        run: python -S .github/scripts/ci/dashboard_publisher.py write
 
-      - name: Publish staged site to gh-pages
-        if: steps.stage.outputs.changed == 'true'
-        env:
-          GH_TOKEN: ${{ github.token }}
-          SOURCE_RUN_ID: ${{ needs.validate-source-run.outputs.run_id }}
-        run: |
-          set -euo pipefail
-          if [[ ! -d gh-pages/.git ]]; then
-            git init -b gh-pages gh-pages
-            git -C gh-pages remote add origin "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git"
-          fi
-          export GIT_DIR="$PWD/gh-pages/.git" GIT_WORK_TREE="$PWD/site"
-          touch site/.nojekyll
-          git add --all --force
-          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
-            commit -m "Publish QA reports for source run $SOURCE_RUN_ID"
-          # A concurrent external branch update rejects this fast-forward push.
-          git -c credential.helper= -c 'credential.helper=!gh auth git-credential' push origin HEAD:refs/heads/gh-pages
+  # Preserve independent healthy updates before reporting an incomplete batch.
+  reporting-errors:
+    needs: [prepare, write]
+    if: always() && needs.prepare.outputs.failed == 'true'
+    runs-on: ubuntu-latest
+    permissions: {}
+    steps:
+      - name: Inspect the prepare summary for unresolved or expired sources
+        run: exit 1

@@ -3,12 +3,9 @@
 import hashlib
 import io
 import json
-import os
 import shutil
-import subprocess
 from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime, timedelta
-from pathlib import Path
 from threading import Barrier, Lock
 from zipfile import ZipFile
 
@@ -286,20 +283,13 @@ def test_workflow_serializes_whole_publisher_only():
             Loader=yaml.BaseLoader,
         )
 
-    job = workflow("dashboard-publisher")["jobs"]["deploy-dashboard"]
-    assert job["needs"] == "validate-source-run"
-    assert job["concurrency"] == {
+    publisher = workflow("dashboard-publisher")
+    assert publisher["concurrency"] == {
         "group": "github-pages-publisher",
         "queue": "max",
         "cancel-in-progress": "false",
     }
-    steps = [step.get("name") for step in job["steps"]]
-    assert (
-        steps.index("Checkout GitHub Pages")
-        < steps.index("Generate reports and stage the dashboard")
-        < steps.index("Publish staged site to gh-pages")
-    )
-    assert job["steps"][-1]["if"] == "steps.stage.outputs.changed == 'true'"
+    assert publisher["jobs"]["write"]["needs"] == "prepare"
     for name in (
         "reusable-allure-report",
         "reusable-test-runner",
@@ -368,89 +358,6 @@ def test_invalid_generated_report_is_never_staged(
     with pytest.raises(ValueError):
         publisher.publish_reports(tmp_path / "empty", tmp_path / "stage", **prepare(1))
     assert not (tmp_path / "stage").exists()
-
-
-def test_branch_push_rejects_stale_stage_and_retry_preserves_other_suite(
-    publisher, submissions, simulate_cli, tmp_path
-):
-    """Run the workflow's actual push command against a disposable bare remote."""
-    git = shutil.which("git")
-    bash = (
-        Path(git).parents[1] / "bin/bash.exe"
-        if os.name == "nt" and git
-        else shutil.which("bash")
-    )
-    if not git or not bash or not Path(bash).exists():
-        pytest.skip("Requires Git and Bash")
-    workflow = yaml.load(
-        (ROOT / ".github/workflows/dashboard-publisher.yml").read_text("utf-8"),
-        Loader=yaml.BaseLoader,
-    )
-    push = workflow["jobs"]["deploy-dashboard"]["steps"][-1]["run"]
-    remote = tmp_path / "pages.git"
-    subprocess.run([git, "init", "--bare", "-b", "gh-pages", remote], check=True)
-    env = {
-        **os.environ,
-        "GIT_CONFIG_NOSYSTEM": "1",
-        "GIT_CONFIG_GLOBAL": os.devnull,
-        "GITHUB_SERVER_URL": tmp_path.as_posix(),
-        "GITHUB_REPOSITORY": "pages",
-    }
-
-    def publish(work, request, *, clone=True):
-        work.mkdir()
-        if clone:
-            subprocess.run(
-                [git, "clone", remote, work / "gh-pages"], check=True, env=env
-            )
-        publisher.publish_reports(work / "gh-pages", work / "site", **request)
-        return subprocess.run(
-            [bash, "-c", push],
-            cwd=work,
-            env={**env, "SOURCE_RUN_ID": request["run_id"]},
-            capture_output=True,
-            text=True,
-        )
-
-    def head():
-        return subprocess.check_output(
-            [git, "--git-dir", remote, "rev-parse", "gh-pages"]
-        )
-
-    prepare, _ = submissions
-    first = publish(tmp_path / "first", prepare(1), clone=False)
-    assert first.returncode == 0, first.stderr
-    # Hold a checkout open while another suite advances the branch.
-    stale = tmp_path / "stale"
-    stale.mkdir()
-    subprocess.run([git, "clone", remote, stale / "gh-pages"], check=True, env=env)
-    other = publish(tmp_path / "other", prepare(3, "integration"))
-    assert other.returncode == 0, other.stderr
-    before = head()
-    source = prepare(2)
-    publisher.publish_reports(stale / "gh-pages", stale / "site", **source)
-    rejected = subprocess.run(
-        [bash, "-c", push],
-        cwd=stale,
-        env={**env, "SOURCE_RUN_ID": source["run_id"]},
-        capture_output=True,
-        text=True,
-    )
-    assert rejected.returncode != 0 and "rejected" in rejected.stderr
-    assert head() == before
-    retried = publish(tmp_path / "retry", source)
-    assert retried.returncode == 0, retried.stderr
-    for target, expected in (("orders/smoke", [2, 1]), ("orders/integration", [3])):
-        data = subprocess.check_output(
-            [
-                git,
-                "--git-dir",
-                remote,
-                "show",
-                f"gh-pages:{target}/history/history-trend.json",
-            ]
-        )
-        assert [x["buildOrder"] for x in json.loads(data)] == expected
 
 
 @pytest.fixture
