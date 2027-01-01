@@ -41,6 +41,7 @@ Continuous delivery (CD) tests the exact package proposed for release.
 | Build WooCommerce candidate | Same push. Build the image, start it to check readiness, then publish to GitHub Container Registry (GHCR). | **candidate** saves the manifest. The digest identifies the exact image. |
 | Deploy temporary Staging | Next job in that CD run. Pull by digest, deploy once, then run Smoke, Contract, Integration and five critical Chromium journeys on one database, subject to [failure rules](README_CONTINUOUS_DELIVERY.md#staging-failure-handling). | Read the release verdict, teardown outcome and mandatory evidence in the CD summary. |
 | Staging reporting | Final CD job. Check approval and upload outcomes without rerunning tests. | [Download and verify the three archives](README_QA_RELEASE_ASSESSMENT.md#verify-hosted-staging-evidence). Staging has no Pages history yet. |
+| Preview combined QA reports | Separate read-only job after eligible candidate or CI publisher completions. A manual dispatch takes a delivery run ID. | [Inspect the preview ZIP](README_ALLURE.md#hosted-rollout-contract). A reporting failure here leaves the release verdict and Pages unchanged. |
 | Regression and Performance | Separate scheduled coverage on the default branch. | Operational trends in the QA portal. Use manual entity runs for investigation. |
 
 **Where is the report?** An Actions artifact is a downloadable file for one
@@ -48,7 +49,7 @@ run. The publisher uses verified results to generate the Allure report
 and carries forward history between runs. The portal is the homepage
 linking to published reports. The [combined preview](README_ALLURE.md#rehearse-the-combined-site)
 rehearses the publisher locally. Its Staging report has its own directory
-and history. The hosted workflow and homepage still serve CI only.
+and history. The public homepage still serves CI only.
 
 **Example.** A Coupons change can select Coupons and its declared dependencies.
 Unknown impact selects broader coverage. A documentation-only change can
@@ -821,6 +822,8 @@ in `scripts/reporting/`.
 │   │   ├── generate_matrix.py
 │   │   ├── pr_impact.py
 │   │   ├── pr_quality_gate.py
+│   │   ├── preview_reports.py
+│   │   ├── publisher-rollout.json
 │   │   └── summarize_execution.py
 │   └── release
 │       ├── __init__.py
@@ -836,6 +839,7 @@ in `scripts/reporting/`.
 │   ├── performance.yml
 │   ├── pr-validation.yml
 │   ├── preflight.yml
+│   ├── publisher-preview.yml
 │   ├── regression.yml
 │   ├── reusable-allure-report.yml
 │   ├── reusable-test-runner.yml

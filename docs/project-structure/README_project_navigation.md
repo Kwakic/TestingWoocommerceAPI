@@ -342,6 +342,8 @@ Use the [GitHub scripts guide](../../.github/scripts/README.md) to trace a job t
 │   │   ├── generate_matrix.py          ← Entity matrix
 │   │   ├── pr_impact.py                ← PR change-impact selection
 │   │   ├── pr_quality_gate.py          ← Required PR check aggregation
+│   │   ├── preview_reports.py          ← Actions inputs, summary and preview outcome
+│   │   ├── publisher-rollout.json      ← Reviewed preview boundaries
 │   │   └── summarize_execution.py      ← Execution summaries
 │   └── release/
 │       ├── public_image.py             ← Public image contents and labels
@@ -361,7 +363,8 @@ Use the [GitHub scripts guide](../../.github/scripts/README.md) to trace a job t
 │   ├── manual-entity-tests.yml         ← On-demand artifact-only testing
 │   ├── reusable-test-runner.yml       ← Test execution and raw artifacts
 │   ├── reusable-allure-report.yml     ← Standalone HTML artifacts
-│   └── dashboard-publisher.yml        ← Serialized public report publication
+│   ├── dashboard-publisher.yml        ← Serialized public CI report publication
+│   └── publisher-preview.yml          ← Read-only CI and Staging preview
 ├── CODEOWNERS                         ← Review ownership rules
 └── dependabot.yml                     ← Action dependency updates
 ```
@@ -384,6 +387,7 @@ Test workflows produce raw evidence and downloadable HTML independently. Only th
 | CD Phase 2C.4.1 — hosted evidence | [Verify three original ZIPs offline](../ci/README_QA_RELEASE_ASSESSMENT.md#verify-hosted-staging-evidence) and [understand the workflow list](../ci/README_CI_ARCHITECTURE.md#cicd-at-a-glance) | Run #11 verified |
 | CD Phase 2C.4.2 — isolated history | [Open one local Staging report](../ci/README_ALLURE.md#isolated-staging-history) and [check the ledger](../ci/README_QA_RELEASE_ASSESSMENT.md#local-history-acceptance) | Local only |
 | CD Phase 2C.4.3.3a — reporting layout | [Find the implementation and check the existing commands](../../scripts/reporting/README.md) | Workflows unchanged |
+| CD Phase 2C.4.3.3b — hosted preview | [Review the generated site](../ci/README_ALLURE.md#hosted-rollout-contract) | Read-only Actions artifact |
 | CD Phase 2C.4.3.1 — publisher source | [Verify source metadata and preview the site ZIP](../ci/README_ALLURE.md#verify-the-staging-publisher-source) | Offline only |
 | CD Phase 2C.4.3.2 — combined site | [Inspect CI and Staging together](../ci/README_ALLURE.md#rehearse-the-combined-site) | Offline only |
 | Production | Release approval and promotion of the validated digest, smoke, monitoring and rollback | Planned |
@@ -399,6 +403,7 @@ not approve a Production release.
 - **Change candidate publication or retrieval?** → Review the [delivery workflow](../../.github/workflows/continuous-delivery.yml) and [release scripts](../../.github/scripts/release/). For Docker Hub pulls, see the [shared infrastructure helper](../../scripts/infrastructure/docker_hub.py).
 - **Change CI pytest workers or shared flags?** → Edit `workflows/reusable-test-runner.yml`
 - **Change report publication?** → Review the [workflow](../../.github/workflows/dashboard-publisher.yml), [reporting packages](../../scripts/reporting/README.md) and [CI publication tests](../../tests/shared/unit_tests/reporting/test_portal_publication.py).
+- **Change the hosted preview?** → Keep triggers and permissions in [the workflow](../../.github/workflows/publisher-preview.yml), Actions inputs and policy in [CI automation](../../.github/scripts/ci/) and report validation in [the publisher](../../scripts/reporting/publisher/). Add [preview tests](../../tests/shared/unit_tests/reporting/test_hosted_publisher.py) alongside the source and site tests.
 
 ### 📖 Read Also
 
@@ -645,6 +650,8 @@ TestEcommerceAPI
 │   │   │   ├── generate_matrix.py
 │   │   │   ├── pr_impact.py
 │   │   │   ├── pr_quality_gate.py
+│   │   │   ├── preview_reports.py
+│   │   │   ├── publisher-rollout.json
 │   │   │   └── summarize_execution.py
 │   │   └── release
 │   │       ├── __init__.py
@@ -660,6 +667,7 @@ TestEcommerceAPI
 │   │   ├── performance.yml
 │   │   ├── pr-validation.yml
 │   │   ├── preflight.yml
+│   │   ├── publisher-preview.yml
 │   │   ├── regression.yml
 │   │   ├── reusable-allure-report.yml
 │   │   ├── reusable-test-runner.yml
@@ -883,10 +891,13 @@ TestEcommerceAPI
 │   │   │   └── style.css
 │   │   ├── preview
 │   │   │   ├── __init__.py
+│   │   │   ├── hosted_publisher.py
 │   │   │   ├── preview_publisher_site.py
 │   │   │   └── preview_staging_source.py
 │   │   ├── publisher
 │   │   │   ├── __init__.py
+│   │   │   ├── ci_migration.py
+│   │   │   ├── github_sources.py
 │   │   │   ├── publication_receipts.py
 │   │   │   ├── publish_reports.py
 │   │   │   ├── publisher_site.py
@@ -1056,6 +1067,7 @@ TestEcommerceAPI
 │   │   │   │   ├── __init__.py
 │   │   │   │   ├── conftest.py
 │   │   │   │   ├── helpers.py
+│   │   │   │   ├── test_hosted_publisher.py
 │   │   │   │   ├── test_portal_publication.py
 │   │   │   │   ├── test_publisher_site.py
 │   │   │   │   ├── test_publisher_sources.py

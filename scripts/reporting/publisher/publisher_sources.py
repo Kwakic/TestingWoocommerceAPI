@@ -43,6 +43,10 @@ def _require(condition, reason):
         raise VerificationError(reason)
 
 
+class ExpiredArtifact(VerificationError):
+    """Only an explicit Actions expiry flag is terminal for this attempt."""
+
+
 def _positive(value):
     return type(value) is int and value > 0
 
@@ -98,7 +102,8 @@ def source(run: dict) -> Source | None:
             and run.get("workflow_id") == CD_WORKFLOW_ID,
             "delivery workflow",
         )
-    _require(run.get("conclusion") in ("success", "failure"), "unexpected conclusion")
+    conclusion = run.get("conclusion")
+    _require(conclusion in ("success", "failure", "timed_out"), "unexpected conclusion")
     _require(
         all(_positive(run.get(key)) for key in ("id", "run_number", "run_attempt"))
         and re.fullmatch("[a-f0-9]{40}", run.get("head_sha") or ""),
@@ -110,7 +115,8 @@ def source(run: dict) -> Source | None:
         run["run_number"],
         run["run_attempt"],
         run["head_sha"],
-        run["conclusion"],
+        # A timeout still needs verified failure evidence to enter history.
+        "failure" if conclusion == "timed_out" else conclusion,
     )
 
 
@@ -219,7 +225,10 @@ def _jobs(item, jobs):
         candidate["conclusion"] == "success"
         and staging
         and reporting
-        and staging["conclusion"] == item.conclusion
+        and (
+            staging["conclusion"] == item.conclusion
+            or (item.conclusion == "failure" and staging["conclusion"] == "timed_out")
+        )
         and reporting["conclusion"] == "success",
         "required job outcome",
     )
@@ -261,7 +270,7 @@ def _select(item, jobs, artifacts):
             == REPOSITORY_ID,
             "artifact provenance",
         )
-        _require(artifact.get("expired") is False, "expired or unavailable artifact")
+        _require(type(artifact.get("expired")) is bool, "missing expiry status")
         _require(_positive(artifact["id"]) and artifact["id"] not in ids, "artifact ID")
         ids.add(artifact["id"])
         _require(
@@ -279,6 +288,10 @@ def _select(item, jobs, artifacts):
         ]
         _require(start.tzinfo and start <= created <= end, "upload interval")
         selected[kind] = artifact
+    # A missing or ambiguous attempt must stay retryable. Only mark an
+    # expiry terminal once all three uploads belong to the selected jobs.
+    if any(artifact["expired"] for artifact in selected.values()):
+        raise ExpiredArtifact("expired or unavailable artifact")
     return selected, {
         "commit": item.commit,
         "run_number": item.number,

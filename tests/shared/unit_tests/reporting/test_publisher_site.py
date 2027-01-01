@@ -216,7 +216,41 @@ def test_partial_first_has_no_invented_html(batch):
     assert (second / REPORT / "index.html").is_file()
 
 
-def test_expired_is_recorded_red_and_retry_can_recover(batch):
+@pytest.mark.parametrize("suite", ["staging", "smoke"])
+def test_confirmed_expiry_is_terminal_only_for_the_recorded_attempt(batch, suite):
+    """A discarded preview has no authority. A retained receipt suppresses repeats."""
+    run = batch.release() if suite == "staging" else batch.ci(11)
+    item = sources.source(run)
+    resolve = batch.pending[item]
+
+    def expired():
+        if suite == "staging":
+            raise sources.ExpiredArtifact("explicitly expired")
+        artifacts, jobs = resolve()
+        return [artifacts[0] | {"expired": True}], jobs
+
+    batch.pending[item] = expired
+    healthy = batch.ci(14, "ui", "chromium")
+    site, result = batch(None, run, healthy)
+    assert result.expired == (item,) and not result.unresolved and result.exit_code == 1
+    assert (site / "ui/index.html").is_file()
+    assert read(site / receipts.receipt_path(suite))["attempts"] == [
+        dict(
+            source=vars(item), reason="EXPIRED", status="ABANDONED_EXPIRED", targets=[]
+        )
+    ]
+    assert batch(None, run)[1].exit_code == 1
+    batch.calls.clear()
+    assert batch(site, run)[1] is None and not batch.calls
+    _, next_result = batch(site, run, batch.ci(15))
+    assert next_result.exit_code == 0 and item not in batch.calls
+    if suite == "staging":
+        recovered, retry = batch(site, batch.release(11, 2))
+        assert retry.exit_code == 0
+        assert read(recovered / STAGING)["attempts"][-1]["status"] == "APPLIED"
+
+
+def test_unavailable_is_recorded_red_and_retry_can_recover(batch):
     previous, _ = batch(None, batch.release())
     run = batch.release(12)
     item = sources.source(run)
@@ -413,10 +447,11 @@ def test_restored_ci_checkpoint_cannot_choose_an_output_path(tmp_path):
     assert not list(tmp_path.iterdir())
 
 
-def test_ci_raw_archive_in_existing_site_blocks_publication(batch):
+@pytest.mark.parametrize("filename", ["download.zip", "source.tgz", "approval.json"])
+def test_ci_raw_archive_in_existing_site_blocks_publication(batch, filename):
     site, _ = batch(None, batch.ci(11))
     (site / "orders/smoke/data").mkdir()
-    (site / "orders/smoke/data/download.zip").touch()
+    (site / "orders/smoke/data" / filename).touch()
     with pytest.raises(HistoryError, match="private input"):
         receipts.validate(site, FIRST, allow_legacy=True)
 

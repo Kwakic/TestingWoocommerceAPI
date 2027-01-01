@@ -2,6 +2,12 @@
 
 A quick guide to understanding how Allure works in this framework.
 
+[Local development](#-local-development) · [CI reporting](#-ci-reporting-architecture) ·
+[Verify a Staging source](#verify-the-staging-publisher-source) ·
+[Rehearse locally](#rehearse-the-combined-site) ·
+[Inspect a hosted preview](#hosted-rollout-contract) ·
+[Publication rules](#publication-and-failure-rules)
+
 ---
 
 ## 🚀 What is Allure?
@@ -793,7 +799,8 @@ has already added runs at or beyond those numbers without matching receipts,
 expect `NO NEW SITE - CI receipt mismatch`. For example, Pages commit
 `8991bc08c` already includes Smoke #337 at the rehearsal boundary.
 Keep the previous site intact. Use the offline fixtures for repeatable
-checks until the hosted migration can verify and seed those receipts.
+checks. The [hosted preview](#hosted-rollout-contract) imports existing CI
+records on a private copy and uses separate boundaries.
 
 On exit 0 the command prints the base commit and site hash. A failed
 rehearsal leaves any previous ZIP in place. After a successful run, use
@@ -839,16 +846,21 @@ can still update their own reports.
 |---|---|---|
 | Complete verified run, including a failed release | `APPLIED`. Refresh the report and its history. | Green if no outstanding reporting errors |
 | Valid early stop | `PARTIAL`. Advance the latest verified attempt only. Keep the previous HTML and trend, or metadata alone before the first complete run. | Green for reporting |
-| Missing, expired, invalid, unreplayable or failed generation | `UNRESOLVED` with no targets. Record `EXPIRED`, `INVALID_SOURCE`, `REPLAY_UNAVAILABLE` or `GENERATION_FAILED`. Keep the prior verified report. | Deliver healthy updates and the diagnostic together, then report red |
+| Missing, invalid, ambiguous, unreplayable or failed generation | `UNRESOLVED` with no targets. Keep the prior verified report and retry on the next scan. | Deliver healthy updates and the diagnostic together, then report red |
+| GitHub explicitly confirms expiry of the selected upload | `ABANDONED_EXPIRED` with reason `EXPIRED` and no targets. A newer attempt remains eligible. | Red on detection. A subsequent scan with this saved receipt skips the attempt. |
 | Corrupt state, incomplete inventory, invalid final tree or stale base | Discard the whole proposed update. | Stop and rebuild from a valid base |
 
 An unresolved attempt stays eligible for retry. A successful retry replaces
 its diagnostic. A higher handled attempt of the same run supersedes it.
+The receipt records a fixed reason such as `INVALID_SOURCE`, `REPLAY_UNAVAILABLE`,
+`GENERATION_FAILED` or `EXPIRED`. Only the terminal status stops retries.
 A later, different run can advance history while the earlier gap stays
 visible. The batch returns outstanding errors separately from the checked
 tree. Its `exit_code` is 1 with outstanding failures and 0 otherwise.
 The #11-only preview command exits 1 if that source is unresolved.
-The future hosted job must surface the error independently of the CD verdict.
+The hosted preview reports its own outcome independently of the CD verdict.
+Preview receipts exist only in the ZIP. A new preview starts from Pages, so
+the same expiry can surface again until receipts are persisted in 3c.
 
 **The site and its receipts must travel in one `gh-pages` commit.** A dry-run
 or failed push advances neither on the remote. The next scan reads only the
@@ -871,32 +883,85 @@ party. Keep the base revision and handoff values independent of the ZIP.
 
 #### Hosted rollout contract
 
-Phase 2C.4.3.3a reorganizes reporting code only. The existing CI publisher
-still writes CI reports. The following steps are planned.
-
 **3b — Hosted preview**
 
-1. Keep the new path read-only with `publish: false` and no new writer job.
-   A reviewed file on `main` sets the first eligible run per producer.
-   Validate any manually supplied run ID against this repository, `main`
-   and the exact workflow name `Build WooCommerce candidate`. Use fresh
-   API metadata. Check the evidence even for failed or timed-out releases.
-2. Run trusted default-branch code, pin actions by commit SHA and start with
-   `permissions: {}`. Grant the preview only `actions: read` and
-   `contents: read`. Keep event fields out of inline shell commands and
-   restrict summaries to counts and approved values and paths.
-3. Reconcile all eligible runs from the reviewed boundaries in numeric
-   order, including missed events. The [existing queue](#publication-order-and-retention)
-   limits contention but cannot recover missed events. Reject pagination gaps
-   and overlaps. A newer receipt cannot prove an earlier gap was filled.
-   Skip Java and Allure when inventory shows no work. Plan a terminal
-   `ABANDONED_EXPIRED` record for expired inputs and report each once
-   when state can be saved. The local engine still uses `UNRESOLVED`.
-4. Compare CI history points and case identities with the existing publisher
-   for the same runs. Rehearse creating receipts for verified existing CI
-   reports and confirm replay adds no duplicate points. Inspect the preview
-   ZIP for unexpected changes, raw inputs and hidden files. Preserve only
-   `.nojekyll` among hidden files.
+[Preview combined QA reports](../../.github/workflows/publisher-preview.yml)
+runs on GitHub Actions once this workflow is on `main`. It reads the same
+source runs and Pages branch as the operational publisher. The only output
+for review is a seven-day Actions artifact. The
+[existing CI publisher](../../.github/workflows/dashboard-publisher.yml)
+remains the only Pages writer. The preview cannot deploy an application,
+approve a release or publish to Pages.
+
+```mermaid
+flowchart TD
+    CD[Build WooCommerce candidate completed] --> Scan
+    CI[Deploy GitHub Pages completed] --> Scan
+    ID[Validated manual release run ID] --> Scan
+    Scan[Read all six inventories and the Pages revision] --> Seed[Import matching CI records on a private copy]
+    Seed --> Work{Work or CI comparison needed?}
+    Work -->|No| End[Skip Java and artifact upload]
+    Work -->|Yes| Render[Compare CI and render eligible attempts with Allure]
+    Render --> Check{Valid tree and unchanged Pages base?}
+    Check -->|No| Reject[Fail without a ZIP]
+    Check -->|Yes| Zip[Upload only the checked site]
+    Zip --> Status[Fail if reporting errors remain or expiry was detected]
+```
+
+The [reviewed policy](../../.github/scripts/ci/publisher-rollout.json) requires
+`publish: false`. These inclusive run numbers select the preview inputs.
+They do not start public Staging history.
+
+| Scope | Smoke | Integration | UI | Regression | Performance | Staging |
+|---|---:|---:|---:|---:|---:|---:|
+| Hosted preview | 347 | 297 | 236 | 238 | 40 | 22 |
+
+The job starts with trusted default-branch code, pinned actions and only
+`actions: read` and `contents: read`. It checks repository and workflow
+identities, branch and event. A failed or timed-out CD run can supply a
+complete failed report. Cancellation is neutral. PR evidence, Contract
+and manual entity runs stay out of public trends.
+
+Each trigger scans all six workflows. A manual ID must appear in this
+inventory. It cannot narrow the scan. Serialized previews use
+`cancel-in-progress: false`. If an event is missed, a later scan can still
+find its source. Incomplete or overlapping pages stop the scan. If the
+current Pages revision changes during preparation, wait for the next scan
+or dispatch again. Never reuse that ZIP.
+
+The [migration check](../../scripts/reporting/publisher/ci_migration.py)
+matches retained CI entries to Actions and creates provisional receipts.
+For each overlapping current report it rebuilds from the selected uploads
+and saved checkpoint, then compares trend points and case identities with
+their outcomes, including retries. Expired or superseded comparisons are
+listed separately. A mismatch blocks the ZIP. A failed new attempt can
+still leave safe independent changes available for review.
+
+**Inspect a hosted run**
+
+1. Open **Actions → Preview combined QA reports**. Select an automatic run
+   or choose **Run workflow → main**. For a manual run, copy the numeric
+   ID after `/actions/runs/` from a completed **Build WooCommerce candidate**
+   push to `main` at or above the boundary. Use a recent run with its three
+   artifacts. The display number such as #22 is a different value.
+2. Check the summary for the Pages commit, site hash, CI comparisons,
+   reporting errors and changed paths. A no-work scan produces no ZIP.
+   Check the [acceptance list](README_QA_RELEASE_ASSESSMENT.md#hosted-preview-acceptance)
+   before considering a writer.
+3. Download `qa-site-preview-<publisher-run-id>-<attempt>.zip` under
+   **Artifacts**. Extract it into a fresh directory, for example
+   `reports/publisher-previews/hosted`. Keep the extracted CI attachments
+   local. From the repository root in Git Bash or PowerShell, run
+
+   ```bash
+   python -m http.server 8000 --bind 127.0.0.1 --directory reports/publisher-previews/hosted
+   ```
+
+4. Open [CI](http://127.0.0.1:8000/) and
+   [Staging](http://127.0.0.1:8000/staging/release/) separately.
+   Read `staging/release/publication.json` before interpreting old HTML.
+   A first partial attempt has metadata only. Stop the server with Ctrl+C.
+   The homepage link is planned for 2C.4.4.
 
 **3c — Separately reviewed writer**
 

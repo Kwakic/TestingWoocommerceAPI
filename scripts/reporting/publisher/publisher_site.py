@@ -17,7 +17,12 @@ from zipfile import BadZipFile
 from scripts.reporting.allure import build_staging_history as builder
 from scripts.reporting.publisher import publication_receipts as receipts
 from scripts.reporting.publisher import publish_reports as ci
-from scripts.reporting.publisher.publisher_sources import Source, reconcile
+from scripts.reporting.publisher.publisher_sources import (
+    Source,
+    reconcile,
+    ExpiredArtifact,
+)
+from scripts.reporting.publisher.source_attempts import ExpiredUpload
 from scripts.reporting.allure.staging_history import HistoryError, require
 from scripts.reporting.verification.verify_staging_artifacts import VerificationError
 
@@ -29,11 +34,12 @@ class Handoff:
     base: str
     site_sha256: str
     unresolved: tuple[Source, ...]
+    expired: tuple[Source, ...] = ()
 
     @property
     def exit_code(self) -> int:
         """Report unresolved sources after delivery of any safe independent updates."""
-        return int(bool(self.unresolved))
+        return int(bool(self.unresolved or self.expired))
 
     def check(self, site, current_base):
         """Refuse the entire preview if Pages advanced or any file changed."""
@@ -172,11 +178,12 @@ def _attempt(site, item, read_ci, read_staging, now, scratch):
         BadZipFile,
         subprocess.SubprocessError,
     ) as error:
+        expired = isinstance(error, (ExpiredArtifact, ExpiredUpload))
         return {
             "source": asdict(item),
-            "status": "UNRESOLVED",
+            "status": "ABANDONED_EXPIRED" if expired else "UNRESOLVED",
             "targets": [],
-            "reason": _reason(error),
+            "reason": "EXPIRED" if expired else _reason(error),
         }
     if candidate.exists():
         # Swapping disposable trees is outside the error handler. Filesystem
@@ -255,9 +262,12 @@ def stage_batch(
                     site / receipts.receipt_path(suite),
                     receipts.receipt(site, suite, []),
                 )
+        expired = []
         for item in pending:
             with TemporaryDirectory(dir=work) as scratch:
                 row = _attempt(site, item, read_ci, read_staging, now, Path(scratch))
+            if row["status"] == "ABANDONED_EXPIRED":
+                expired.append(item)
             suite = item.suite
             rows = state[suite]
             rows[:] = [old for old in rows if old["source"] != row["source"]]
@@ -267,6 +277,8 @@ def stage_batch(
                 site / receipts.receipt_path(suite), receipts.receipt(site, suite, rows)
             )
         require(receipts.validate(site, first) == state, "unexpected final state")
-        handoff = Handoff(base, receipts.tree_hash(site), _unresolved(state))
+        handoff = Handoff(
+            base, receipts.tree_hash(site), _unresolved(state), tuple(expired)
+        )
         site.rename(output)
         return handoff

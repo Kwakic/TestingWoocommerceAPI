@@ -13,6 +13,7 @@ that also serve local operations in the [project scripts](../../scripts/README.m
 | PR impact | [pr_impact](ci/pr_impact.py) | Uses the merge-base diff to select entities and decide whether application verification is required. |
 | PR Quality Gate | [pr_quality_gate](ci/pr_quality_gate.py) | Checks selected jobs and the steps that actually ran using Actions job records. |
 | Runner summary | [summarize_execution](ci/summarize_execution.py) | Combines pytest, JUnit and upload results into the job summary. |
+| Hosted report preview | [preview_reports](ci/preview_reports.py) and [rollout policy](ci/publisher-rollout.json) | Connect the read-only Actions job to the reporting package. Review [the scan and ZIP](../../docs/ci/README_ALLURE.md#hosted-rollout-contract) before changing any boundary. |
 | Public candidate review | [public_image](release/public_image.py) | Checks image contents and labels before a public upload. |
 | Publish candidate | [publish_candidate](release/publish_candidate.py) | Verifies registry visibility and records the published digest and candidate identity. |
 | Consume candidate | [validate_candidate](release/validate_candidate.py) | Checks the manifest against the current workflow run and verifies the pulled image before Staging starts. |

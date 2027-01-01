@@ -140,7 +140,9 @@ def _check_attempts(rows, suite, first, reports):
         require(re.fullmatch("[a-f0-9]{40}", item.commit) and item.number >= first)
         require(last < (item.number, item.attempt), "receipt ordering")
         last = item.number, item.attempt
-        if row["status"] == "UNRESOLVED":
+        if row["status"] == "ABANDONED_EXPIRED":
+            require(row["reason"] == "EXPIRED" and row["targets"] == [])
+        elif row["status"] == "UNRESOLVED":
             require(row["reason"] in REASONS and row["targets"] == [])
         else:
             require(
@@ -165,7 +167,7 @@ def _check_staging(site, rows):
     applied = {}
     verified = []
     for row in rows:
-        if row["status"] == "UNRESOLVED":
+        if row["status"] in ("UNRESOLVED", "ABANDONED_EXPIRED"):
             continue
         item = Source(**row["source"])
         verified.append((item, row["status"] == "APPLIED"))
@@ -298,10 +300,11 @@ def _check_files(site):
             "unknown report path",
         )
         require(
-            path.suffix.lower() not in {".zip", ".tar", ".gz", ".7z", ".env"}
+            path.suffix.lower() not in {".zip", ".tar", ".gz", ".tgz", ".7z", ".env"}
             and path.name.lower()
             not in {
                 "safe-status.json",
+                "approval.json",
                 "candidate.json",
                 "staging.json",
                 "publication-source.json",
