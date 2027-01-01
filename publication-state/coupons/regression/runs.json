@@ -1,25 +1,6 @@
 {
-  "floor": 217,
+  "floor": 218,
   "runs": [
-    {
-      "commit": "95c710cdfe414f95ef260cded5ad4af4f15d5df6",
-      "source_run_id": "48999445120",
-      "run_number": 218,
-      "source_attempt": 1,
-      "published_at": "2026-12-12T16:49:42+00:00",
-      "artifacts": [
-        {
-          "id": 16627726551,
-          "name": "coupons-regression-allure-results",
-          "digest": "sha256:bff07e98caaf0cbc3585d6a1a21852c1d68a9b7035f280cf9791e697567dca94",
-          "created_at": "2026-12-12T16:48:53Z",
-          "expired": false,
-          "job_id": 150712531512,
-          "source_attempt": 1,
-          "requires_source_record": true
-        }
-      ]
-    },
     {
       "commit": "95c710cdfe414f95ef260cded5ad4af4f15d5df6",
       "source_run_id": "49130005747",
@@ -376,6 +357,25 @@
           "created_at": "2026-12-31T09:13:14Z",
           "expired": false,
           "job_id": 163894049060,
+          "source_attempt": 1,
+          "requires_source_record": true
+        }
+      ]
+    },
+    {
+      "commit": "2c9bf34311edfcf7cf87bc02f4534bab6358a76c",
+      "source_run_id": "53119939559",
+      "run_number": 238,
+      "source_attempt": 1,
+      "published_at": "2027-01-01T09:38:29+00:00",
+      "artifacts": [
+        {
+          "id": 18394096577,
+          "name": "coupons-regression-allure-results",
+          "digest": "sha256:5a98eb53a7f4878c9212b1aa8067abd4f55075af3058295199d8cdf1b5f8eb96",
+          "created_at": "2027-01-01T09:36:59Z",
+          "expired": false,
+          "job_id": 164492835296,
           "source_attempt": 1,
           "requires_source_record": true
         }
