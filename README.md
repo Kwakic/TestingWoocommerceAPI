@@ -293,8 +293,12 @@ separately from the release verdict. Existing triggers and QA portal history sta
 Use the [local Staging history walkthrough](./docs/ci/README_ALLURE.md#isolated-staging-history)
 to open a consolidated report from the three original archives.
 The [combined site rehearsal](./docs/ci/README_ALLURE.md#rehearse-the-combined-site)
-adds that report to a **local copy** of the QA portal. Open `/staging/release/`
-directly in the preview. The public homepage still shows CI reports only.
+adds that report to a **local copy** of the QA portal. The
+[controlled Pages writer](./docs/ci/README_ALLURE.md#hosted-rollout-contract)
+can publish verified reports automatically on `main`. Manual runs default to
+preview. After the first complete publication, open
+[`staging/release/`](https://kwakic.github.io/TestingWoocommerceAPI/staging/release/)
+directly. The homepage still lists CI reports only.
 Approval and Production promotion remain future work.
 
 Use the [scripts guide](scripts/README.md) to locate release and infrastructure

@@ -386,7 +386,7 @@ Test workflows produce raw evidence and downloadable HTML independently. Only th
 | CD Phase 2C.4.1 — hosted evidence | [Verify three original ZIPs offline](../ci/README_QA_RELEASE_ASSESSMENT.md#verify-hosted-staging-evidence) and [understand the workflow list](../ci/README_CI_ARCHITECTURE.md#cicd-at-a-glance) | Run #11 verified |
 | CD Phase 2C.4.2 — isolated history | [Open one local Staging report](../ci/README_ALLURE.md#isolated-staging-history) and [check the ledger](../ci/README_QA_RELEASE_ASSESSMENT.md#local-history-acceptance) | Local only |
 | CD Phase 2C.4.3.3a — reporting layout | [Find the implementation and check the existing commands](../../scripts/reporting/README.md) | Workflows unchanged |
-| CD Phase 2C.4.3.3c — controlled writer | [Review the generated site](../ci/README_ALLURE.md#hosted-rollout-contract) | Read-only preparation and gated Pages push |
+| CD Phase 2C.4.3.3d — writer activation | [Check publication controls](../ci/README_ALLURE.md#hosted-rollout-contract) and [verify the first write](../ci/README_QA_RELEASE_ASSESSMENT.md#controlled-pages-acceptance) | Automatic publication on main, manual preview by default |
 | CD Phase 2C.4.3.1 — publisher source | [Verify source metadata and preview the site ZIP](../ci/README_ALLURE.md#verify-the-staging-publisher-source) | Offline only |
 | CD Phase 2C.4.3.2 — combined site | [Inspect CI and Staging together](../ci/README_ALLURE.md#rehearse-the-combined-site) | Offline only |
 | Production | Release approval and promotion of the validated digest, smoke, monitoring and rollback | Planned |

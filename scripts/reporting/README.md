@@ -24,8 +24,12 @@ The [Pages writer](publisher/pages_writer.py) checks the transferred site agains
 a fresh base, rechecks upload metadata and makes one fast-forward push.
 The [transaction tests](../../tests/shared/unit_tests/reporting/test_pages_writer.py)
 use local Git remotes to exercise conflicts without changing Pages.
+The [rollout policy](../../.github/scripts/ci/publisher-rollout.json) controls
+automatic writes and the first eligible run per producer. The
+[workflow tests](../../tests/shared/unit_tests/reporting/test_hosted_publisher.py)
+exercise the actual policy through preparation and writer validation.
 See the [hosted runbook](../../docs/ci/README_ALLURE.md#hosted-rollout-contract)
-and [workflow tests](../../tests/shared/unit_tests/reporting/test_hosted_publisher.py).
+to verify the first publication or pause writes.
 
 ```mermaid
 flowchart LR

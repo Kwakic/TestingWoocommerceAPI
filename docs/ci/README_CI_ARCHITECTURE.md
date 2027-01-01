@@ -164,9 +164,12 @@ flowchart TD
     Release -->|Pass| Human[Human deployment approval]
     Human -->|Approved| Prod[Promote the same digest]
     Prod --> Monitor[Production-safe smoke, monitoring and rollback if needed]
-    Ops[Operational runs on main] --> History[CI Allure history and report freshness]
+    Ops[Operational runs on main] --> Prepare[Read-only scan and site preparation]
     Evidence --> Reports[Checked export and independent Staging reporting job]
-    Reports -. Future publication .-> Trends[Separate Staging history]
+    Reports --> Prepare
+    Prepare -->|Writes enabled and site revalidated| Writer[Commit reports and receipts together]
+    Writer --> History[CI Allure history and report freshness]
+    Writer -->|Complete verified deliveries| Trends[Separate Staging history]
     Manual[Manual investigation] --> Artifacts[Run-specific artifacts]
 ```
 
