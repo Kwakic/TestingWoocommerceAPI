@@ -1070,7 +1070,8 @@ describe what would be lost if a producer stopped today.
 
 The hybrid target keeps broader operational testing independent. The
 Staging exporter reuses the release execution for a separate artifact.
-Future Staging trends must remain independent of CI history. Contract
+The [controlled publisher](README_ALLURE.md#hosted-rollout-contract)
+keeps Staging trends independent of CI history. Contract
 is included in the export and has no separate public dashboard.
 
 ```mermaid
@@ -1084,7 +1085,11 @@ flowchart TD
     F -->|Verified| G[Upload checked results for seven days]
     E --> J[Staging reporting job checks outcomes and artifact ID]
     G --> J
-    H[Eligible standalone CI jobs] --> I[Existing CI history]
+    J -->|Delivery completed| P[Scan all eligible runs and verify evidence]
+    H[Eligible standalone CI jobs] --> P
+    P --> W{Verified changes and writes enabled?}
+    W -->|Yes| I[One Pages commit with independent CI and Staging histories and receipts]
+    W -->|No| K[Leave Pages unchanged]
 ```
 
 ### Two independent outcomes
@@ -1096,7 +1101,7 @@ job. That job can fail visibly without becoming a
 dependency of release approval. A failed release must stay failed even if
 its diagnostic report publishes successfully.
 
-| Scenario | Release decision | Future operational reporting action |
+| Scenario | Release decision | Operational reporting action |
 |---|---|---|
 | Mandatory checks, teardown and required evidence succeed | Staging passes. Production approval remains separate. | Publish only complete, verified exports to the Staging series. |
 | Assertion or cleanup failure | Fail validation. Preserve mandatory evidence. | Report the actual failure when complete and safe. Never convert a blocked suite to a pass. |
@@ -1142,7 +1147,8 @@ the issue after verifying a fresh replacement. Never attach rejected files.
 | 2C.4.3.2 | [Rehearse the combined site](README_ALLURE.md#rehearse-the-combined-site) locally. Validate isolated histories, per-producer receipts and the Pages base revision. See [acceptance checks](README_QA_RELEASE_ASSESSMENT.md#combined-site-acceptance). |
 | 2C.4.3.3a | [Group post-run reporting code](../../scripts/reporting/README.md) and [check command compatibility](README_QA_RELEASE_ASSESSMENT.md#reporting-layout-acceptance). Keep the release runner and workflows unchanged. |
 | 2C.4.3.3b | [Read-only hosted preview](README_ALLURE.md#hosted-rollout-contract). Compare CI with the existing publisher, rehearse importing CI records and [review the Staging ZIP](README_QA_RELEASE_ASSESSMENT.md#hosted-preview-acceptance). Preview mode skips the writer. |
-| 2C.4.3.3c | The [controlled Pages writer](README_ALLURE.md#hosted-rollout-contract) rechecks reports and commits CI receipts and Staging history together when enabled. Start Staging history with the first eligible post-activation release. |
+| 2C.4.3.3c | The [controlled Pages writer](README_ALLURE.md#hosted-rollout-contract) rechecks the generated site and publishes reports and receipts in one commit. |
+| 2C.4.3.3d | Activate automatic writes on `main` and [verify the first publication](README_QA_RELEASE_ASSESSMENT.md#controlled-pages-acceptance). Staging eligibility starts at delivery #25. The first complete, verified release starts history. |
 | 2C.4.4 | Show clearly separated CI and Staging reports in the portal. |
 | 2C.4.5 | Verify rejected exports, history isolation, timings, attribution, alerts and rollback. Record the migration boundary. |
 | 2C.5 | Consider one approved trigger removal per reversible PR. Verify fresh-stack coverage, reporting and the next merge. Restore that trigger if any required signal is lost. |

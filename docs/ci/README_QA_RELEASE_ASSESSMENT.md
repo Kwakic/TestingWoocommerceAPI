@@ -5,9 +5,9 @@ one phase at a time. Follow the active phase first; the reference sections
 later in this document explain how to assess a complete release.
 
 > [!IMPORTANT]
-> **Phase 2C.4.3.3c — Controlled Pages writer.** Check the [combined ZIP](#hosted-preview-acceptance)
-> against the Pages revision and the delivery run.
-> Hosted Staging publication and a controlled hosted rejection remain open.
+> **Phase 2C.4.3.3d — Controlled Pages writer activation.** The reviewed
+> preview used delivery #24. Verify the [first live write](#controlled-pages-acceptance)
+> separately. Hosted publication and a controlled hosted rejection remain open.
 
 ## 🚦 Quick navigation
 
@@ -53,8 +53,8 @@ later in this document explain how to assess a complete release.
 | Phase 2C.4.3.1 — Publisher source | [Rehearse eligibility and a site preview](#publisher-source-acceptance). | Offline only |
 | Phase 2C.4.3.2 — Combined site | [Check CI and Staging together](#combined-site-acceptance). | Offline only |
 | Phase 2C.4.3.3a — Reporting structure | [Verify package and command boundaries](#reporting-layout-acceptance). | Local checks |
-| Phase 2C.4.3.3b — Hosted preview | [Compare CI and Staging in the downloaded site](#hosted-preview-acceptance). | Verify after merge |
-| Phase 2C.4.3.3c — Controlled Pages writer | [Validate the writer](#controlled-pages-acceptance) after a clean preview. | Activation pending |
+| Phase 2C.4.3.3b–c — Hosted preparation and controlled writer | [Compare CI and Staging in the downloaded site](#hosted-preview-acceptance). | Preview #942 reviewed, writer skipped |
+| Phase 2C.4.3.3d — Activation | [Check the first Pages commit and deployed report](#controlled-pages-acceptance). | Live verification pending |
 | Remaining 2C.4.4–2C.6 work | [Validate hosted reporting before considering trigger changes](README_CONTINUOUS_DELIVERY.md#consolidation-roadmap). | ⏳ Planned |
 | Phase 3 — Release gate | A Release Quality Gate evaluates evidence before Production approval. | ⏳ Planned |
 
@@ -330,15 +330,34 @@ and site hash with the review. A green CD run alone cannot prove this step.
 
 ### Controlled Pages acceptance
 
+**Activation baseline.** [Preview #942](https://github.com/Kwakic/TestingWoocommerceAPI/actions/runs/53189757434)
+used [delivery #24, attempt 1](https://github.com/Kwakic/TestingWoocommerceAPI/actions/runs/53188995700).
+The writer was skipped. The downloaded site retained 18 CI reports and
+showed 182 passed and 3 skipped Staging cases across all four suites.
+Its 11 applied receipts, including #24, were provisional.
+
+| Review evidence | Value |
+|---|---|
+| Pages base | `8beff653f30227bd9a39ee4aa72fb43e4c703539` |
+| Local SHA-256 of the extracted site tree | `f0c3db5a6daf193a1ee308fd13c971c67786bb106787aac8cf5fe0269aa7ff2c` |
+
+Use the fresh run's own base and hash for live acceptance.
+
 - [ ] Review the [cutover policy](README_ALLURE.md#hosted-rollout-contract),
-      including the first eligible delivery number. Confirm only **write**
-      has repository write permission and no source archives cross into it.
+      the latest delivery number and the repository override before merge.
+      Confirm only **write** has repository write permission and no source
+      archives cross into it.
 - [ ] Compare the writer summary commit with `gh-pages`. Check the first
-      rollout record, per-suite receipts and report directories in that
-      revision. Confirm existing CI trends survived the import.
-- [ ] Open the deployed `staging/release/` directly after a complete release.
-      Compare the executor and suite counts with delivery evidence. The
-      homepage link comes later.
+      `publication-state/rollout.json` for Staging **25** and the five CI
+      boundaries. Confirm CI trends survived. A CI-only first commit is valid.
+- [ ] Check `publication-state/receipts/staging-receipt.json` for the
+      eligible source, attempt and status. Exclude #24. A `PARTIAL` receipt
+      updates attempt metadata only. For the first `APPLIED` receipt, compare
+      `staging/release/publication.json` with the release run and digest.
+- [ ] After Pages deploys that revision, open the
+      [Staging report](https://kwakic.github.io/TestingWoocommerceAPI/staging/release/)
+      directly. Compare the executor and suite counts with the same delivery.
+      Check **reporting-errors** and the final publisher conclusion separately.
 - [ ] Repeat the same eligible source with publication enabled. With no
       pending changes, expect no commit or duplicate history point.
 - [ ] Check the [offline Git race tests](../../tests/shared/unit_tests/reporting/test_pages_writer.py)

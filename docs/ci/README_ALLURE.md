@@ -141,7 +141,8 @@ flowchart TD
     E --> F["HTML report artifact"]
     C --> G{"Eligible operational run?"}
     G -->|Yes| H["Queued publisher restores history and renders raw results"]
-    H --> I["One gh-pages commit for reports, history and QA Portal"]
+    H -->|Preview only| P["Validated site artifact"]
+    H -->|Writes enabled and changes verified| I["One gh-pages commit for reports, history and receipts"]
     I --> K["GitHub-managed Pages deployment"]
 ```
 
@@ -291,10 +292,10 @@ for the complete steps and local viewing commands.
 
 ## Phase 2C.2 operational reporting review
 
-**Decision — preserve the existing CI history and start a separate Staging
-history if publication is approved.** The current Staging runner still disables
-Allure. Phase 2C.2 adds an offline credential check and documents the migration.
-No new report leaves the runner and no publication or alert workflow has changed.
+**Decision — preserve CI history and start a separate Staging series.**
+Phase 2C.2 introduced the offline credential check. The
+[hosted policy](#hosted-rollout-contract) now controls when verified
+Staging evidence can enter public history.
 
 ### What would disappear if we removed a push trigger?
 
@@ -333,10 +334,9 @@ requirements apply to the future migration, not to existing published files.
 
 ### History boundary and attribution
 
-The following design applies to **future Pages publication**. Keep existing
-`<entity>/<suite>/`, `shared/smoke/`, `ui/` and their publication state
+Keep existing `<entity>/<suite>/`, `shared/smoke/`, `ui/` and their publication state
 intact. Reserve `staging/release/` for the consolidated report and
-`publication-state/staging/release/` for future hosted replay state.
+`publication-state/staging/release/` for hosted replay state.
 The [local rehearsal](#isolated-staging-history) starts with empty history.
 Do not copy checkpoints, merge counts, backfill from JUnit or overwrite CI
 paths. The [controlled publisher](#hosted-rollout-contract) verifies the CD
@@ -367,8 +367,9 @@ drop in passes or a change in application performance.
 
 The [exporter](../../scripts/staging/allure_export.py) builds results from approved
 fields. The live runner uses the same exporter for the
-[Actions artifact](#phase-2c33-secure-staging-allure-upload). Staging has
-no public dashboard or history yet.
+[Actions artifact](#phase-2c33-secure-staging-allure-upload). The
+[central publisher](#hosted-rollout-contract) verifies that artifact before
+updating the separate Staging history.
 
 ```mermaid
 flowchart LR
@@ -757,8 +758,8 @@ implementation, test locations and compatible command names.
 Phase 2C.4.3.2 adds a [batch publisher](../../scripts/reporting/publisher/publisher_site.py)
 for local verification. A **producer** is a workflow such as Smoke, UI
 or Staging. A **receipt** records which attempts the publisher handled
-and binds each current report to its files. The hosted workflow still
-publishes CI only. No commit, push or live rollout happens in this rehearsal.
+and binds each current report to its files. The hosted workflow uses the
+same engine. This local rehearsal never commits or pushes the result.
 
 ```mermaid
 flowchart TD
@@ -883,7 +884,7 @@ party. Keep the base revision and handoff values independent of the ZIP.
 
 #### Hosted rollout contract
 
-**2C.4.3.3c — Controlled Pages writer**
+**2C.4.3.3d — Controlled Pages writer activation**
 
 [Deploy GitHub Pages 🚀](../../.github/workflows/dashboard-publisher.yml)
 handles both previews and writes. The earlier **Preview combined QA reports**
@@ -892,11 +893,11 @@ This replacement listens directly to the five CI producers and
 **Build WooCommerce candidate**. No second workflow writes the same branch.
 
 > [!IMPORTANT]
-> The [reviewed policy](../../.github/scripts/ci/publisher-rollout.json) currently
-> has `publish: false`. Merging in this state would pause **all** Pages updates,
-> including CI. Keep the existing workflow live until a clean hosted preview
-> and [cutover review](README_QA_RELEASE_ASSESSMENT.md#hosted-preview-acceptance).
-> A ZIP alone is insufficient. A later error job can still turn the run red.
+> The [reviewed policy](../../.github/scripts/ci/publisher-rollout.json) sets
+> `publish: true`. Automatic runs using this revision on `main` can update
+> **both CI and Staging**. Manual runs default to preview. A ZIP shows what
+> preparation produced. Confirm the writer commit and final workflow status
+> separately using the [acceptance checks](README_QA_RELEASE_ASSESSMENT.md#controlled-pages-acceptance).
 
 ```mermaid
 flowchart TD
@@ -925,9 +926,16 @@ flowchart TD
 | Manual `preview_only` | Checked by default. Clear only for an intentional retry with publication enabled. |
 | `first` | Inclusive **workflow run numbers**. The first successful push persists these in `publication-state/rollout.json`. A changed boundary subsequently fails validation. |
 
-| Proposed first eligible run | Smoke | Integration | UI | Regression | Performance | Staging |
+| First eligible run | Smoke | Integration | UI | Regression | Performance | Staging |
 |---|---:|---:|---:|---:|---:|---:|
-| Cutover | 347 | 297 | 236 | 238 | 40 | 24 |
+| Cutover | 347 | 297 | 236 | 238 | 40 | **25** |
+
+[Delivery #24](https://github.com/Kwakic/TestingWoocommerceAPI/actions/runs/53188995700)
+was the last rehearsal in [preview #942](https://github.com/Kwakic/TestingWoocommerceAPI/actions/runs/53189757434).
+Even a new attempt of #24 stays outside the boundary. A CI completion can
+publish first, preserving existing CI history and recording all six numbers
+before any Staging HTML exists. The first complete, verified delivery at or
+above #25 starts the chart. A trend needs two complete points.
 
 Each wake-up scans all six workflows. A manual ID must appear in this
 inventory and cannot narrow the scan. Trusted pushes to `main` supply
@@ -969,7 +977,7 @@ still leave safe independent changes available for review.
 1. Open **Actions → Deploy GitHub Pages 🚀**. Select an automatic run
    or choose **Run workflow → main**. Leave **preview_only** checked.
    Copy the numeric ID after `/actions/runs/` from an eligible completed
-   CI or delivery run. The display number such as #24 is a different value.
+   CI or delivery run. The display number such as #25 is a different value.
 2. Check the **prepare** summary for the Pages commit, site hash, CI comparisons,
    reporting errors and changed paths. A no-work scan produces no ZIP.
    Check the [acceptance list](README_QA_RELEASE_ASSESSMENT.md#hosted-preview-acceptance)
@@ -992,13 +1000,15 @@ still leave safe independent changes available for review.
 
 **Cutover and recovery**
 
-1. Review the final rehearsal on `main`. Confirm a clean result with real
-   Staging evidence. Check the next delivery run number immediately before
-   activation. If #24 already ran, adjust the proposed Staging boundary
-   to the first post-activation run. Keep the CI boundaries for migration.
-2. Enable `publish` only through reviewed code. Check **Settings → Secrets
-   and variables → Actions → Variables** for a preview override. Never
-   promote a downloaded ZIP or copy rehearsal receipts to Pages.
+1. Immediately before merging activation, open **Actions → Build WooCommerce
+   candidate** without filters. Include queued and running builds. Confirm
+   #24 is still the highest number and `gh-pages` has no rollout record.
+   If a newer delivery started, stop and review the next unused number in
+   the policy, tests and guide. Preserve all five CI numbers. If a rollout
+   already exists, compare it with the policy and investigate any difference.
+2. Check **Settings → Secrets and variables → Actions → Variables** for
+   a preview override. After merge, let the workflow generate a fresh site.
+   Never promote a downloaded ZIP or copy rehearsal receipts to Pages.
 3. The [writer](../../scripts/reporting/publisher/pages_writer.py) uses
    `actions: read` and `contents: write`. It downloads the same run's
    generated site by artifact ID outside the checkout. It checks hashes,
@@ -1013,6 +1023,17 @@ still leave safe independent changes available for review.
    source-specific failure can leave healthy updates published with an
    error receipt. **reporting-errors** turns that run red after the transfer.
    A failed push leaves both reports and receipts unchanged on the remote.
+   Verify **Pages build and deployment** separately. The
+   [previous deployment](https://github.com/Kwakic/TestingWoocommerceAPI/actions/runs/53153843728)
+   covered the rehearsal base. Check that the live site serves the new
+   revision or a later one containing the same report. If no deployment starts,
+   check the [Pages publishing source](https://docs.github.com/en/pages/getting-started-with-github-pages/configuring-a-publishing-source-for-your-github-pages-site)
+   and token restrictions before retrying.
+6. To pause future writes, set `QA_PUBLISHER_MODE` to `preview`. This
+   pauses CI too. Check any writer already in progress and the current
+   `gh-pages` tip. The switch leaves published content intact. Resolve the
+   issue, inspect a fresh preview, then clear the override and rescan.
+   Keep the persisted boundaries and receipts intact throughout recovery.
 
 | Symptom | Action |
 |---|---|

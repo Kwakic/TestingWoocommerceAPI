@@ -2,6 +2,7 @@
 
 from pathlib import Path
 from importlib import import_module
+from hashlib import sha256
 import re
 import shutil
 import subprocess
@@ -17,7 +18,7 @@ from scripts.reporting.publisher import pages_writer, github_sources as github
 from scripts.reporting.publisher import publisher_sources as sources
 from scripts.reporting.publisher import publication_receipts as receipts
 from tests.shared.unit_tests.paths import ROOT
-from .helpers import read, snapshot
+from .helpers import PUBLISHED, read, snapshot
 
 pytestmark = [pytest.mark.unit, pytest.mark.shared, pytest.mark.pr]
 FIRST = dict.fromkeys(receipts.SUITES, 11)
@@ -103,19 +104,60 @@ def test_separate_writer_and_trusted_handoff(runner):
     assert push["run"] == "python -S .github/scripts/ci/dashboard_publisher.py write"
     assert "pip install" not in str(writer) and "setup-allure" not in str(writer)
     assert runner.policy()["first"].keys() == receipts.SUITES == github.WORKFLOWS.keys()
-    assert runner.policy()["first"]["staging"] == 24
     assert not (ROOT / ".github/workflows/publisher-preview.yml").exists()
+
+
+def test_activation_preserves_ci_boundaries_and_excludes_rehearsals(
+    runner, run, monkeypatch
+):
+    """Scan all six real policy boundaries, including an old delivery rerun."""
+    config = runner.policy()
+    assert config["publish"] is True
+    first = config["first"]
+    assert first == dict(
+        smoke=347, integration=297, ui=236, regression=238, performance=40, staging=25
+    )
+    runs = {}
+    for path, (suite, events) in sources.PRODUCERS.items():
+        workflow_id = github.WORKFLOWS[suite]
+        current = run | dict(
+            path=path,
+            workflow_id=workflow_id,
+            event=min(events),
+            id=workflow_id,
+            run_number=first[suite],
+        )
+        older = current | dict(
+            id=workflow_id + 1000000000, run_number=first[suite] - 1, run_attempt=2
+        )
+        runs[workflow_id] = [current, older]
+
+    def pages(endpoint):
+        return [dict(total_count=2, workflow_runs=runs[int(endpoint.split("/")[2])])]
+
+    monkeypatch.setattr(github, "pages", pages)
+    current, rehearsal = runs[sources.CD_WORKFLOW_ID]
+    monkeypatch.setattr(github, "get", lambda _: rehearsal)
+    with pytest.raises(HistoryError, match="ineligible source"):
+        github.inventory(first, str(rehearsal["id"]))
+    monkeypatch.setattr(github, "get", lambda _: current)
+    for requested in ("", str(current["id"])):
+        items = sources.reconcile(github.inventory(first, requested), first, {})
+        assert sorted((i.suite, i.number) for i in items) == sorted(first.items())
 
 
 @pytest.mark.parametrize(
     "event,mode,manual,expected",
     [
         ("workflow_run", "", "", True),
+        ("workflow_run", "publish", "", True),
         ("workflow_run", "preview", "", False),
         ("workflow_run", "unexpected", "", False),
         ("workflow_dispatch", "", "", False),
         ("workflow_dispatch", "", "true", False),
         ("workflow_dispatch", "", "false", True),
+        ("workflow_dispatch", "publish", "false", True),
+        ("workflow_dispatch", "publish", "true", False),
         ("workflow_dispatch", "preview", "false", False),
         ("pull_request", "publish", "false", False),
     ],
@@ -126,7 +168,7 @@ def test_reviewed_policy_is_an_upper_bound(
     monkeypatch.setenv("GITHUB_EVENT_NAME", event)
     monkeypatch.setenv("QA_PUBLISHER_MODE", mode)
     monkeypatch.setenv("PREVIEW_ONLY", manual)
-    assert runner.publish_enabled({"publish": True}) is expected
+    assert runner.publish_enabled(runner.policy()) is expected
     assert not runner.publish_enabled({"publish": False})
 
 
@@ -297,7 +339,7 @@ def existing(tmp_path, publisher, run, submissions, request, monkeypatch):
             pages_writer,
             "ASSETS",
             {
-                name: pages_writer.sha256(b"Report content").hexdigest()
+                name: sha256(b"Report content").hexdigest()
                 for name in ("app.js", "index.html", "styles.css")
             },
         )
@@ -432,6 +474,88 @@ def test_seed_does_not_credit_an_unpublished_rerun(existing, tmp_path, monkeypat
     assert hosted.ci_migration.parity(previous, state, {current}, pytest.fail) == (0, 1)
 
 
+def actions_files(tmp_path, monkeypatch):
+    """Use isolated Actions outputs and simulate a trusted automatic run."""
+    summary, output = tmp_path / "summary", tmp_path / "output"
+    for key, value in dict(
+        GITHUB_REPOSITORY=sources.REPOSITORY,
+        GITHUB_REF="refs/heads/main",
+        GITHUB_EVENT_NAME="workflow_run",
+        SOURCE_RUN_ID="",
+        QA_PUBLISHER_MODE="",
+        RUNNER_TEMP=tmp_path,
+        GITHUB_STEP_SUMMARY=summary,
+        GITHUB_OUTPUT=output,
+    ).items():
+        monkeypatch.setenv(key, str(value))
+    return summary, output
+
+
+def test_first_staging_publication(runner, tmp_path, monkeypatch, batch, publisher):
+    """Rehearse the checked-in policy through both jobs, stopping at the Git boundary."""
+    monkeypatch.chdir(tmp_path)
+    checkout = Path("pages-base")
+    checkout.mkdir()
+    publisher.write_portal(checkout, PUBLISHED)
+    publisher.write_json(
+        checkout / "build.json", {"framework": "TestEcommerceAPI", "reports": []}
+    )
+    (checkout / ".nojekyll").touch()
+    first = runner.policy()["first"]
+    rehearsal, release = batch.release(24, attempt=2), batch.release(25)
+    summary, output = actions_files(tmp_path, monkeypatch)
+    visible = [rehearsal]
+
+    def pages(endpoint):
+        rows = visible if endpoint.split("/")[2] == str(sources.CD_WORKFLOW_ID) else []
+        return [dict(total_count=len(rows), workflow_runs=rows)]
+
+    monkeypatch.setattr(subprocess, "check_output", lambda *args, **kwargs: BASE)
+    monkeypatch.setattr(github, "current_base", lambda: BASE)
+    monkeypatch.setattr(github, "pages", pages)
+    monkeypatch.setattr(github, "get", lambda _: release)
+    monkeypatch.setattr(github, "read_staging", lambda item: batch.pending[item]())
+    monkeypatch.setattr(
+        github, "staging_metadata", lambda item: batch.pending[item]().record
+    )
+    # Pin the three static files produced by the simulated Allure renderer.
+    monkeypatch.setattr(
+        pages_writer,
+        "ASSETS",
+        {
+            name: sha256(b"25").hexdigest()
+            for name in ("app.js", "index.html", "styles.css")
+        },
+    )
+    pushes = []
+    monkeypatch.setattr(
+        pages_writer, "_push", lambda *args: pushes.append(args) or "a" * 40
+    )
+
+    assert not hosted.scan(tmp_path / "old", checkout, first, "")
+    visible.append(release)
+    for phase in ("scan", "prepare"):
+        assert runner.main([phase]) == 0, summary.read_text(encoding="utf-8")
+    outputs = dict(line.split("=", 1) for line in output.read_text().splitlines())
+    assert outputs["work"] == outputs["publish"] == "true"
+    assert outputs["failed"] == "false", summary.read_text(encoding="utf-8")
+    site = tmp_path / "publisher-preview/site"
+    (row,) = receipts.validate(site, first)["staging"]
+    assert row["status"] == "APPLIED" and row["source"]["number"] == 25
+    assert read(site / receipts.ROLLOUT) == first
+    with pytest.raises(HistoryError, match="rollout changed"):
+        receipts.validate(site, first | {"staging": 24})
+
+    monkeypatch.setenv("PAGES_BASE", outputs["base"])
+    monkeypatch.setenv("SITE_SHA256", outputs["sha256"])
+    monkeypatch.setenv("QA_PUBLISHER_MODE", "preview")
+    assert runner.main(["write"]) == 1 and not pushes
+    monkeypatch.setenv("QA_PUBLISHER_MODE", "")
+    assert runner.main(["write"]) == 0, summary.read_text(encoding="utf-8")
+    assert pushes == [(checkout, site, BASE)]
+    assert not hosted.scan(tmp_path / "repeat", site, first, "")
+
+
 @pytest.mark.parametrize("event", ["invalid", "expired", "stale", "evidence"])
 def test_actions_handoff_preserves_ci_and_only_emits_safe_diagnostics(
     existing, runner, run, tmp_path, monkeypatch, event
@@ -442,16 +566,7 @@ def test_actions_handoff_preserves_ci_and_only_emits_safe_diagnostics(
     checkout.rename("pages-base")
     (tmp_path / "pages-base/.git").mkdir()
     (tmp_path / "pages-base/.git/config").write_text("private")
-    summary, output = tmp_path / "summary", tmp_path / "output"
-    for key, value in dict(
-        GITHUB_REPOSITORY=sources.REPOSITORY,
-        GITHUB_REF="refs/heads/main",
-        GITHUB_EVENT_NAME="workflow_run",
-        RUNNER_TEMP=tmp_path,
-        GITHUB_STEP_SUMMARY=summary,
-        GITHUB_OUTPUT=output,
-    ).items():
-        monkeypatch.setenv(key, str(value))
+    summary, output = actions_files(tmp_path, monkeypatch)
     rows = github.inventory(FIRST)[0]["workflow_runs"] + [run]
     monkeypatch.setattr(
         github, "inventory", lambda *_: [dict(total_count=2, workflow_runs=rows)]
