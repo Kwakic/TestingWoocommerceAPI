@@ -1,16 +1,19 @@
 """Replay GitHub metadata and synthetic archives without API or write access."""
 
 import json
+from pathlib import Path
 from zipfile import ZipFile
 
 import pytest
 import yaml
 
 from scripts.reporting.preview import preview_staging_source as preview
+from scripts.reporting.preview import hosted_publisher as hosted
+from scripts.reporting.publisher import github_sources as github
 from scripts.reporting.publisher import publisher_sources as sources
 from scripts.reporting.verification.verify_staging_artifacts import VerificationError
 from tests.shared.unit_tests.paths import ROOT
-from .helpers import save, simulate
+from .helpers import PUBLISHED, save, simulate
 
 pytestmark = [pytest.mark.unit, pytest.mark.shared, pytest.mark.pr]
 SNAPSHOT = ROOT / "tests/shared/unit_tests/fixtures/staging-source-11.json"
@@ -306,6 +309,72 @@ def test_digest_and_content_both_required(metadata, archives, damage):
         next(iter(paths.values())).write_bytes(b"replaced")
     with pytest.raises(VerificationError):
         verify(metadata, paths)
+
+
+@pytest.mark.parametrize("problem", [None, "UI", "Smoke", "expired", "corrupt"])
+def test_hosted_download_uses_verified_ids_and_discards_archives(
+    metadata, archives, monkeypatch, problem, tmp_path, publisher
+):
+    """A timed-out run still requires consistent job, evidence and result data."""
+    paths = archives(problem if problem in ("UI", "Smoke") else None)
+    run = metadata["run"]
+    if problem in ("UI", "Smoke"):
+        run["conclusion"] = "timed_out"
+        metadata["jobs"][1]["conclusion"] = "timed_out"
+    if problem == "expired":
+        metadata["artifacts"][0]["expired"] = True
+    downloads = []
+
+    def pages(endpoint):
+        if endpoint.startswith("actions/workflows/"):
+            runs = [run] if f"/{sources.CD_WORKFLOW_ID}/" in endpoint else []
+            return [{"total_count": len(runs), "workflow_runs": runs}]
+        field = "jobs" if "/jobs?" in endpoint else "artifacts"
+        return [{"total_count": len(metadata[field]), field: metadata[field]}]
+
+    def download(endpoint, stdout, **kwargs):
+        artifact_id = int(endpoint.split("/")[-2])
+        assert endpoint == f"actions/artifacts/{artifact_id}/zip"
+        downloads.append(Path(stdout.name))
+        stdout.write(
+            b"bad" if problem == "corrupt" else paths[artifact_id].read_bytes()
+        )
+
+    monkeypatch.setattr(github, "pages", pages)
+    monkeypatch.setattr(github, "get", lambda _: run)
+    monkeypatch.setattr(github, "gh_api", download)
+    item = sources.source(run)
+    if problem == "expired":
+        with pytest.raises(sources.ExpiredArtifact):
+            github.read_staging(item)
+        assert not downloads
+    elif problem == "corrupt":
+        with pytest.raises(VerificationError):
+            github.read_staging(item)
+        assert downloads
+    else:
+        # Exercise the complete dispatch and upload boundary with a CI-only site.
+        root = tmp_path / "checkout"
+        root.mkdir()
+        publisher.write_portal(root, PUBLISHED)
+        (root / "build.json").write_text("{}")
+        (root / ".nojekyll").touch()
+        base = "d" * 40
+        monkeypatch.setattr(hosted.subprocess, "check_output", lambda *a, **kw: base)
+        monkeypatch.setattr(github, "current_base", lambda: base)
+        monkeypatch.setattr(hosted.builder, "_check_cli", lambda: None)
+        monkeypatch.setattr(hosted.builder.publisher, "run_allure", simulate)
+        first = dict.fromkeys(github.WORKFLOWS, 11)
+        assert hosted.scan(tmp_path, root, first, str(run["id"]))
+        result, checked, unavailable, changes = hosted.prepare(tmp_path, first)
+        assert result.exit_code == checked == unavailable == 0
+        assert "staging/release/" in changes and len(downloads) == 3
+        report = tmp_path / "site/staging/release"
+        assert (report / "index.html").exists() is (problem != "Smoke")
+        state = json.loads((report / "publication.json").read_bytes())
+        assert state["latest_attempt"]["release"] == ("FAIL" if problem else "PASS")
+        assert bool(state["latest_complete"]) is (problem != "Smoke")
+    assert all(not path.parent.exists() for path in downloads)
 
 
 def test_dry_run_only_forwards_generated_site(

@@ -5,8 +5,8 @@ one phase at a time. Follow the active phase first; the reference sections
 later in this document explain how to assess a complete release.
 
 > [!IMPORTANT]
-> **Phase 2C.4.3.3a — Reporting structure.** Check [reporting commands](#reporting-layout-acceptance)
-> and preserve the [combined rehearsal](#combined-site-acceptance).
+> **Phase 2C.4.3.3b — Hosted preview.** Check the [combined ZIP](#hosted-preview-acceptance)
+> against the Pages revision and the delivery run.
 > Hosted Staging publication and a controlled hosted rejection remain open.
 
 ## 🚦 Quick navigation
@@ -14,6 +14,7 @@ later in this document explain how to assess a complete release.
 | I want to… | Go to |
 |---|---|
 | Understand the Actions list | [CI/CD at a glance](README_CI_ARCHITECTURE.md#cicd-at-a-glance) |
+| Inspect the combined site ZIP | [Hosted preview acceptance](#hosted-preview-acceptance) |
 | Verify downloaded artifacts | [Hosted Staging verification](#verify-hosted-staging-evidence) |
 | Review the local Staging trend | [Local history acceptance](#local-history-acceptance) |
 | Verify the offline exporter | [Isolated export acceptance](#isolated-export-acceptance) |
@@ -52,7 +53,8 @@ later in this document explain how to assess a complete release.
 | Phase 2C.4.3.1 — Publisher source | [Rehearse eligibility and a site preview](#publisher-source-acceptance). | Offline only |
 | Phase 2C.4.3.2 — Combined site | [Check CI and Staging together](#combined-site-acceptance). | Offline only |
 | Phase 2C.4.3.3a — Reporting structure | [Verify package and command boundaries](#reporting-layout-acceptance). | Local checks |
-| Remaining 2C.4.3.3b–2C.6 work | [Validate hosted reporting before considering trigger changes](README_CONTINUOUS_DELIVERY.md#consolidation-roadmap). | ⏳ Planned |
+| Phase 2C.4.3.3b — Hosted preview | [Compare CI and Staging in the downloaded site](#hosted-preview-acceptance). | Verify after merge |
+| Remaining 2C.4.3.3c–2C.6 work | [Validate hosted reporting before considering trigger changes](README_CONTINUOUS_DELIVERY.md#consolidation-roadmap). | ⏳ Planned |
 | Phase 3 — Release gate | A Release Quality Gate evaluates evidence before Production approval. | ⏳ Planned |
 
 ### How the current workflow works
@@ -280,7 +282,7 @@ fixtures for GitHub and Java. The manual preview uses real Allure.
 - [ ] Check the preview homepage and the direct Staging URL. For #11 expect
       185 recorded outcomes, 182 passed and 3 skipped. No second trend point yet.
 - [ ] Check a complete failure enters history, a partial changes only
-      verified metadata and an expired attempt records `UNRESOLVED` while
+      verified metadata and a missing upload records `UNRESOLVED` while
       a healthy producer can advance. The publisher must signal failure.
 - [ ] Reject changed report bytes, invalid receipts or checkpoints, private
       files, Staging attachments and unexpected plugins. Reject a stale
@@ -303,6 +305,27 @@ fixtures for GitHub and Java. The manual preview uses real Allure.
 
 Hosted preview permissions, CI receipt migration and the eventual writer
 have separate [rollout criteria](README_ALLURE.md#hosted-rollout-contract).
+
+### Hosted preview acceptance
+
+Follow the [hosted runbook](README_ALLURE.md#hosted-rollout-contract) on
+`main`. Save the preview run URL, source run and attempt, Pages revision
+and site hash with the review. A green CD run alone cannot prove this step.
+
+- [ ] Confirm the job has only read permissions and no Pages write step.
+      Check the ZIP contains the site root and `.nojekyll`. Exclude other
+      hidden files, raw ZIPs, approval files and Staging attachments.
+- [ ] Require at least one matched CI comparison and investigate any
+      unavailable comparisons. Check CI chart points against the same
+      Pages revision. Repeating the preview must not duplicate a point.
+- [ ] Compare the Staging run, attempt, commit, image digest and four suite
+      counts with CD evidence. A valid partial keeps the prior complete
+      report. A complete failed release remains visible.
+- [ ] Review changed paths and receipts. Check independent CI reports
+      survive an unresolved Staging attempt. A confirmed expiry produces
+      `ABANDONED_EXPIRED`. Either issue makes that preview red after upload.
+- [ ] Require a clean hosted preview before reviewing 3c. Leave persistence,
+      writer revalidation and the public Staging launch for that review.
 
 ### Operational reporting review
 

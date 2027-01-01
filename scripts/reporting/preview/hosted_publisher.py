@@ -1,0 +1,160 @@
+"""Prepare a read-only Actions preview. Only the validated site leaves the runner."""
+
+from datetime import UTC, datetime
+from pathlib import Path
+import re
+import shutil
+import subprocess
+
+from scripts.reporting.allure import build_staging_history as builder
+from scripts.reporting.allure.staging_history import require
+from scripts.reporting.publisher import ci_migration, github_sources as github
+from scripts.reporting.publisher import publication_receipts as receipts
+from scripts.reporting.publisher import publisher_site as central
+from scripts.reporting.publisher import publisher_sources as sources
+
+
+def _snapshot(checkout, destination):
+    """Leave the Pages Git directory and its credentials out of the preview."""
+    revision = subprocess.check_output(
+        ["git", "-C", checkout, "rev-parse", "--verify", "HEAD"], text=True
+    ).strip()
+    require(
+        re.fullmatch("[0-9a-f]{40}", revision) and revision == github.current_base(),
+        "stale Pages base",
+    )
+    shutil.copytree(
+        checkout,
+        destination,
+        symlinks=True,
+        ignore=lambda path, names: {".git"} if Path(path) == checkout else set(),
+    )
+    builder._check_tree(destination)
+    require((destination / ".nojekyll").is_file(), "missing Pages marker")
+    return revision
+
+
+def scan(work, checkout, first, requested):
+    """Do the read-only inventory and overlap check before installing Allure."""
+    pages = github.inventory(first, requested)
+    if not pages:
+        return False
+    items = sources.reconcile(pages, first, {})
+    previous = work / "previous"
+    base = _snapshot(checkout, previous)
+    legacy = not (previous / receipts.ROLLOUT).exists()
+    if legacy:
+        state = ci_migration.seed(previous, first, items, github.get)
+    else:
+        state = receipts.validate(previous, first)
+    pending = list(central._pending(pages, first, state))
+    compare = legacy and any(state.values())
+    if not (pending or compare or central._unresolved(state)):
+        return False
+    # Keep a small, private inventory. Do not retain commit messages or event payloads.
+    rows = []
+    for run in pages[0]["workflow_runs"]:
+        row = {
+            key: run[key]
+            for key in (
+                "path",
+                "name",
+                "workflow_id",
+                "id",
+                "run_number",
+                "run_attempt",
+                "event",
+                "head_sha",
+                "head_branch",
+                "status",
+                "conclusion",
+            )
+        }
+        for repo in ("repository", "head_repository"):
+            row[repo] = {key: run[repo][key] for key in ("id", "full_name")}
+        rows.append(row)
+    builder._write(
+        work / "plan.json",
+        dict(
+            base=base,
+            legacy=legacy,
+            compare=compare,
+            total_count=len(rows),
+            workflow_runs=rows,
+            snapshot=receipts.tree_hash(previous),
+        ),
+    )
+    return True
+
+
+def changed_paths(previous, site, before, after):
+    """Reject edits outside the applied report roots and their corresponding state."""
+    changed = set()
+    for suite in sorted(before):
+        allowed = {
+            target
+            for row in after[suite]
+            if row not in before[suite]
+            for target in row["targets"]
+        }
+        path = receipts.receipt_path(suite)
+        if (previous / path).read_bytes() != (site / path).read_bytes():
+            require(before[suite] != after[suite], "unexpected receipt change")
+            changed.add(path.as_posix())
+        for target in receipts.targets(suite):
+            for folder in (target, f"publication-state/{target}"):
+                if receipts.tree_hash(previous / folder) != receipts.tree_hash(
+                    site / folder
+                ):
+                    require(target in allowed, "unrelated report changed")
+                    changed.add(folder + "/")
+    for filename in receipts.ROOT_FILES | {receipts.ROLLOUT.as_posix()}:
+        a, b = previous / filename, site / filename
+        if a.read_bytes() != b.read_bytes():
+            require(
+                filename in {"index.html", "build.json"}
+                and any(before[s] != after[s] for s in before if s != "staging"),
+                "unexpected root change",
+            )
+            changed.add(filename)
+    return sorted(changed)
+
+
+def prepare(work, first):
+    """Validate the entire handoff before exposing its fixed directory for upload."""
+    plan = builder._read(work / "plan.json")
+    previous, site = work / "previous", work / "site"
+    require(receipts.tree_hash(previous) == plan["snapshot"], "changed preview input")
+    require(github.current_base() == plan["base"], "stale Pages base")
+    before = receipts.validate(previous, first)
+    builder._check_cli()
+    current = sources.reconcile([plan], first, {})
+    checked, unavailable = (
+        ci_migration.parity(previous, before, set(current), github.read_ci)
+        if plan["compare"]
+        else (0, 0)
+    )
+    result = central.stage_batch(
+        previous,
+        site,
+        base=plan["base"],
+        pages=[plan],
+        first=first,
+        read_ci=github.read_ci,
+        read_staging=github.read_staging,
+        now=datetime.now(UTC),
+    )
+    if result is None:
+        # A migration-only preview includes the proposed receipts for inspection.
+        require(plan["compare"] and (checked or unavailable), "empty handoff")
+        shutil.copytree(previous, site)
+        result = central.Handoff(plan["base"], plan["snapshot"], ())
+    after = receipts.validate(site, first)
+    changed = changed_paths(previous, site, before, after)
+    if plan["legacy"]:
+        changed.extend([receipts.ROLLOUT.as_posix(), "publication-state/receipts/"])
+    for item in current:
+        if item not in result.unresolved and item not in result.expired:
+            github.check_current(item)
+    result.check(site, github.current_base())
+    return result, checked, unavailable, changed

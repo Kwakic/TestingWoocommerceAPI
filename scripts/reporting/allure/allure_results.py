@@ -107,6 +107,16 @@ def validate_attachments(node, folder):
 
 
 def run_allure(inputs: list[Path], output: Path) -> None:
+    """Render without forwarding the API token or Actions command file paths."""
+    private = {
+        "GH_TOKEN",
+        "GITHUB_TOKEN",
+        "GITHUB_OUTPUT",
+        "GITHUB_ENV",
+        "GITHUB_PATH",
+        "GITHUB_STEP_SUMMARY",
+        "GITHUB_STATE",
+    }
     subprocess.run(
         [
             shutil.which("allure") or "allure",
@@ -117,7 +127,7 @@ def run_allure(inputs: list[Path], output: Path) -> None:
             "--clean",
         ],
         check=True,
-        env={k: v for k, v in os.environ.items() if k != "GH_TOKEN"},
+        env={k: v for k, v in os.environ.items() if k not in private},
     )
 
 

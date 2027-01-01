@@ -5,6 +5,10 @@ from collections import defaultdict
 from datetime import datetime
 
 
+class ExpiredUpload(ValueError):
+    """The unique upload for the selected CI job is explicitly expired."""
+
+
 def producer_name(job, suite):
     """Reusable runner jobs have a distinct leaf name; UI carries its browser in the caller."""
     caller, _, leaf = job["name"].rpartition(" / ")
@@ -68,7 +72,7 @@ def select_evidence(inventory, jobs, suite, attempt):
             for a in raw[name]
             if start <= datetime.fromisoformat(a["created_at"]) <= end
         ]
-        if len(candidates) != 1 or candidates[0].get("expired"):
+        if len(candidates) != 1:
             raise ValueError(
                 f"Missing, expired or ambiguous {name} for attempt {job['run_attempt']}, job {job['id']}"
             )
@@ -89,6 +93,11 @@ def select_evidence(inventory, jobs, suite, attempt):
                         <= datetime.fromisoformat(step["completed_at"])
                     ):
                         raise ValueError(f"Ambiguous upload interval for {name}")
+        # A terminal receipt needs a unique match, including across attempts.
+        if artifact.get("expired") is True:
+            raise ExpiredUpload("expired source upload")
+        if artifact.get("expired", False) is not False:
+            raise ValueError("Invalid expiry flag")
         selected.append(
             {
                 **artifact,
