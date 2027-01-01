@@ -942,6 +942,20 @@ Allure. It has `contents: read` and `actions: read`. The output artifact
 contains only the site, including the empty `.nojekyll` marker. The
 artifact ID, site hash and Pages base commit travel separately as job outputs.
 
+The Python verification step requires only the standard library and PyYAML.
+It rebuilds ownership labels from the [entity registry](../../EcommerceAPI/src/metadata/entity_metadata.py).
+Importing a pytest plugin here can reject every Staging result while CI reports
+still render. The [isolated verifier test](../../tests/shared/unit_tests/reporting/test_publisher_sources.py)
+checks passing, failed and partial evidence in a fresh interpreter with only
+PyYAML available. Run it from the repository root with the QA environment active.
+
+```bash
+python -m pytest -p no:EcommerceAPI.plugins.allure_autogen -o addopts= -q tests/shared/unit_tests/reporting/test_publisher_sources.py -k only_pyyaml
+```
+
+Expect three passing cases. A hosted preview also needs an `APPLIED` Staging
+receipt and `staging/release/index.html` for a complete release.
+
 The [migration check](../../scripts/reporting/publisher/ci_migration.py)
 matches retained CI entries to Actions and creates provisional receipts.
 For each overlapping current report it rebuilds from the selected uploads

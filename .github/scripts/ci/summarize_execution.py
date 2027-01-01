@@ -65,7 +65,8 @@ def pytest_status(step: str, code: str, required: bool, counts: Counter | None) 
 
 
 def main() -> None:
-    from EcommerceAPI.plugins.reporting import execution_type, reporting_labels
+    from EcommerceAPI.plugins.reporting import execution_type
+    from EcommerceAPI.src.metadata.entity_metadata import reporting_labels
 
     env = os.environ
     suite = env["TEST_SUITE"]

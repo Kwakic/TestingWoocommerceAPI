@@ -90,6 +90,8 @@ def test_reject_cross_run_metadata(tmp_path, bundle, kind, key, bad):
         "status",
         "unskip",
         "label",
+        "team",
+        "criticality",
         "history",
         "uuid",
         "timing",
@@ -109,6 +111,14 @@ def test_reject_inconsistent_contents_safely(tmp_path, bundle, capsys, damage):
     record, names, files = bundle()
     results = files["allure"]
     first, second, *_ = [n for n in results if n.endswith("-result.json")]
+    if damage in ("team", "criticality"):
+        # Only business entities carry a tier. Choose by label, never ZIP order.
+        first = next(
+            name
+            for name, body in results.items()
+            if name.endswith("-result.json")
+            and any(label["name"] == damage for label in json.loads(body)["labels"])
+        )
     if damage in ("status", "unskip"):
         # UUID filenames have no stable traversal order. Select by outcome so
         # the mutation always changes the evidence, including on Linux runners.
@@ -126,6 +136,9 @@ def test_reject_inconsistent_contents_safely(tmp_path, bundle, capsys, damage):
         assert data["status"] != original
     elif damage == "label":
         data["labels"][0]["value"] = "ci"
+    elif damage in ("team", "criticality"):
+        label = next(entry for entry in data["labels"] if entry["name"] == damage)
+        label["value"] = "tampered"
     elif damage == "history":
         data["historyId"] = json.loads(results[second])["historyId"]
     elif damage == "uuid":

@@ -106,6 +106,25 @@ TEAM_REVIEWERS = {
 }
 
 
+def reporting_labels(scope: str | None) -> dict[str, str]:
+    """Return Allure ownership labels for an entity or a platform scope.
+
+    Keep this lookup independent of pytest and runtime configuration. Both the
+    test plugin and the hosted publisher must reconstruct identical labels.
+    Unknown scopes have no labels.
+    """
+    if scope in ENTITY_METADATA:
+        metadata = ENTITY_METADATA[scope]
+        return {
+            "service": scope,
+            "team": metadata["team"],
+            "tier": metadata.get("tier", DEFAULT_ENTITY_METADATA["tier"]),
+        }
+    if scope in {"shared", "ui"}:
+        return {"service": scope, "team": PLATFORM_TEAM}
+    return {}
+
+
 def validate_ownership(discovered: Iterable[str] = ()) -> None:
     """Fail before emitting a CI matrix or CODEOWNERS with incomplete ownership."""
     entities = set(FRAMEWORK_ENTITIES)

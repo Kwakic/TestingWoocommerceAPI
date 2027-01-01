@@ -47,7 +47,8 @@ from EcommerceAPI.src.utils.entity_discovery import extract_entity_from_nodeid
 from EcommerceAPI.src.configs.runtime_config import get_config
 from EcommerceAPI.src.configs.runtime_config import SESSION_ID as FRAMEWORK_SESSION_ID
 from EcommerceAPI.src.configs.runtime_metadata import SESSION_METADATA
-from EcommerceAPI.plugins.reporting import execution_type, reporting_labels
+from EcommerceAPI.plugins.reporting import execution_type
+from EcommerceAPI.src.metadata.entity_metadata import reporting_labels
 
 from importlib.metadata import version, PackageNotFoundError
 

@@ -24,28 +24,10 @@ import pytest
 
 from EcommerceAPI.src.configs.runtime_config import get_config
 from EcommerceAPI.src.configs.runtime_metadata import SESSION_METADATA
-from EcommerceAPI.src.metadata.entity_metadata import (
-    DEFAULT_ENTITY_METADATA,
-    ENTITY_METADATA,
-    PLATFORM_TEAM,
-)
+from EcommerceAPI.src.metadata.entity_metadata import reporting_labels
 from EcommerceAPI.src.utils.entity_discovery import extract_entity_from_nodeid
 
 log = logging.getLogger(__name__)
-
-
-def reporting_labels(scope: str | None) -> dict[str, str]:
-    """Keep the test's service separate from its logical owner and tier."""
-    if scope in ENTITY_METADATA:
-        metadata = ENTITY_METADATA[scope]
-        return {
-            "service": scope,
-            "team": metadata["team"],
-            "tier": metadata.get("tier", DEFAULT_ENTITY_METADATA["tier"]),
-        }
-    if scope in {"shared", "ui"}:
-        return {"service": scope, "team": PLATFORM_TEAM}
-    return {}
 
 
 def execution_type() -> str:

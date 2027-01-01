@@ -9,8 +9,11 @@ from importlib import util
 import pytest
 import yaml
 
-from EcommerceAPI.plugins.reporting import reporting_labels
-from EcommerceAPI.src.metadata.entity_metadata import ENTITY_METADATA, PLATFORM_TEAM
+from EcommerceAPI.src.metadata.entity_metadata import (
+    ENTITY_METADATA,
+    PLATFORM_TEAM,
+    reporting_labels,
+)
 from tests.shared.unit_tests.paths import ROOT
 
 pytestmark = [pytest.mark.shared, pytest.mark.unit, pytest.mark.pr]

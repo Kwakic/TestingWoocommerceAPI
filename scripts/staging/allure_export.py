@@ -15,7 +15,7 @@ from subprocess import TimeoutExpired
 from tempfile import TemporaryDirectory
 from uuid import uuid4
 
-from EcommerceAPI.src.metadata.entity_metadata import ENTITY_METADATA
+from EcommerceAPI.src.metadata.entity_metadata import ENTITY_METADATA, reporting_labels
 from EcommerceAPI.src.utils.entity_discovery import extract_entity_from_nodeid
 from scripts.staging.sanitization import UnsafeReport, check_allure_results
 from scripts.staging.evidence import FIELDS
@@ -29,13 +29,6 @@ FAILURES = {
 }
 REPOSITORY = "Kwakic/TestingWoocommerceAPI"
 RUNS = f"https://github.com/{REPOSITORY}/actions/runs/"
-
-
-def reporting_labels(scope):
-    """Load framework plugins only in the isolated writer, never in the Docker parent."""
-    from EcommerceAPI.plugins.reporting import reporting_labels as labels
-
-    return labels(scope)
 
 
 @dataclass(frozen=True)

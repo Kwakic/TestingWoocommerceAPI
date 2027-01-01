@@ -64,3 +64,6 @@ with its own step outputs. Running that module without them rejects the export.
 Keep the package initializer free of runtime imports. Offline verification
 must be able to read evidence without starting Docker, pytest or a browser.
 Use `allure_export.py` to avoid shadowing the installed `allure` library.
+For Allure team and criticality labels, import `reporting_labels` directly
+from the [entity registry](../../EcommerceAPI/src/metadata/entity_metadata.py).
+The hosted verifier reconstructs each result without loading pytest plugins.
