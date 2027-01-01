@@ -42,13 +42,12 @@ def test_workflow_and_action_commands_resolve():
         "scripts.staging.deploy",
         "scripts.staging.upload",
         "scripts.infrastructure.verify_application",
-        "scripts.reporting.publisher.publish_reports",
     } <= modules
     assert {
         ".github/scripts/ci/generate_matrix.py",
         ".github/scripts/ci/pr_quality_gate.py",
         ".github/scripts/ci/pr_impact.py",
-        ".github/scripts/ci/preview_reports.py",
+        ".github/scripts/ci/dashboard_publisher.py",
         ".github/scripts/ci/ci_static_checks.py",
         ".github/scripts/ci/summarize_execution.py",
         ".github/scripts/release/publish_candidate.py",

@@ -40,8 +40,8 @@ Continuous delivery (CD) tests the exact package proposed for release.
 | Smoke, Contract, Integration and UI Tests | Four separate workflows on push to `main`. Fresh stacks run shared and entity Smoke, full shared Contract, entity Integration and full UI across three browsers. | Smoke, Integration and UI feed the QA portal. Contract keeps its own Actions results. |
 | Build WooCommerce candidate | Same push. Build the image, start it to check readiness, then publish to GitHub Container Registry (GHCR). | **candidate** saves the manifest. The digest identifies the exact image. |
 | Deploy temporary Staging | Next job in that CD run. Pull by digest, deploy once, then run Smoke, Contract, Integration and five critical Chromium journeys on one database, subject to [failure rules](README_CONTINUOUS_DELIVERY.md#staging-failure-handling). | Read the release verdict, teardown outcome and mandatory evidence in the CD summary. |
-| Staging reporting | Final CD job. Check approval and upload outcomes without rerunning tests. | [Download and verify the three archives](README_QA_RELEASE_ASSESSMENT.md#verify-hosted-staging-evidence). Staging has no Pages history yet. |
-| Preview combined QA reports | Separate read-only job after eligible candidate or CI publisher completions. A manual dispatch takes a delivery run ID. | [Inspect the preview ZIP](README_ALLURE.md#hosted-rollout-contract). A reporting failure here leaves the release verdict and Pages unchanged. |
+| Staging reporting | Final CD job. Check approval and upload outcomes without rerunning tests. | [Download and verify the three archives](README_QA_RELEASE_ASSESSMENT.md#verify-hosted-staging-evidence). The central publisher owns Staging history. |
+| Deploy GitHub Pages | **prepare** scans all eligible CI and Staging sources. **write** rechecks the generated site when enabled. | [Inspect the ZIP and publication controls](README_ALLURE.md#hosted-rollout-contract). A reporting error leaves the release verdict intact and can coexist with healthy published updates. |
 | Regression and Performance | Separate scheduled coverage on the default branch. | Operational trends in the QA portal. Use manual entity runs for investigation. |
 
 **Where is the report?** An Actions artifact is a downloadable file for one
@@ -796,7 +796,7 @@ Splitting pipelines by intent because:
 ## 🏛️ Repository Architecture
 
 The [dashboard workflow](../../.github/workflows/dashboard-publisher.yml)
-runs `python3 -m scripts.reporting.publisher.publish_reports` directly from the checkout root.
+runs [dashboard_publisher.py](../../.github/scripts/ci/dashboard_publisher.py) from the checkout root.
 Keep workflow policy in `.github/` and change report generation and styling
 in `scripts/reporting/`.
 
@@ -822,7 +822,7 @@ in `scripts/reporting/`.
 │   │   ├── generate_matrix.py
 │   │   ├── pr_impact.py
 │   │   ├── pr_quality_gate.py
-│   │   ├── preview_reports.py
+│   │   ├── dashboard_publisher.py
 │   │   ├── publisher-rollout.json
 │   │   └── summarize_execution.py
 │   └── release
@@ -839,7 +839,6 @@ in `scripts/reporting/`.
 │   ├── performance.yml
 │   ├── pr-validation.yml
 │   ├── preflight.yml
-│   ├── publisher-preview.yml
 │   ├── regression.yml
 │   ├── reusable-allure-report.yml
 │   ├── reusable-test-runner.yml
@@ -1184,7 +1183,7 @@ with:
 ### Why several deployments appear after one merge
 
 The [publisher](../../.github/workflows/dashboard-publisher.yml) listens for
-completed Smoke, Integration, UI, Regression and Performance workflows.
+completed Smoke, Integration, UI, Regression, Performance and candidate workflows.
 Each eligible completion can update the site. Publishing uses existing
 test results and consumes no additional test environment.
 
@@ -1193,7 +1192,9 @@ flowchart LR
     A[Watched workflow completes] --> B{Eligible source?}
     B -->|PR or other ineligible source| C[Publisher skips]
     B -->|Approved default branch run| D[Deploy GitHub Pages]
-    D --> E[Update report history and portal on gh-pages]
+    D --> Scan[Reconcile all six producers and prepare a site]
+    Scan -->|Preview| Review[Inspect ZIP only]
+    Scan -->|Enabled and verified| E[Commit reports and receipts to gh-pages]
     E --> F[GitHub Pages builds and deploys the site]
     F --> G[QA portal]
 ```
@@ -1201,7 +1202,7 @@ flowchart LR
 | Observation | Meaning and action |
 |---|---|
 | **Deploy GitHub Pages** skipped after a PR | The publisher can receive a completion event and decline publication. This protects operational history. Check the original PR jobs for test outcomes. |
-| Several successful **Deploy GitHub Pages** runs | Different suites finished independently. Each publisher updates its own report paths and the shared index. |
+| Several successful **Deploy GitHub Pages** runs | Different suites finished independently. Each scan can pick up other pending sources. Duplicates need no push. |
 | **pages build and deployment** cancelled | Inspect the cancellation annotation. If superseded, verify a later deployment succeeded **and** still contains the original suite's source run and commit. |
 | Publisher failed, latest deployment failed or report is stale | Investigate the first failed step and compare source run IDs. Follow the [publication recovery guide](README_ALLURE.md#publication-order-and-retention) before replaying anything. |
 
@@ -1222,7 +1223,8 @@ updates and the branch write. Only approved operational workflows on this
 repository's default branch can supply publication inputs. Test jobs keep their
 existing permissions and parallelism.
 
-The publisher stages the full site against the checked-out `gh-pages` revision.
+The read-only job stages the full site against the checked-out `gh-pages` revision.
+When [enabled by policy](README_ALLURE.md#hosted-rollout-contract), a separate writer checks that revision again.
 A single fast-forward push makes all report paths, metadata and the dashboard
 visible together on the branch. GitHub manages deployment of that revision to
 the live site. See the [Allure publication and recovery runbook](README_ALLURE.md#publication-order-and-retention).
@@ -2813,31 +2815,14 @@ When tests fail, the proper sequence is:
 This repository uses a dedicated publisher. Test workflows only upload report
 artifacts; they do not receive write permission for the Pages branch.
 
-This simplified excerpt shows the permission boundary and the publisher queue.
-Test jobs remain parallel while the publisher serializes updates to shared report state.
+The [workflow](../../.github/workflows/dashboard-publisher.yml) serializes
+preparation and writing together. Test jobs remain parallel.
 
-```yaml
-on:
-  workflow_run:
-    workflows: ["Smoke Tests 🔥", "Integration Tests 🔗", "Regression Tests 🔬", "Performance Tests ⏱️", "UI Tests 🎭"]
-    types: [completed]
-
-permissions: {}
-
-jobs:
-  validate-source-run:
-    permissions:
-      actions: read
-  deploy-dashboard:
-    needs: validate-source-run
-    concurrency:
-      group: github-pages-publisher
-      cancel-in-progress: false
-      queue: max
-    permissions:
-      actions: read
-      contents: write
-```
+| Job | Token permissions | Responsibility |
+|---|---|---|
+| `prepare` | `actions: read`, `contents: read` | Validate sources, render Allure and upload the checked site when needed. |
+| `write` | `actions: read`, `contents: write` | Independently validate the same-run site and push a single commit when enabled. |
+| `reporting-errors` | None | Surface unresolved or newly expired attempts after healthy updates. |
 
 ### How It Works
 

@@ -369,9 +369,12 @@ def test_hosted_download_uses_verified_ids_and_discards_archives(
         result, checked, unavailable, changes = hosted.prepare(tmp_path, first)
         assert result.exit_code == checked == unavailable == 0
         assert "staging/release/" in changes and len(downloads) == 3
+        metadata_only = github.staging_metadata(item)
+        assert len(downloads) == 3
         report = tmp_path / "site/staging/release"
         assert (report / "index.html").exists() is (problem != "Smoke")
         state = json.loads((report / "publication.json").read_bytes())
+        assert metadata_only["sha256"] == state["latest_attempt"]["sha256"]
         assert state["latest_attempt"]["release"] == ("FAIL" if problem else "PASS")
         assert bool(state["latest_complete"]) is (problem != "Smoke")
     assert all(not path.parent.exists() for path in downloads)

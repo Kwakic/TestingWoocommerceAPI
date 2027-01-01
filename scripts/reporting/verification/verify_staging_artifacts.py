@@ -18,8 +18,6 @@ import stat
 from uuid import UUID
 from zipfile import ZIP_DEFLATED, ZIP_STORED, ZipFile
 
-import yaml
-
 from scripts.staging import allure_export as allure
 from scripts.staging.evidence import Evidence, FIELDS
 from scripts.staging.validation import ROOT
@@ -96,6 +94,9 @@ def validate_record(run):
 
 def _candidate(files, identity):
     """Compare the candidate to the checkout's package and component policy."""
+    # Only the read job opens source archives. Keep the Pages writer stdlib-only.
+    import yaml
+
     policy = yaml.safe_load(
         (ROOT / ".github/workflows/continuous-delivery.yml").read_text(encoding="utf-8")
     )["env"]

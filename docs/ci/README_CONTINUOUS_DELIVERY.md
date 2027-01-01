@@ -1141,8 +1141,8 @@ the issue after verifying a fresh replacement. Never attach rejected files.
 | 2C.4.3.1 | [Verify Staging sources and rehearse a read-only site preview](README_ALLURE.md#verify-the-staging-publisher-source). Check the [offline acceptance criteria](README_QA_RELEASE_ASSESSMENT.md#publisher-source-acceptance). |
 | 2C.4.3.2 | [Rehearse the combined site](README_ALLURE.md#rehearse-the-combined-site) locally. Validate isolated histories, per-producer receipts and the Pages base revision. See [acceptance checks](README_QA_RELEASE_ASSESSMENT.md#combined-site-acceptance). |
 | 2C.4.3.3a | [Group post-run reporting code](../../scripts/reporting/README.md) and [check command compatibility](README_QA_RELEASE_ASSESSMENT.md#reporting-layout-acceptance). Keep the release runner and workflows unchanged. |
-| 2C.4.3.3b | [Read-only hosted preview](README_ALLURE.md#hosted-rollout-contract). Compare CI with the existing publisher, rehearse importing CI records and [review the Staging ZIP](README_QA_RELEASE_ASSESSMENT.md#hosted-preview-acceptance). The preview has no Pages writer. |
-| 2C.4.3.3c | Review a separate writer change. Establish CI receipts before switching over. Start Staging history with the first eligible post-activation release. |
+| 2C.4.3.3b | [Read-only hosted preview](README_ALLURE.md#hosted-rollout-contract). Compare CI with the existing publisher, rehearse importing CI records and [review the Staging ZIP](README_QA_RELEASE_ASSESSMENT.md#hosted-preview-acceptance). Preview mode skips the writer. |
+| 2C.4.3.3c | The [controlled Pages writer](README_ALLURE.md#hosted-rollout-contract) rechecks reports and commits CI receipts and Staging history together when enabled. Start Staging history with the first eligible post-activation release. |
 | 2C.4.4 | Show clearly separated CI and Staging reports in the portal. |
 | 2C.4.5 | Verify rejected exports, history isolation, timings, attribution, alerts and rollback. Record the migration boundary. |
 | 2C.5 | Consider one approved trigger removal per reversible PR. Verify fresh-stack coverage, reporting and the next merge. Restore that trigger if any required signal is lost. |

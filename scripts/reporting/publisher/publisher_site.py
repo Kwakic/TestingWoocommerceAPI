@@ -29,7 +29,7 @@ from scripts.reporting.verification.verify_staging_artifacts import Verification
 
 @dataclass(frozen=True)
 class Handoff:
-    """Transport these values independently of the files handed to a future writer."""
+    """Transport these values independently of the files handed to the writer."""
 
     base: str
     site_sha256: str
@@ -138,11 +138,7 @@ def _stage_release(previous, candidate, item, read_staging, scratch):
 def _reason(error):
     # Never copy arbitrary exception text, URLs or filenames into a public ledger.
     if isinstance(error, VerificationError):
-        return (
-            "EXPIRED"
-            if str(error) == "expired or unavailable artifact"
-            else "INVALID_SOURCE"
-        )
+        return receipts.SOURCE_ERRORS.get(str(error), "INVALID_SOURCE")
     if isinstance(error, HistoryError) and str(error) in {
         "outside replay checkpoint",
         "older point replacement blocked",

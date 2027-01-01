@@ -1,4 +1,4 @@
-"""Rehearse the read-only workflow with local CI archives and no runner credentials."""
+"""Rehearse the controlled publisher with local CI archives and no runner credentials."""
 
 from pathlib import Path
 from importlib import import_module
@@ -13,7 +13,7 @@ import yaml
 from scripts.reporting.allure.staging_history import HistoryError
 from scripts.reporting.allure import allure_results
 from scripts.reporting.preview import hosted_publisher as hosted
-from scripts.reporting.publisher import github_sources as github
+from scripts.reporting.publisher import pages_writer, github_sources as github
 from scripts.reporting.publisher import publisher_sources as sources
 from scripts.reporting.publisher import publication_receipts as receipts
 from tests.shared.unit_tests.paths import ROOT
@@ -32,61 +32,109 @@ def workflow(path):
 def runner(monkeypatch):
     """Load the same Actions command as the workflow without installing the project."""
     monkeypatch.syspath_prepend(str(ROOT / ".github/scripts/ci"))
-    return import_module("preview_reports")
+    return import_module("dashboard_publisher")
 
 
-def test_preview_is_read_only_for_every_trigger(runner):
-    """Never allow a dispatch input or a repository variable to enable a writer."""
-    spec = workflow(".github/workflows/publisher-preview.yml")
+def test_separate_writer_and_trusted_handoff(runner):
+    """Only the final writer can modify Pages. It receives one same-run artifact."""
+    spec = workflow(".github/workflows/dashboard-publisher.yml")
     assert spec["permissions"] == {}
-    assert set(spec["jobs"]) == {"preview"}
-    job = spec["jobs"]["preview"]
-    assert job["permissions"] == {"actions": "read", "contents": "read"}
+    assert set(spec["jobs"]) == {"prepare", "write", "reporting-errors"}
+    prepare, writer, errors = (
+        spec["jobs"][key] for key in ("prepare", "write", "reporting-errors")
+    )
+    assert prepare["permissions"] == {"actions": "read", "contents": "read"}
+    assert writer["permissions"] == {"actions": "read", "contents": "write"}
+    assert errors["permissions"] == {}
+    assert errors["needs"] == ["prepare", "write"] and "always()" in errors["if"]
+    assert errors["steps"][-1]["run"] == "exit 1"
     trigger = spec["on"]["workflow_run"]
     assert trigger["types"] == ["completed"] and trigger["branches"] == ["main"]
     assert set(trigger["workflows"]) == {
-        workflow(sources.CD_PATH)["name"],
-        workflow(".github/workflows/dashboard-publisher.yml")["name"],
+        workflow(path)["name"] for path in sources.PRODUCERS
     }
-    assert set(spec["on"]["workflow_dispatch"]["inputs"]) == {"release_run_id"}
-    assert "head_repository.full_name == github.repository" in job["if"]
-    assert "github.ref == 'refs/heads/main'" in job["if"]
-    assert "conclusion == 'success'" not in job["if"]
-    assert spec["concurrency"]["cancel-in-progress"] == "false"
-    steps = job["steps"]
-    checkout, pages = steps[:2]
-    assert checkout["with"]["ref"] == "$" + "{{ github.sha }}"
-    assert pages["with"]["ref"] == "gh-pages"
-    assert all(s["with"]["persist-credentials"] == "false" for s in steps[:2])
+    assert all(str(identity) in prepare["if"] for identity in github.WORKFLOWS.values())
+    assert "head_repository.full_name == github.repository" in prepare["if"]
+    assert "timed_out" in prepare["if"] and "failure" in prepare["if"]
+    assert (
+        spec["on"]["workflow_dispatch"]["inputs"]["preview_only"]["default"] == "true"
+    )
+    for job in (prepare, writer):
+        assert "github.ref == 'refs/heads/main'" in job["if"]
+        checkout, pages = job["steps"][:2]
+        assert checkout["with"]["ref"] == "$" + "{{ github.sha }}"
+        assert pages["with"]["ref"] == "gh-pages"
+        assert all(
+            s["with"]["persist-credentials"] == "false" for s in (checkout, pages)
+        )
     for step in (
-        steps + workflow(".github/actions/setup-allure/action.yml")["runs"]["steps"]
+        prepare["steps"]
+        + writer["steps"]
+        + workflow(".github/actions/setup-allure/action.yml")["runs"]["steps"]
     ):
         uses = step.get("uses", "")
         if uses and not uses.startswith("./"):
             assert re.fullmatch(r"[\w./-]+@[0-9a-f]{40}", uses)
-        run = step.get("run", "")
-        assert "$" + "{{" not in run and "git push" not in run
-    scan, setup, prepare, upload, fail = steps[-5:]
-    assert scan["id"] == "scan" and prepare["id"] == "prepare"
-    assert setup["if"] == prepare["if"] == "steps.scan.outputs.work == 'true'"
+        assert "$" + "{{" not in step.get("run", "")
+    scan, setup, render, upload = prepare["steps"][-4:]
+    assert "dashboard_publisher.py scan" in scan["run"]
+    assert setup["if"] == render["if"] == "steps.scan.outputs.work == 'true'"
+    assert "dashboard_publisher.py prepare" in render["run"]
+    assert "::error::" in render["run"] and "Summary" in render["run"]
     assert upload["if"] == "steps.prepare.outcome == 'success'"
-    assert upload["with"]["path"] == "$" + "{{ runner.temp }}/publisher-preview/site/"
     assert upload["with"]["include-hidden-files"] == "true"
+    assert writer["needs"] == "prepare"
+    assert "needs.prepare.outputs.publish == 'true'" in writer["if"]
     assert (
-        fail["if"] == "steps.prepare.outputs.failed == 'true'"
-        and fail["run"] == "exit 1"
+        "vars.QA_PUBLISHER_MODE" in writer["if"]
+        and "inputs.preview_only == false" in writer["if"]
     )
-    assert runner.policy().keys() == receipts.SUITES == github.WORKFLOWS.keys()
-    assert str(sources.CD_WORKFLOW_ID) in job["if"]
-    assert "preview_reports.py scan" in scan["run"]
-    assert "preview_reports.py prepare" in prepare["run"]
+    download, push = writer["steps"][-2:]
+    assert "download-artifact@" in download["uses"]
+    assert (
+        download["with"]["artifact-ids"]
+        == "$" + "{{ needs.prepare.outputs.artifact_id }}"
+    )
+    assert (
+        upload["with"]["path"]
+        == download["with"]["path"]
+        == "$" + "{{ runner.temp }}/publisher-preview/site/"
+    )
+    assert push["run"] == "python -S .github/scripts/ci/dashboard_publisher.py write"
+    assert "pip install" not in str(writer) and "setup-allure" not in str(writer)
+    assert runner.policy()["first"].keys() == receipts.SUITES == github.WORKFLOWS.keys()
+    assert runner.policy()["first"]["staging"] == 24
+    assert not (ROOT / ".github/workflows/publisher-preview.yml").exists()
 
 
-def test_publisher_policy_cannot_enable_writes(tmp_path, runner, monkeypatch):
+@pytest.mark.parametrize(
+    "event,mode,manual,expected",
+    [
+        ("workflow_run", "", "", True),
+        ("workflow_run", "preview", "", False),
+        ("workflow_run", "unexpected", "", False),
+        ("workflow_dispatch", "", "", False),
+        ("workflow_dispatch", "", "true", False),
+        ("workflow_dispatch", "", "false", True),
+        ("workflow_dispatch", "preview", "false", False),
+        ("pull_request", "publish", "false", False),
+    ],
+)
+def test_reviewed_policy_is_an_upper_bound(
+    runner, monkeypatch, event, mode, manual, expected
+):
+    monkeypatch.setenv("GITHUB_EVENT_NAME", event)
+    monkeypatch.setenv("QA_PUBLISHER_MODE", mode)
+    monkeypatch.setenv("PREVIEW_ONLY", manual)
+    assert runner.publish_enabled({"publish": True}) is expected
+    assert not runner.publish_enabled({"publish": False})
+
+
+def test_invalid_rollout_is_rejected(tmp_path, runner, monkeypatch):
     policy = tmp_path / "policy.json"
-    hosted.builder._write(policy, dict(first=FIRST, publish=True))
+    hosted.builder._write(policy, dict(first=FIRST, publish="true"))
     monkeypatch.setattr(runner, "POLICY", policy)
-    with pytest.raises(HistoryError, match="preview only"):
+    with pytest.raises(HistoryError, match="invalid rollout"):
         runner.policy()
 
 
@@ -245,6 +293,14 @@ def existing(tmp_path, publisher, run, submissions, request, monkeypatch):
             pytest.skip("CI parity rehearsal requires Java and Allure 2.29.0")
     else:
         request.getfixturevalue("simulate_cli")
+        monkeypatch.setattr(
+            pages_writer,
+            "ASSETS",
+            {
+                name: pages_writer.sha256(b"Report content").hexdigest()
+                for name in ("app.js", "index.html", "styles.css")
+            },
+        )
         monkeypatch.setattr(hosted.builder, "_check_cli", lambda: None)
     monkeypatch.setattr(subprocess, "check_output", lambda *a, **kw: BASE)
     # The normal Java stub only emits trend files. Add one stable case per input.
@@ -272,9 +328,11 @@ def existing(tmp_path, publisher, run, submissions, request, monkeypatch):
 
 @pytest.mark.parametrize("existing", ["fake", "real"], indirect=True)
 def test_seeded_replay_adds_no_duplicate_and_preserves_hidden_marker(
-    existing, tmp_path
+    existing, tmp_path, request
 ):
     site, _ = existing
+    if request.node.callspec.params["existing"] == "real":
+        pages_writer.check_assets(site)
     original = snapshot(site)
     assert hosted.scan(tmp_path, site, FIRST, "")
     result, count, unavailable, changed = hosted.prepare(tmp_path, FIRST)
@@ -374,7 +432,7 @@ def test_seed_does_not_credit_an_unpublished_rerun(existing, tmp_path, monkeypat
     assert hosted.ci_migration.parity(previous, state, {current}, pytest.fail) == (0, 1)
 
 
-@pytest.mark.parametrize("event", ["invalid", "expired", "stale"])
+@pytest.mark.parametrize("event", ["invalid", "expired", "stale", "evidence"])
 def test_actions_handoff_preserves_ci_and_only_emits_safe_diagnostics(
     existing, runner, run, tmp_path, monkeypatch, event
 ):
@@ -398,9 +456,11 @@ def test_actions_handoff_preserves_ci_and_only_emits_safe_diagnostics(
     monkeypatch.setattr(
         github, "inventory", lambda *_: [dict(total_count=2, workflow_runs=rows)]
     )
-    monkeypatch.setattr(runner, "policy", lambda: FIRST)
+    monkeypatch.setattr(runner, "policy", lambda: dict(publish=True, first=FIRST))
 
     def reject(item):
+        if event == "evidence":
+            raise sources.VerificationError("release evidence")
         error = sources.ExpiredArtifact if event == "expired" else ValueError
         raise error("private ::warning::archive")
 
@@ -410,15 +470,75 @@ def test_actions_handoff_preserves_ci_and_only_emits_safe_diagnostics(
     if event == "stale":
         monkeypatch.setattr(github, "current_base", lambda: "c" * 40)
         assert runner.main(["prepare"]) == 1 and not site.exists()
-        assert "Pages advanced" in summary.read_text()
+        assert "Pages advanced" in summary.read_text(encoding="utf-8")
         assert "failed=" not in output.read_text()
     else:
         assert runner.main(["prepare"]) == 0
         assert "failed=true" in output.read_text()
-        assert "staging #11 attempt 1" in summary.read_text()
+        assert "staging #11 attempt 1" in summary.read_text(encoding="utf-8")
+        if event == "evidence":
+            assert "INVALID_EVIDENCE" in summary.read_text(encoding="utf-8")
         assert not (site / ".git").exists()
         assert snapshot(site / "orders") == snapshot(tmp_path / "pages-base/orders")
         status = receipts.validate(site, FIRST)["staging"][0]["status"]
         assert status == ("ABANDONED_EXPIRED" if event == "expired" else "UNRESOLVED")
-    assert "private" not in summary.read_text()
+    assert "private" not in summary.read_text(encoding="utf-8")
     assert "private" not in output.read_text()
+
+
+@pytest.mark.parametrize(
+    "enabled,ref,expected", [(True, "main", 0), (False, "main", 1), (True, "topic", 1)]
+)
+def test_write_command_checks_policy_again(
+    runner, monkeypatch, tmp_path, enabled, ref, expected
+):
+    """Simulate a forced write step with a disabled policy or untrusted ref."""
+    summary = tmp_path / "summary"
+    for key, value in dict(
+        GITHUB_REPOSITORY=sources.REPOSITORY,
+        GITHUB_EVENT_NAME="workflow_run",
+        GITHUB_REF=f"refs/heads/{ref}",
+        QA_PUBLISHER_MODE="",
+        PAGES_BASE=BASE,
+        SITE_SHA256="d" * 64,
+        RUNNER_TEMP=tmp_path,
+        GITHUB_STEP_SUMMARY=summary,
+    ).items():
+        monkeypatch.setenv(key, str(value))
+    calls = []
+
+    def publish(*args):
+        calls.append(args)
+        return "a" * 40
+
+    monkeypatch.setattr(pages_writer, "publish", publish)
+    monkeypatch.setattr(runner, "policy", lambda: dict(publish=enabled, first=FIRST))
+    assert runner.main(["write"]) == expected
+    if expected:
+        assert not calls
+    else:
+        assert calls == [
+            (
+                Path("pages-base"),
+                tmp_path / "publisher-preview/site",
+                FIRST,
+                BASE,
+                "d" * 64,
+            )
+        ]
+        assert "a" * 40 in summary.read_text()
+
+
+def test_dispatch_accepts_operational_ci(run, monkeypatch):
+    """Manual recovery accepts operational CI as well as delivery runs."""
+    run.update(
+        path=".github/workflows/smoke.yml", workflow_id=github.WORKFLOWS["smoke"]
+    )
+    monkeypatch.setattr(github, "get", lambda _: run)
+
+    def pages(endpoint):
+        rows = [run] if str(run["workflow_id"]) in endpoint else []
+        return [dict(total_count=len(rows), workflow_runs=rows)]
+
+    monkeypatch.setattr(github, "pages", pages)
+    assert github.inventory(FIRST, str(run["id"]))[0]["workflow_runs"] == [run]
