@@ -1,0 +1,96 @@
+{
+  "attempts": [
+    {
+      "reason": null,
+      "source": {
+        "attempt": 1,
+        "commit": "2c9bf34311edfcf7cf87bc02f4534bab6358a76c",
+        "conclusion": "success",
+        "number": 297,
+        "run_id": 53003876550,
+        "suite": "integration"
+      },
+      "status": "APPLIED",
+      "targets": [
+        "coupons/integration",
+        "customers/integration",
+        "orders/integration",
+        "products/integration"
+      ]
+    },
+    {
+      "reason": null,
+      "source": {
+        "attempt": 1,
+        "commit": "32a7ce1e77f0bfe531c94a568fc2c76bc57aa567",
+        "conclusion": "success",
+        "number": 298,
+        "run_id": 53153082019,
+        "suite": "integration"
+      },
+      "status": "APPLIED",
+      "targets": [
+        "coupons/integration",
+        "customers/integration",
+        "orders/integration",
+        "products/integration"
+      ]
+    },
+    {
+      "reason": null,
+      "source": {
+        "attempt": 1,
+        "commit": "9f94cb1320930f550d13dcaed36c41ccd9cd668e",
+        "conclusion": "success",
+        "number": 299,
+        "run_id": 53188995773,
+        "suite": "integration"
+      },
+      "status": "APPLIED",
+      "targets": [
+        "coupons/integration",
+        "customers/integration",
+        "orders/integration",
+        "products/integration"
+      ]
+    },
+    {
+      "reason": null,
+      "source": {
+        "attempt": 1,
+        "commit": "92fec57b90d198178587e26f838f9cd8d510b917",
+        "conclusion": "success",
+        "number": 300,
+        "run_id": 53196207011,
+        "suite": "integration"
+      },
+      "status": "APPLIED",
+      "targets": [
+        "coupons/integration",
+        "customers/integration",
+        "orders/integration",
+        "products/integration"
+      ]
+    }
+  ],
+  "receipt_sha256": "f9982717af88d341c5b55edf5aa203a8b85a934a363978b0e7882b82e83d2f8a",
+  "reports": {
+    "coupons/integration": {
+      "content_sha256": "7b4a823d25cdefd28baed8096d8c9872a91c6f331bf95e952e75744e5e210190",
+      "state_sha256": "7f372df1e92252d0312d530f238d071efe0e1546bbb208b490dbd2a361d05a19"
+    },
+    "customers/integration": {
+      "content_sha256": "e83d1782f342e9460cd954f6604371b4d17c2f8798b4d137eef93a004294af64",
+      "state_sha256": "dca9e187bb487abbdd1b784af63935dc55ac9642bb2d0330b2fc371b141cf3ab"
+    },
+    "orders/integration": {
+      "content_sha256": "8254e31290983db9001f4d796b3f3560c040bcc16283f008971c586d9f5917f8",
+      "state_sha256": "58b4873f3dc161a01c15536e79220f9c8b6b9ec6d839202bba18b353ed4114cc"
+    },
+    "products/integration": {
+      "content_sha256": "dc6b45c37b3cc19617d023b7054514f0d57279166411dc0a03225d7a20d61218",
+      "state_sha256": "2417f638edecaf0e69412be4ac1b65e5890b22ca591ed43c34238037844a8309"
+    }
+  },
+  "suite": "integration"
+}

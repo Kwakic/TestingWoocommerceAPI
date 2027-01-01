@@ -1,0 +1,23 @@
+{
+  "attempts": [],
+  "receipt_sha256": "2ff76eebf89864a44347e964eb47643f00e6f61af32122b8fb1951aefbe26067",
+  "reports": {
+    "coupons/performance": {
+      "content_sha256": "40e6d1babb24564f1f2a94afbf80f9700ca7121f29bc6be9fb6684723f1453d3",
+      "state_sha256": "6d3689056cb0f338d7951f50bf134baeaa18444b254d95e86a71ca8c71701c2c"
+    },
+    "customers/performance": {
+      "content_sha256": "ae7e9b3a049b9795dcfeda837a850ee051856a3d0d9f654ae10311af2a203611",
+      "state_sha256": "29b773cbd0b3a06fcd511801135edc74b97c4ecbdfd56bbd18017026b2850f09"
+    },
+    "orders/performance": {
+      "content_sha256": "acef003fe15329da7b91a3c9807fd427b7186cc7229a5b4e11d09009b04f8f6f",
+      "state_sha256": "bae2bdf89a4f3aef13a1b52cc2156df83b779477ae146ce87969d8b2556e2a29"
+    },
+    "products/performance": {
+      "content_sha256": "278f807fef76a8edcd90753797683182709646c4e4d596c7e695f4ef4ac53667",
+      "state_sha256": "8333486fbfd9cff3e060a2966cd4dce397b02fb38ee132ea8226072d43f84cca"
+    }
+  },
+  "suite": "performance"
+}

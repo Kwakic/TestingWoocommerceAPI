@@ -1,44 +1,6 @@
 {
-  "floor": 277,
+  "floor": 279,
   "runs": [
-    {
-      "commit": "23f523f8cdface6294809926c26bb8694f3e0e36",
-      "source_run_id": "50037649158",
-      "run_number": 278,
-      "source_attempt": 1,
-      "published_at": "2026-12-17T11:07:56+00:00",
-      "artifacts": [
-        {
-          "id": 17107589510,
-          "name": "coupons-integration-allure-results",
-          "digest": "sha256:71840d136485a69b44cd6f98bddf6089a34269d7a93695fd3420173b0a62568e",
-          "created_at": "2026-12-17T11:05:35Z",
-          "expired": false,
-          "job_id": 154251595606,
-          "source_attempt": 1,
-          "requires_source_record": true
-        }
-      ]
-    },
-    {
-      "commit": "1892342390c881f709fe8bcbe5616359d5cb2a33",
-      "source_run_id": "50158182364",
-      "run_number": 279,
-      "source_attempt": 1,
-      "published_at": "2026-12-17T21:14:07+00:00",
-      "artifacts": [
-        {
-          "id": 17165490347,
-          "name": "coupons-integration-allure-results",
-          "digest": "sha256:e3a64708c77d45fcc4c2d61adc8cebc52d4df9d490855c4f9a2c08450d78b13e",
-          "created_at": "2026-12-17T21:12:49Z",
-          "expired": false,
-          "job_id": 154673876850,
-          "source_attempt": 1,
-          "requires_source_record": true
-        }
-      ]
-    },
     {
       "commit": "0c0b30c02ffe14a7d31f6ea9c9c2debb773b9f90",
       "source_run_id": "50388716213",
@@ -376,6 +338,44 @@
           "created_at": "2027-01-01T14:42:47Z",
           "expired": false,
           "job_id": 164596602302,
+          "source_attempt": 1,
+          "requires_source_record": true
+        }
+      ]
+    },
+    {
+      "commit": "9f94cb1320930f550d13dcaed36c41ccd9cd668e",
+      "source_run_id": "53188995773",
+      "run_number": 299,
+      "source_attempt": 1,
+      "published_at": "2027-01-01T20:43:00+00:00",
+      "artifacts": [
+        {
+          "name": "coupons-integration-allure-results",
+          "id": 18421149630,
+          "digest": "sha256:7a3b51c2bdd4434e3e301f7189ccb64dfc947207dee83a1f17b762a8ade47aaa",
+          "created_at": "2027-01-01T19:41:14Z",
+          "expired": false,
+          "job_id": 164709893443,
+          "source_attempt": 1,
+          "requires_source_record": true
+        }
+      ]
+    },
+    {
+      "commit": "92fec57b90d198178587e26f838f9cd8d510b917",
+      "source_run_id": "53196207011",
+      "run_number": 300,
+      "source_attempt": 1,
+      "published_at": "2027-01-01T20:43:00+00:00",
+      "artifacts": [
+        {
+          "name": "coupons-integration-allure-results",
+          "id": 18422904493,
+          "digest": "sha256:2d76a341c2f2517c30f0eeffbcce190c7672074d11a3eaa28e99d982d8cea824",
+          "created_at": "2027-01-01T20:40:26Z",
+          "expired": false,
+          "job_id": 164732851185,
           "source_attempt": 1,
           "requires_source_record": true
         }

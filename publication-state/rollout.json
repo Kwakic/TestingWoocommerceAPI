@@ -1,0 +1,8 @@
+{
+  "integration": 297,
+  "performance": 40,
+  "regression": 238,
+  "smoke": 347,
+  "staging": 25,
+  "ui": 236
+}

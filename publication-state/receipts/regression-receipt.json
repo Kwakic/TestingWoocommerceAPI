@@ -1,0 +1,42 @@
+{
+  "attempts": [
+    {
+      "reason": null,
+      "source": {
+        "attempt": 1,
+        "commit": "2c9bf34311edfcf7cf87bc02f4534bab6358a76c",
+        "conclusion": "success",
+        "number": 238,
+        "run_id": 53119939559,
+        "suite": "regression"
+      },
+      "status": "APPLIED",
+      "targets": [
+        "coupons/regression",
+        "customers/regression",
+        "orders/regression",
+        "products/regression"
+      ]
+    }
+  ],
+  "receipt_sha256": "249aa36e2ef21d445cabb9033f1b9c3036d42c99bd97fa3938cf9139701cbeeb",
+  "reports": {
+    "coupons/regression": {
+      "content_sha256": "d4f78fa05f15985a9b9e70eec1a51ca3c9b22f4791c60f8586accfe3cd3e96cd",
+      "state_sha256": "bc0c2ea3ebe656225561106d715d9e2e007d60c32020015cc8fa349e7ed3fec2"
+    },
+    "customers/regression": {
+      "content_sha256": "8cfc72db67f8dd807336a29e63b89fe1501d8d738f9c69695c37908c1425602a",
+      "state_sha256": "97e5a537a39e934d3ba55209fc2e5d6edc96b5f0d788c903d640e2a9be306458"
+    },
+    "orders/regression": {
+      "content_sha256": "88e98c8c3875593458ba16a54cbc31c7c617ba725332bfbef9099db785d79802",
+      "state_sha256": "6ca9a153a3255c0a95f0fe273d889bcdd074083a6cb196f67c59b7e0bde37b18"
+    },
+    "products/regression": {
+      "content_sha256": "06544854e84e989be180b6f372a51dd78bab03a2199a1b41bf4a80ddd99e16fb",
+      "state_sha256": "8b0b7980c760e8808cbdfe2b59f18f0b4c368e5607bf961bce4fbe088c6b90b8"
+    }
+  },
+  "suite": "regression"
+}

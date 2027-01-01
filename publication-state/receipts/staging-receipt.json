@@ -1,0 +1,27 @@
+{
+  "attempts": [
+    {
+      "reason": null,
+      "source": {
+        "attempt": 1,
+        "commit": "92fec57b90d198178587e26f838f9cd8d510b917",
+        "conclusion": "success",
+        "number": 25,
+        "run_id": 53196206974,
+        "suite": "staging"
+      },
+      "status": "APPLIED",
+      "targets": [
+        "staging/release"
+      ]
+    }
+  ],
+  "receipt_sha256": "6f1a244387c635320d7f982a7fe60e5d905088c9ba4f5b55867de3995e97c2cb",
+  "reports": {
+    "staging/release": {
+      "content_sha256": "a0ad144cf77d9dba2557daea35737d917ce9614f1afcc29bfeb9257cae78e98b",
+      "state_sha256": "4854dc58b8fbd9852695b6d57949e15f5efb8c49d117279061dd75d74d94f324"
+    }
+  },
+  "suite": "staging"
+}

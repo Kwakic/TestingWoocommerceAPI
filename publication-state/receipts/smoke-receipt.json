@@ -1,0 +1,104 @@
+{
+  "attempts": [
+    {
+      "reason": null,
+      "source": {
+        "attempt": 1,
+        "commit": "2c9bf34311edfcf7cf87bc02f4534bab6358a76c",
+        "conclusion": "success",
+        "number": 347,
+        "run_id": 53003876508,
+        "suite": "smoke"
+      },
+      "status": "APPLIED",
+      "targets": [
+        "coupons/smoke",
+        "customers/smoke",
+        "orders/smoke",
+        "products/smoke",
+        "shared/smoke"
+      ]
+    },
+    {
+      "reason": null,
+      "source": {
+        "attempt": 1,
+        "commit": "32a7ce1e77f0bfe531c94a568fc2c76bc57aa567",
+        "conclusion": "success",
+        "number": 348,
+        "run_id": 53153082083,
+        "suite": "smoke"
+      },
+      "status": "APPLIED",
+      "targets": [
+        "coupons/smoke",
+        "customers/smoke",
+        "orders/smoke",
+        "products/smoke",
+        "shared/smoke"
+      ]
+    },
+    {
+      "reason": null,
+      "source": {
+        "attempt": 1,
+        "commit": "9f94cb1320930f550d13dcaed36c41ccd9cd668e",
+        "conclusion": "success",
+        "number": 349,
+        "run_id": 53188995791,
+        "suite": "smoke"
+      },
+      "status": "APPLIED",
+      "targets": [
+        "coupons/smoke",
+        "customers/smoke",
+        "orders/smoke",
+        "products/smoke",
+        "shared/smoke"
+      ]
+    },
+    {
+      "reason": null,
+      "source": {
+        "attempt": 1,
+        "commit": "92fec57b90d198178587e26f838f9cd8d510b917",
+        "conclusion": "success",
+        "number": 350,
+        "run_id": 53196207059,
+        "suite": "smoke"
+      },
+      "status": "APPLIED",
+      "targets": [
+        "coupons/smoke",
+        "customers/smoke",
+        "orders/smoke",
+        "products/smoke",
+        "shared/smoke"
+      ]
+    }
+  ],
+  "receipt_sha256": "49c344d90c44c9f2b9cb55051670e974e623d158985b9b38348a95e973fce5ed",
+  "reports": {
+    "coupons/smoke": {
+      "content_sha256": "437a6a248307c50dde783400f1de0d8f87c0c4d3dddedcc5a16b1cb0b3628b7c",
+      "state_sha256": "80f7fd6266a3c89b66f5550266cbea62b4ffbecc1c608e6e39b97042e489b61a"
+    },
+    "customers/smoke": {
+      "content_sha256": "5fcf7489bf6be7b6459fca89ffe356c5c38bf90d8baab12e114d94fbf53761c5",
+      "state_sha256": "6a3edf3460934cbd65c55c9c9586b9b9c79e2a9c8e7094fd59ddf5a2aab6701b"
+    },
+    "orders/smoke": {
+      "content_sha256": "f8c7c97e64ffbd680a2b44a236f16d18df74eaf244cca3c517ecdd6e491b0a18",
+      "state_sha256": "27a3d2cfcd25511cad4f19d10f1c0cd410fe1856bd4ab342113ed816d4c16817"
+    },
+    "products/smoke": {
+      "content_sha256": "874d93d1e7ac16f2a10e26488581ad270d1619dd4b60804122776c264f8be5ae",
+      "state_sha256": "115be1a7f2d8203b94e56221a3adaafef5eadd37c6b606ad88c27b85d3cc8cb8"
+    },
+    "shared/smoke": {
+      "content_sha256": "3c72932173ef3921dfc3cc3139a9eb3130cf60708d0a289c23b3f38f27be382c",
+      "state_sha256": "e45a5b6622d89479479e2411b07e0f358459a03086ed0a1e32746f02460a7fda"
+    }
+  },
+  "suite": "smoke"
+}

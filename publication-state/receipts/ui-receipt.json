@@ -1,0 +1,57 @@
+{
+  "attempts": [
+    {
+      "reason": null,
+      "source": {
+        "attempt": 1,
+        "commit": "2c9bf34311edfcf7cf87bc02f4534bab6358a76c",
+        "conclusion": "success",
+        "number": 236,
+        "run_id": 53003876565,
+        "suite": "ui"
+      },
+      "status": "APPLIED",
+      "targets": [
+        "ui"
+      ]
+    },
+    {
+      "reason": null,
+      "source": {
+        "attempt": 1,
+        "commit": "32a7ce1e77f0bfe531c94a568fc2c76bc57aa567",
+        "conclusion": "success",
+        "number": 238,
+        "run_id": 53153082094,
+        "suite": "ui"
+      },
+      "status": "APPLIED",
+      "targets": [
+        "ui"
+      ]
+    },
+    {
+      "reason": null,
+      "source": {
+        "attempt": 1,
+        "commit": "9f94cb1320930f550d13dcaed36c41ccd9cd668e",
+        "conclusion": "success",
+        "number": 240,
+        "run_id": 53188995783,
+        "suite": "ui"
+      },
+      "status": "APPLIED",
+      "targets": [
+        "ui"
+      ]
+    }
+  ],
+  "receipt_sha256": "484825f45fe969f86ffe13e6fdb6232eeaa88b624f0ae3dfd7a6862bde991221",
+  "reports": {
+    "ui": {
+      "content_sha256": "4785228941156f3f2d27aa6886e80d38bcc1507bf22bb1379a115a1b9ce44fe8",
+      "state_sha256": "3c01c99d979994883b3ed615f08163a0c926e21113f9cf8fb7c61b935d55d256"
+    }
+  },
+  "suite": "ui"
+}
