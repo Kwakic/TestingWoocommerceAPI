@@ -17,25 +17,43 @@
         "orders/regression",
         "products/regression"
       ]
+    },
+    {
+      "reason": null,
+      "source": {
+        "attempt": 1,
+        "commit": "92fec57b90d198178587e26f838f9cd8d510b917",
+        "conclusion": "success",
+        "number": 239,
+        "run_id": 53275184286,
+        "suite": "regression"
+      },
+      "status": "APPLIED",
+      "targets": [
+        "coupons/regression",
+        "customers/regression",
+        "orders/regression",
+        "products/regression"
+      ]
     }
   ],
-  "receipt_sha256": "249aa36e2ef21d445cabb9033f1b9c3036d42c99bd97fa3938cf9139701cbeeb",
+  "receipt_sha256": "6ae6b03acf5334fdbb081d3ef6fa67dcf5ae87c47d50e59fcf1618d8cce03d4e",
   "reports": {
     "coupons/regression": {
-      "content_sha256": "d4f78fa05f15985a9b9e70eec1a51ca3c9b22f4791c60f8586accfe3cd3e96cd",
-      "state_sha256": "bc0c2ea3ebe656225561106d715d9e2e007d60c32020015cc8fa349e7ed3fec2"
+      "content_sha256": "d26f94e9d6d200016106c3e0e23243588bb1108c05bc1b9884cd6231190878a4",
+      "state_sha256": "aa041ab24f1b3c85c32d89661d8bb8f25402a98114e8c563424e2fd06b63e644"
     },
     "customers/regression": {
-      "content_sha256": "8cfc72db67f8dd807336a29e63b89fe1501d8d738f9c69695c37908c1425602a",
-      "state_sha256": "97e5a537a39e934d3ba55209fc2e5d6edc96b5f0d788c903d640e2a9be306458"
+      "content_sha256": "cd61ea52ee425f6e6db75736bf203afdee2e30ff531879dae0a81d384c3b2694",
+      "state_sha256": "beafcd45c3a0a046218f39902b72be1347af998b591f65d48223c9442851e3cb"
     },
     "orders/regression": {
-      "content_sha256": "88e98c8c3875593458ba16a54cbc31c7c617ba725332bfbef9099db785d79802",
-      "state_sha256": "6ca9a153a3255c0a95f0fe273d889bcdd074083a6cb196f67c59b7e0bde37b18"
+      "content_sha256": "90378416f24fefac3d8f185a0d9fcd270d89999b3f80de0c74814c82075f9143",
+      "state_sha256": "7ec06d67686f05ee524b0959cc2820fc6614bb3050b8add79831e9a50f49b4b8"
     },
     "products/regression": {
-      "content_sha256": "06544854e84e989be180b6f372a51dd78bab03a2199a1b41bf4a80ddd99e16fb",
-      "state_sha256": "8b0b7980c760e8808cbdfe2b59f18f0b4c368e5607bf961bce4fbe088c6b90b8"
+      "content_sha256": "3bf3d2112f79d660782b2c666f6b01e26ac07c8fe54339a4e2fbe361cb842bcf",
+      "state_sha256": "8b2f3b2f121f306f6168c11a8224250dec8a974fd747cce2208729cede05e501"
     }
   },
   "suite": "regression"
