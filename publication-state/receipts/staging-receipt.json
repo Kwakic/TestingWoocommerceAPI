@@ -29,13 +29,28 @@
       "targets": [
         "staging/release"
       ]
+    },
+    {
+      "reason": null,
+      "source": {
+        "attempt": 1,
+        "commit": "efef7e9be9e46954b641ff2f25531da417974dd6",
+        "conclusion": "success",
+        "number": 27,
+        "run_id": 53310499114,
+        "suite": "staging"
+      },
+      "status": "APPLIED",
+      "targets": [
+        "staging/release"
+      ]
     }
   ],
-  "receipt_sha256": "1b6d8efc0afbdc31223faf16e5ad787b0306b98342d0eedc04dadc92f6155ab3",
+  "receipt_sha256": "4dad4f935645efc7c250dc2b11c7b27a0f8f7a96be1cdae1644ab6c6b3cf249a",
   "reports": {
     "staging/release": {
-      "content_sha256": "8b447905c778612890708fe5dc799c6ba718ad9e83304fd7ea043f93cf6497c1",
-      "state_sha256": "a0bfbcddd0b59afee4e8e0fa3a696c5d3fbf35e02e5c66f9cf5786c97cff298a"
+      "content_sha256": "b3349cfdf97a21e34167430a7fbfaad475b61d2313eef07932067d29e920dfe2",
+      "state_sha256": "d550cd6a3688628b0a936f49ae214d1b6aa35e847fa5f2635e6e92a3d0cfc628"
     }
   },
   "suite": "staging"

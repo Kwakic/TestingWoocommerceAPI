@@ -1,56 +1,56 @@
 {
   "allure_version": "2.29.0",
-  "before_sha256": "6484039ced8779678e6947c56e29c3c98a7714b924692e36cea8fe4a5c69b0f2",
+  "before_sha256": "889fb8aefd6d909c858c373f388d31a7dd8235228494839f5042febc5c9c71ce",
   "environment": "staging",
-  "history_sha256": "889fb8aefd6d909c858c373f388d31a7dd8235228494839f5042febc5c9c71ce",
+  "history_sha256": "2e0afbca8571e996c46cc1673c8f6883979924499a43e833a399110f0f34cbee",
   "latest_attempt": {
     "attempt": "1",
     "candidate_attempt": "1",
-    "commit": "07897f9a89d2bba2d1f80c90e5e5ba43baa09feb",
+    "commit": "efef7e9be9e46954b641ff2f25531da417974dd6",
     "complete": true,
     "export": "OK",
-    "image": "ghcr.io/kwakic/testingwoocommerceapi-woocommerce-candidate@sha256:49b0a82dc15bf5c619c78fadc244e68841fb558d3d2c70ade85da58c04b37742",
+    "image": "ghcr.io/kwakic/testingwoocommerceapi-woocommerce-candidate@sha256:346b4bad6ec07be69d48996ab8b99ae9bb906167f304cf0dcdba04617faa2bf9",
     "release": "PASS",
-    "run_id": "53279255601",
-    "run_number": 26,
+    "run_id": "53310499114",
+    "run_number": 27,
     "sha256": {
-      "allure": "f78b558b0c6916f1361209be42f7d6d32ce9e8e46df94be98fb5a461713c2b12",
-      "candidate": "a9a3f39def964923d7a70d44e19c8ef78f288e5f978af77d325a77aa24aaf3c4",
-      "evidence": "7f80a9335dff53d2c39e6f9578a3dad2dcb4ed5ede80433903868ba950aec2b2"
+      "allure": "715e8b9eadd2e0b7778f653ea6c8e8777dbad62d67c903319abf6d2327269ba3",
+      "candidate": "e29f787f6e541bb76264aeb1081fc5d3fecac7c41d5694c989f97466650c1b4f",
+      "evidence": "43ea9211bc8560f3b880f0863bd375176ed168e978e1805bb3ef0eadd72271bb"
     },
     "synthetic": false
   },
   "latest_complete": {
     "attempt": "1",
     "candidate_attempt": "1",
-    "commit": "07897f9a89d2bba2d1f80c90e5e5ba43baa09feb",
+    "commit": "efef7e9be9e46954b641ff2f25531da417974dd6",
     "complete": true,
     "export": "OK",
-    "image": "ghcr.io/kwakic/testingwoocommerceapi-woocommerce-candidate@sha256:49b0a82dc15bf5c619c78fadc244e68841fb558d3d2c70ade85da58c04b37742",
+    "image": "ghcr.io/kwakic/testingwoocommerceapi-woocommerce-candidate@sha256:346b4bad6ec07be69d48996ab8b99ae9bb906167f304cf0dcdba04617faa2bf9",
     "release": "PASS",
-    "run_id": "53279255601",
-    "run_number": 26,
+    "run_id": "53310499114",
+    "run_number": 27,
     "sha256": {
-      "allure": "f78b558b0c6916f1361209be42f7d6d32ce9e8e46df94be98fb5a461713c2b12",
-      "candidate": "a9a3f39def964923d7a70d44e19c8ef78f288e5f978af77d325a77aa24aaf3c4",
-      "evidence": "7f80a9335dff53d2c39e6f9578a3dad2dcb4ed5ede80433903868ba950aec2b2"
+      "allure": "715e8b9eadd2e0b7778f653ea6c8e8777dbad62d67c903319abf6d2327269ba3",
+      "candidate": "e29f787f6e541bb76264aeb1081fc5d3fecac7c41d5694c989f97466650c1b4f",
+      "evidence": "43ea9211bc8560f3b880f0863bd375176ed168e978e1805bb3ef0eadd72271bb"
     },
     "synthetic": false
   },
   "latest_successful": {
     "attempt": "1",
     "candidate_attempt": "1",
-    "commit": "07897f9a89d2bba2d1f80c90e5e5ba43baa09feb",
+    "commit": "efef7e9be9e46954b641ff2f25531da417974dd6",
     "complete": true,
     "export": "OK",
-    "image": "ghcr.io/kwakic/testingwoocommerceapi-woocommerce-candidate@sha256:49b0a82dc15bf5c619c78fadc244e68841fb558d3d2c70ade85da58c04b37742",
+    "image": "ghcr.io/kwakic/testingwoocommerceapi-woocommerce-candidate@sha256:346b4bad6ec07be69d48996ab8b99ae9bb906167f304cf0dcdba04617faa2bf9",
     "release": "PASS",
-    "run_id": "53279255601",
-    "run_number": 26,
+    "run_id": "53310499114",
+    "run_number": 27,
     "sha256": {
-      "allure": "f78b558b0c6916f1361209be42f7d6d32ce9e8e46df94be98fb5a461713c2b12",
-      "candidate": "a9a3f39def964923d7a70d44e19c8ef78f288e5f978af77d325a77aa24aaf3c4",
-      "evidence": "7f80a9335dff53d2c39e6f9578a3dad2dcb4ed5ede80433903868ba950aec2b2"
+      "allure": "715e8b9eadd2e0b7778f653ea6c8e8777dbad62d67c903319abf6d2327269ba3",
+      "candidate": "e29f787f6e541bb76264aeb1081fc5d3fecac7c41d5694c989f97466650c1b4f",
+      "evidence": "43ea9211bc8560f3b880f0863bd375176ed168e978e1805bb3ef0eadd72271bb"
     },
     "synthetic": false
   },
@@ -91,6 +91,26 @@
           "allure": "f78b558b0c6916f1361209be42f7d6d32ce9e8e46df94be98fb5a461713c2b12",
           "candidate": "a9a3f39def964923d7a70d44e19c8ef78f288e5f978af77d325a77aa24aaf3c4",
           "evidence": "7f80a9335dff53d2c39e6f9578a3dad2dcb4ed5ede80433903868ba950aec2b2"
+        },
+        "synthetic": false
+      }
+    },
+    {
+      "content_sha256": "13ca912a62fd29e492b91f81811d17c61150e8064e47d9d9c746a02d98d9ecf6",
+      "record": {
+        "attempt": "1",
+        "candidate_attempt": "1",
+        "commit": "efef7e9be9e46954b641ff2f25531da417974dd6",
+        "complete": true,
+        "export": "OK",
+        "image": "ghcr.io/kwakic/testingwoocommerceapi-woocommerce-candidate@sha256:346b4bad6ec07be69d48996ab8b99ae9bb906167f304cf0dcdba04617faa2bf9",
+        "release": "PASS",
+        "run_id": "53310499114",
+        "run_number": 27,
+        "sha256": {
+          "allure": "715e8b9eadd2e0b7778f653ea6c8e8777dbad62d67c903319abf6d2327269ba3",
+          "candidate": "e29f787f6e541bb76264aeb1081fc5d3fecac7c41d5694c989f97466650c1b4f",
+          "evidence": "43ea9211bc8560f3b880f0863bd375176ed168e978e1805bb3ef0eadd72271bb"
         },
         "synthetic": false
       }

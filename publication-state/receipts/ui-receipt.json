@@ -74,13 +74,28 @@
       "targets": [
         "ui"
       ]
+    },
+    {
+      "reason": null,
+      "source": {
+        "attempt": 1,
+        "commit": "efef7e9be9e46954b641ff2f25531da417974dd6",
+        "conclusion": "success",
+        "number": 246,
+        "run_id": 53310499130,
+        "suite": "ui"
+      },
+      "status": "APPLIED",
+      "targets": [
+        "ui"
+      ]
     }
   ],
-  "receipt_sha256": "6aeaf92a1137482f25dbabc522c4a4cb039b7ec5c107518461345e3f77fc26db",
+  "receipt_sha256": "78231dc71cfb9cc0724e3b76e69851f5669fe5c5e8edadf787b1328361ece108",
   "reports": {
     "ui": {
-      "content_sha256": "bc4c61688ca190aa759ac7fedee185ddf0d43c96d44b90a09c6ea100bd2031c3",
-      "state_sha256": "cfea041789336f62f6b54fd518c9603e5005319862db237dab672d73ab5fc3b9"
+      "content_sha256": "48e1563bb52eaf145631adee959473d1dde7bac896271345433ada41c91836d4",
+      "state_sha256": "169a2ae3e82444b31af214223ff4a7e1210c1db0ccfe09002baed8007dc72267"
     }
   },
   "suite": "ui"
