@@ -59,13 +59,28 @@
       "targets": [
         "ui"
       ]
+    },
+    {
+      "reason": null,
+      "source": {
+        "attempt": 1,
+        "commit": "07897f9a89d2bba2d1f80c90e5e5ba43baa09feb",
+        "conclusion": "success",
+        "number": 244,
+        "run_id": 53279255565,
+        "suite": "ui"
+      },
+      "status": "APPLIED",
+      "targets": [
+        "ui"
+      ]
     }
   ],
-  "receipt_sha256": "36877de7ac1ef188519ec9c5b84fb19d56e3037abf1e2ee5113a5f7e6f3af052",
+  "receipt_sha256": "6aeaf92a1137482f25dbabc522c4a4cb039b7ec5c107518461345e3f77fc26db",
   "reports": {
     "ui": {
-      "content_sha256": "a4b52662ef24c2a9997ff4834af186501f3a1aeb0dc570d50468ca2e729b7a65",
-      "state_sha256": "04357036230e4478561352f98fe05f46f2a441d4d9119e777aeb2d82030f83bd"
+      "content_sha256": "bc4c61688ca190aa759ac7fedee185ddf0d43c96d44b90a09c6ea100bd2031c3",
+      "state_sha256": "cfea041789336f62f6b54fd518c9603e5005319862db237dab672d73ab5fc3b9"
     }
   },
   "suite": "ui"
