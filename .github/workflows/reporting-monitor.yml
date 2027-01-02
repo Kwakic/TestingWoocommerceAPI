@@ -1,0 +1,99 @@
+name: QA reporting monitor
+
+on:
+  schedule:
+    - cron: "17 * * * *"
+  workflow_dispatch:
+  workflow_run:
+    workflows:
+      - Build WooCommerce candidate
+      - Deploy GitHub Pages 🚀
+      - Smoke Tests 🔥
+      - Integration Tests 🔗
+      - Regression Tests 🔬
+      - Performance Tests ⏱️
+      - UI Tests 🎭
+      - Contract Tests 📋
+      - Security Tests 🔒
+      - Unit Tests + Preflight Checks ⚡
+    branches: [main]
+    types: [completed]
+
+permissions: {}
+
+# Serialize the scan and issue update together. Each scan reads all producers.
+concurrency:
+  group: qa-reporting-monitor
+  cancel-in-progress: false
+
+jobs:
+  inspect:
+    if: >-
+      github.repository == 'Kwakic/TestingWoocommerceAPI' &&
+      github.event.repository.default_branch == 'main' &&
+      github.ref == 'refs/heads/main' &&
+      (github.event_name != 'workflow_run' ||
+       (github.event.workflow_run.head_repository.full_name == github.repository &&
+        github.event.workflow_run.head_branch == 'main' &&
+        contains(fromJSON('["push","schedule","workflow_dispatch","workflow_run"]'), github.event.workflow_run.event) &&
+        contains(fromJSON('["failure","timed_out"]'), github.event.workflow_run.conclusion)))
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      checks: ${{ steps.inspect.outputs.checks }}
+      failed: ${{ steps.inspect.outputs.failed }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: gh-pages
+          path: pages-base
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: "3.13"
+      - name: Check published reports and source workflows
+        id: inspect
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python -S .github/scripts/ci/reporting_monitor.py
+
+  sync:
+    needs: inspect
+    if: >-
+      needs.inspect.result == 'success' && needs.inspect.outputs.checks != '' &&
+      github.event_name != 'workflow_dispatch' && vars.QA_REPORTING_ALERTS == 'enabled'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: "3.13"
+      - name: Reconcile monitor-owned issues
+        env:
+          GH_TOKEN: ${{ github.token }}
+          QA_REPORTING_ALERTS: ${{ vars.QA_REPORTING_ALERTS }}
+          CHECKS: ${{ needs.inspect.outputs.checks }}
+        run: python -S .github/scripts/ci/reporting_issues.py
+
+  health:
+    needs: [inspect, sync]
+    if: always() && needs.inspect.outputs.failed == 'true'
+    runs-on: ubuntu-latest
+    permissions: {}
+    steps:
+      - name: Inspect the operational reporting summary
+        run: exit 1

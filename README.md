@@ -301,6 +301,9 @@ compare the latest attempt with the latest complete release before opening
 [Staging Allure](https://kwakic.github.io/TestingWoocommerceAPI/staging/release/).
 The [Staging card](./docs/ci/README_ALLURE.md#staging-release-in-the-qa-portal)
 explains when a newer attempt has no replacement report.
+Once the workflow is on `main`, use the
+[QA reporting monitor](./docs/ci/README_ALLURE.md#operational-monitor)
+to investigate missing runs, late reports and delivery failures.
 Approval and Production promotion remain future work.
 
 Use the [scripts guide](scripts/README.md) to locate release and infrastructure
