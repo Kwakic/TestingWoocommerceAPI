@@ -71,25 +71,43 @@
         "orders/integration",
         "products/integration"
       ]
+    },
+    {
+      "reason": null,
+      "source": {
+        "attempt": 1,
+        "commit": "07897f9a89d2bba2d1f80c90e5e5ba43baa09feb",
+        "conclusion": "success",
+        "number": 301,
+        "run_id": 53279255629,
+        "suite": "integration"
+      },
+      "status": "APPLIED",
+      "targets": [
+        "coupons/integration",
+        "customers/integration",
+        "orders/integration",
+        "products/integration"
+      ]
     }
   ],
-  "receipt_sha256": "f9982717af88d341c5b55edf5aa203a8b85a934a363978b0e7882b82e83d2f8a",
+  "receipt_sha256": "1d2126d45aaefa859e51281faa00d02406741993e7e64af80aebfa922bc79521",
   "reports": {
     "coupons/integration": {
-      "content_sha256": "7b4a823d25cdefd28baed8096d8c9872a91c6f331bf95e952e75744e5e210190",
-      "state_sha256": "7f372df1e92252d0312d530f238d071efe0e1546bbb208b490dbd2a361d05a19"
+      "content_sha256": "7de81f062be492676269a204b4b53e8b4685956331ebfc61e39b7b7902e4c8bb",
+      "state_sha256": "9551d5f530c91642fa2fb2ed77c5be2deba692cfdbbe9caf1272d81dd988c930"
     },
     "customers/integration": {
-      "content_sha256": "e83d1782f342e9460cd954f6604371b4d17c2f8798b4d137eef93a004294af64",
-      "state_sha256": "dca9e187bb487abbdd1b784af63935dc55ac9642bb2d0330b2fc371b141cf3ab"
+      "content_sha256": "671777903017a62c9f439dbc138c9acb2d05cbe7585deb7ed4bdf89ef9305702",
+      "state_sha256": "4e46065f149a570a29ffac57a59bda321c8ddf445d49af015a4d678492c3a997"
     },
     "orders/integration": {
-      "content_sha256": "8254e31290983db9001f4d796b3f3560c040bcc16283f008971c586d9f5917f8",
-      "state_sha256": "58b4873f3dc161a01c15536e79220f9c8b6b9ec6d839202bba18b353ed4114cc"
+      "content_sha256": "20cbc88a05d3f1d2696a6900161b81d389f77ea8e8c4f11b8316cb4f71474c70",
+      "state_sha256": "90e8982f0082632d389d5f84b32543cf4960a8b44cde80bd1203c4b8f682a886"
     },
     "products/integration": {
-      "content_sha256": "dc6b45c37b3cc19617d023b7054514f0d57279166411dc0a03225d7a20d61218",
-      "state_sha256": "2417f638edecaf0e69412be4ac1b65e5890b22ca591ed43c34238037844a8309"
+      "content_sha256": "1299ecc6d012db241e9d85db3ea47d37ce925d0295fdb900e95c3d6fb7db46d7",
+      "state_sha256": "e6b01c5850be4999ae987955d17df40f14c446ea2e6c74fbfe3f423234831bac"
     }
   },
   "suite": "integration"
