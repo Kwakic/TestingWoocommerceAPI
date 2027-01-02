@@ -198,6 +198,27 @@ def test_branch_push_rejects_stale_stage_and_retry_preserves_other_suite(
         assert snapshot(final / folder) == snapshot(expected / folder)
 
 
+@pytest.mark.parametrize("change", ["html", "css", "old-index", "build", "marker"])
+def test_staging_writer_checks_shared_files(pages, batch, monkeypatch, change):
+    """Rehashing the transfer cannot authorize a different homepage or CI build."""
+    checkout = pages("writer")
+    site, result = prepare(batch, monkeypatch, batch.release(12))
+    if change == "old-index":
+        shutil.copyfile(checkout / "index.html", site / "index.html")
+    else:
+        target = {
+            "html": "index.html",
+            "css": "style.css",
+            "build": "build.json",
+            "marker": ".nojekyll",
+        }[change]
+        with (site / target).open("ab") as stream:
+            stream.write(b" ")
+    with pytest.raises(HistoryError):
+        writer.publish(checkout, site, FIRST, result.base, receipts.tree_hash(site))
+    assert writer.github.current_base() == result.base
+
+
 def test_writer_rejects_mismatched_release_digest(pages, batch, monkeypatch):
     site, result = prepare(batch, monkeypatch, batch.release(12))
     monkeypatch.setattr(writer.github, "staging_metadata", lambda _: {"sha256": {}})

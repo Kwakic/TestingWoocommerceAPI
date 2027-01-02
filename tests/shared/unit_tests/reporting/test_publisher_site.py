@@ -65,7 +65,7 @@ def test_one_wakeup_recovers_the_other_three_producers(batch):
     assert {s.suite for s in batch.calls} == {"smoke", "integration", "ui", "staging"}
     for report in ("orders/smoke", "orders/integration", "ui", "staging/release"):
         assert (site / report / "index.html").is_file()
-    assert "staging/release" not in (site / "index.html").read_text("utf-8")
+    assert 'href="./staging/release/"' in (site / "index.html").read_text("utf-8")
     batch.calls.clear()
     duplicate, second = batch(site, *other, trigger)
     assert second is None and not duplicate.exists() and not batch.calls
@@ -94,7 +94,11 @@ def test_cutover_and_partial_following_complete_failure(batch):
     assert not result.unresolved
     after = snapshot(next_site)
     assert before.keys() == after.keys()
-    assert {p for p in before if before[p] != after[p]} == {PUBLICATION, STAGING}
+    assert {p for p in before if before[p] != after[p]} == {
+        PUBLICATION,
+        STAGING,
+        Path("index.html"),
+    }
     data = read(next_site / PUBLICATION)
     assert [
         data[k]["run_number"]
@@ -184,10 +188,11 @@ def test_whole_tree_isolation_in_both_directions(batch):
     prior = snapshot(ci)
     staging, _ = batch(ci, batch.release())
     updated = snapshot(staging)
-    assert {p: v for p, v in prior.items() if p != STAGING} == {
+    shared = {STAGING, Path("index.html")}
+    assert {p: v for p, v in prior.items() if p not in shared} == {
         p: v
         for p, v in updated.items()
-        if p != STAGING and REPORT not in p.parents and p != CHECKPOINT
+        if p not in shared and REPORT not in p.parents and p != CHECKPOINT
     }
     assert snapshot(ci) == prior
     later, _ = batch(staging, batch.ci(13))

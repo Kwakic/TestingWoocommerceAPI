@@ -5,15 +5,17 @@ one phase at a time. Follow the active phase first; the reference sections
 later in this document explain how to assess a complete release.
 
 > [!IMPORTANT]
-> **Phase 2C.4.3.3d — Controlled Pages writer activation.** The reviewed
-> preview used delivery #24. Verify the [first live write](#controlled-pages-acceptance)
-> separately. Hosted publication and a controlled hosted rejection remain open.
+> **Phase 2C.4.4 — Staging QA portal integration.** Delivery #25 verified
+> the [first live write](#controlled-pages-acceptance). Check the new
+> [Staging card](#staging-portal-acceptance) separately after deployment.
+> A controlled hosted rejection remains open.
 
 ## 🚦 Quick navigation
 
 | I want to… | Go to |
 |---|---|
 | Understand the Actions list | [CI/CD at a glance](README_CI_ARCHITECTURE.md#cicd-at-a-glance) |
+| Verify the Staging card | [Staging portal acceptance](#staging-portal-acceptance) |
 | Inspect the combined site ZIP | [Hosted preview acceptance](#hosted-preview-acceptance) |
 | Verify downloaded artifacts | [Hosted Staging verification](#verify-hosted-staging-evidence) |
 | Review the local Staging trend | [Local history acceptance](#local-history-acceptance) |
@@ -54,8 +56,9 @@ later in this document explain how to assess a complete release.
 | Phase 2C.4.3.2 — Combined site | [Check CI and Staging together](#combined-site-acceptance). | Offline only |
 | Phase 2C.4.3.3a — Reporting structure | [Verify package and command boundaries](#reporting-layout-acceptance). | Local checks |
 | Phase 2C.4.3.3b–c — Hosted preparation and controlled writer | [Compare CI and Staging in the downloaded site](#hosted-preview-acceptance). | Preview #942 reviewed, writer skipped |
-| Phase 2C.4.3.3d — Activation | [Check the first Pages commit and deployed report](#controlled-pages-acceptance). | Live verification pending |
-| Remaining 2C.4.4–2C.6 work | [Validate hosted reporting before considering trigger changes](README_CONTINUOUS_DELIVERY.md#consolidation-roadmap). | ⏳ Planned |
+| Phase 2C.4.3.3d — Activation | [Check the first Pages commit and deployed report](#controlled-pages-acceptance). | Live report verified on #25 |
+| Phase 2C.4.4 — Portal | [Compare the Staging card with delivery evidence](#staging-portal-acceptance). | Live homepage verification pending |
+| Remaining 2C.4.5–2C.6 work | [Validate hosted reporting before considering trigger changes](README_CONTINUOUS_DELIVERY.md#consolidation-roadmap). | ⏳ Planned |
 | Phase 3 — Release gate | A Release Quality Gate evaluates evidence before Production approval. | ⏳ Planned |
 
 ### How the current workflow works
@@ -279,7 +282,8 @@ fixtures for GitHub and Java. The manual preview uses real Allure.
       one triggers the scan. Verify the inclusive boundary excludes #10
       and accepts #11. A duplicate after chart rollover stays a duplicate.
 - [ ] Compare the entire tree in both directions. Only the producer's
-      files, its receipt and CI's homepage and build summary may change.
+      files, its receipt and the shared homepage and stylesheet may change.
+      Only a CI update can change the root `build.json`.
 - [ ] Check the preview homepage and the direct Staging URL. For #11 expect
       185 recorded outcomes, 182 passed and 3 skipped. No second trend point yet.
 - [ ] Check a complete failure enters history, a partial changes only
@@ -362,6 +366,30 @@ Use the fresh run's own base and hash for live acceptance.
       pending changes, expect no commit or duplicate history point.
 - [ ] Check the [offline Git race tests](../../tests/shared/unit_tests/reporting/test_pages_writer.py)
       for stale-base rejection and recovery. Avoid inducing a live branch race.
+
+The first live report came from [delivery #25](https://github.com/Kwakic/TestingWoocommerceAPI/actions/runs/53196206974),
+attempt 1. [Publisher #943](https://github.com/Kwakic/TestingWoocommerceAPI/actions/runs/53196766525)
+wrote the site and receipts together. [Pages deployed the report](https://github.com/Kwakic/TestingWoocommerceAPI/actions/runs/53197094112).
+The [next CI deployment](https://github.com/Kwakic/TestingWoocommerceAPI/actions/runs/53197216572)
+preserved the Staging results.
+
+### Staging portal acceptance
+
+1. After the first eligible publication with the new layout, open the
+   [Staging card](https://kwakic.github.io/TestingWoocommerceAPI/#staging).
+   Compare the latest attempt, commit and available image digest with the
+   delivery and its publication record. A duplicate scan can leave the old
+   homepage in place.
+2. Follow **Open Staging Allure** and compare the latest complete attempt,
+   execution time and four suite totals. For the #25 snapshot expect 182
+   passed and 3 skipped across 185 tests. For a newer release use its own totals.
+3. Check that the **UI Quality** link still opens the independent CI report.
+   Verify Staging and CI histories separately.
+4. Rehearse [incomplete and failed attempts](README_ALLURE.md#staging-release-in-the-qa-portal)
+   offline. Check that a partial attempt shows a warning, that the last
+   complete report keeps its identity and that a first partial has no report
+   link. A complete failure can advance the report while the last successful
+   attempt stays unchanged.
 
 ### Operational reporting review
 

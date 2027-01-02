@@ -813,10 +813,9 @@ python -m zipfile -e reports/publisher-previews/qa-site-preview-52624807880-1.zi
 python -m http.server 8000 --bind 127.0.0.1 --directory "$preview"
 ```
 
-Open [the CI homepage](http://127.0.0.1:8000/) and
-[Staging release](http://127.0.0.1:8000/staging/release/) separately.
-Stop the server with Ctrl+C. The homepage will gain environment links in
-2C.4.4. The preview retains existing CI attachments. Keep the ZIP and
+Open [the QA homepage](http://127.0.0.1:8000/#staging) and follow
+**Open Staging Allure** to the [complete report](http://127.0.0.1:8000/staging/release/).
+Stop the server with Ctrl+C. The preview retains existing CI attachments. Keep the ZIP and
 extraction local under the ignored `reports/` directory.
 
 #### Publication and failure rules
@@ -881,6 +880,58 @@ attachment policy. `staging` and `publication-state` are reserved paths.
 Hashes detect mismatches against the reviewed base. They cannot authenticate
 a replacement site and replacement receipts supplied together by an untrusted
 party. Keep the base revision and handoff values independent of the ZIP.
+
+#### Staging release in the QA portal
+
+The [QA Report Index](https://kwakic.github.io/TestingWoocommerceAPI/#staging)
+shows one **Staging release** above **Continuous integration**. Staging
+validates one deployed image. CI reports track individual suites on fresh
+stacks. For example, delivery #25 ran five critical UI cases while CI ran
+117 browser cases. Each keeps its own history.
+
+| What to read | What it tells you |
+|---|---|
+| Latest attempt | The highest delivery run number and attempt recorded by the publisher. Follow the run or commit link to investigate. The image digest links to the verified publication record when available. |
+| Latest complete | The source of the counts, execution time and **Open Staging Allure** link. A complete failed release replaces the report too. |
+| Latest successful | The most recent passing point in retained Staging history. Its link opens the original Actions attempt. |
+| Delivery runs | Check for a newer run that is still in progress or has yet to reach the publisher. |
+
+For example, if #26 stops after Smoke, its failed partial attempt heads
+the card. The warning identifies the retained results and the button still
+opens #25. An unresolved or expired upload also keeps the previous complete
+report. Before any complete release, there are no counts or Allure link.
+The publisher badge describes reporting health separately from the release.
+
+```mermaid
+flowchart LR
+    Receipts[Ordered Staging receipts] --> Attempt[Latest attempt and reporting status]
+    Ledger[Verified release ledger] --> History[Latest complete and successful]
+    Allure[Complete Staging Allure report] --> Counts[Checked totals and suite counts]
+    Attempt --> Index[Static QA index]
+    History --> Index
+    Counts --> Index
+    CI[Independent CI reports] --> Index
+    Index --> Check[Writer reproduces HTML and checks the trusted stylesheet]
+```
+
+The publisher renders the homepage after processing the batch. The writer
+independently checks the HTML and stylesheet before a push. A Staging-only
+update preserves CI's `build.json`, report files and history. The first
+eligible update after a portal change delivers the new layout. Duplicate
+scans with no work leave the deployed version in place.
+
+To try the current layout on a **disposable copy** of a complete site ZIP,
+extract the ZIP into `reports/publisher-previews/portal`. From the repository
+root with the QA environment active, run these commands in Git Bash or PowerShell.
+Keep the original ZIP unchanged for verification.
+
+```bash
+python -m scripts.reporting.portal.generate_portal --site reports/publisher-previews/portal
+python -m http.server 8000 --bind 127.0.0.1 --directory reports/publisher-previews/portal
+```
+
+Open [the local release card](http://127.0.0.1:8000/#staging). Compare
+the linked run and suite totals with the report. Stop the server with Ctrl+C.
 
 #### Hosted rollout contract
 
@@ -992,11 +1043,10 @@ still leave safe independent changes available for review.
    python -m http.server 8000 --bind 127.0.0.1 --directory reports/publisher-previews/hosted
    ```
 
-4. Open [CI](http://127.0.0.1:8000/) and
-   [Staging](http://127.0.0.1:8000/staging/release/) separately.
+4. Open the [release card](http://127.0.0.1:8000/#staging) and follow
+   the Allure link when a complete report exists.
    Read `staging/release/publication.json` before interpreting old HTML.
    A first partial attempt has metadata only. Stop the server with Ctrl+C.
-   The homepage link is planned for 2C.4.4.
 
 **Cutover and recovery**
 
@@ -1257,7 +1307,8 @@ Migration requires an identifiable source run for the existing report.
 4. Inspect the new `gh-pages` commit. Its receipts identify the processed
    attempts. Each report's `publication.json` identifies the results shown.
    Root `build.json` describes the most recent CI update. A Staging-only
-   publication leaves it and the CI portal unchanged.
+   publication refreshes the [release card](#staging-release-in-the-qa-portal)
+   while keeping the CI build record and CI reports intact.
 
 5. Check the separate **Pages build and deployment** run and the live report's
    **Source run** link. GitHub controls deployment of the branch to the live

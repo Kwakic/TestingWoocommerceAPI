@@ -8,6 +8,7 @@ import subprocess
 
 from scripts.reporting.allure import build_staging_history as builder
 from scripts.reporting.allure.staging_history import require
+from scripts.reporting.portal import generate_portal as portal
 from scripts.reporting.publisher import ci_migration, github_sources as github
 from scripts.reporting.publisher import publication_receipts as receipts
 from scripts.reporting.publisher import publisher_site as central
@@ -111,17 +112,31 @@ def changed_paths(previous, site, before, after):
                 ):
                     require(target in allowed, "unrelated report changed")
                     changed.add(folder + "/")
+    ci_update = any(
+        row["status"] == "APPLIED" and row not in before[s]
+        for s in before
+        if s != "staging"
+        for row in after[s]
+    )
+    # Both jobs must reproduce the shared files, even when an old homepage
+    # was silently carried forward instead of advertising the new attempt.
+    refresh = ci_update or before["staging"] != after["staging"]
+    if refresh:
+        require(
+            (site / "style.css").read_bytes() == portal.STYLESHEET.read_bytes(),
+            "unexpected portal stylesheet",
+        )
+        require(
+            (site / "index.html").read_bytes()
+            == portal.build_html(site, portal.ci_build_time(site)).encode("utf-8"),
+            "unexpected portal HTML",
+        )
     for filename in receipts.ROOT_FILES | {receipts.ROLLOUT.as_posix()}:
         a, b = previous / filename, site / filename
         if a.read_bytes() != b.read_bytes():
             require(
-                filename in {"index.html", "build.json"}
-                and any(
-                    row["status"] == "APPLIED" and row not in before[s]
-                    for s in before
-                    if s != "staging"
-                    for row in after[s]
-                ),
+                (refresh and filename in {"index.html", "style.css"})
+                or (ci_update and filename == "build.json"),
                 "unexpected root change",
             )
             changed.add(filename)

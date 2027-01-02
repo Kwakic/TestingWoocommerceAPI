@@ -4,7 +4,6 @@ The writer gets no raw archives, approval records or executable code from
 the read job. A matching transport hash alone does not authorize an edit.
 """
 
-from datetime import datetime
 from hashlib import sha256
 from pathlib import Path
 import re
@@ -13,7 +12,6 @@ from tempfile import TemporaryDirectory
 
 from scripts.reporting.allure import build_staging_history as builder
 from scripts.reporting.allure.staging_history import require
-from scripts.reporting.portal import generate_portal as portal
 from scripts.reporting.preview import hosted_publisher as hosted
 from scripts.reporting.publisher import github_sources as github
 from scripts.reporting.publisher import publication_receipts as receipts
@@ -142,7 +140,8 @@ def _check_updates(previous, site, first, before, after, pages):
     if releases:
         _check_staging(previous, site, releases)
     changes = hosted.changed_paths(previous, site, before, after)
-    if "index.html" in changes or "build.json" in changes:
+    # changed_paths verifies both shared portal files. Only CI owns build.json.
+    if "build.json" in changes:
         build = builder._read(site / "build.json")
         item = applied.get(build["source_run_id"])
         require(
@@ -166,13 +165,6 @@ def _check_updates(previous, site, first, before, after, pages):
             and build["reports"]
             and set(build["reports"]) <= receipts.targets(item.suite),
             "unexpected portal source",
-        )
-        published = datetime.fromisoformat(build["published_at"])
-        require(
-            published.tzinfo
-            and (site / "index.html").read_text("utf-8")
-            == portal.build_html(site, published),
-            "unexpected portal HTML",
         )
 
 

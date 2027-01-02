@@ -1149,7 +1149,7 @@ the issue after verifying a fresh replacement. Never attach rejected files.
 | 2C.4.3.3b | [Read-only hosted preview](README_ALLURE.md#hosted-rollout-contract). Compare CI with the existing publisher, rehearse importing CI records and [review the Staging ZIP](README_QA_RELEASE_ASSESSMENT.md#hosted-preview-acceptance). Preview mode skips the writer. |
 | 2C.4.3.3c | The [controlled Pages writer](README_ALLURE.md#hosted-rollout-contract) rechecks the generated site and publishes reports and receipts in one commit. |
 | 2C.4.3.3d | Activate automatic writes on `main` and [verify the first publication](README_QA_RELEASE_ASSESSMENT.md#controlled-pages-acceptance). Staging eligibility starts at delivery #25. The first complete, verified release starts history. |
-| 2C.4.4 | Show clearly separated CI and Staging reports in the portal. |
+| 2C.4.4 | [Read the Staging release card](README_ALLURE.md#staging-release-in-the-qa-portal) separately from CI and [verify the portal](README_QA_RELEASE_ASSESSMENT.md#staging-portal-acceptance) after publication. |
 | 2C.4.5 | Verify rejected exports, history isolation, timings, attribution, alerts and rollback. Record the migration boundary. |
 | 2C.5 | Consider one approved trigger removal per reversible PR. Verify fresh-stack coverage, reporting and the next merge. Restore that trigger if any required signal is lost. |
 | 2C.6 | Evaluate broader regression and UI frequency using measured runner minutes. Keep full UI on push until delayed feedback is explicitly accepted. |

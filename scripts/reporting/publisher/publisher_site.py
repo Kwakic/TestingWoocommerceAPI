@@ -15,6 +15,7 @@ from tempfile import TemporaryDirectory
 from zipfile import BadZipFile
 
 from scripts.reporting.allure import build_staging_history as builder
+from scripts.reporting.portal import generate_portal as portal
 from scripts.reporting.publisher import publication_receipts as receipts
 from scripts.reporting.publisher import publish_reports as ci
 from scripts.reporting.publisher.publisher_sources import (
@@ -76,7 +77,7 @@ def _pending(pages, first, state):
 
 
 def _stage_ci(previous, candidate, item, read_ci, now):
-    """Reuse the central CI attempt selector, replay checkpoints and portal."""
+    """Reuse CI selection and replay. The combined index needs the final receipts."""
     artifacts, jobs = read_ci(item)
     selected = ci.select_evidence(artifacts, jobs, item.suite, item.attempt)
     groups = ci.group_artifacts(selected, item.suite)
@@ -90,6 +91,7 @@ def _stage_ci(previous, candidate, item, read_ci, now):
         item.commit,
         now,
         item.attempt,
+        render_portal=False,
     )
     # A matrix may have changed only some producers on a retry. Require
     # every target to reflect the selected job attempt, even on a no-op.
@@ -244,7 +246,6 @@ def stage_batch(
         else:
             site.mkdir()
         if not (site / "index.html").exists():
-            ci.write_portal(site, now)
             ci.write_json(
                 site / "build.json", {"framework": "TestEcommerceAPI", "reports": []}
             )
@@ -259,6 +260,7 @@ def stage_batch(
                     receipts.receipt(site, suite, []),
                 )
         expired = []
+        refresh = initial
         for item in pending:
             with TemporaryDirectory(dir=work) as scratch:
                 row = _attempt(site, item, read_ci, read_staging, now, Path(scratch))
@@ -266,12 +268,18 @@ def stage_batch(
                 expired.append(item)
             suite = item.suite
             rows = state[suite]
+            if row not in rows and (suite == "staging" or row["status"] == "APPLIED"):
+                refresh = True
             rows[:] = [old for old in rows if old["source"] != row["source"]]
             rows.append(row)
             rows.sort(key=lambda r: (r["source"]["number"], r["source"]["attempt"]))
             builder._write(
                 site / receipts.receipt_path(suite), receipts.receipt(site, suite, rows)
             )
+        # A partial or blocked attempt can change the headline without replacing
+        # Allure. Render once after every producer has recorded its outcome.
+        if refresh:
+            portal.write_portal(site, portal.ci_build_time(site))
         require(receipts.validate(site, first) == state, "unexpected final state")
         handoff = Handoff(
             base, receipts.tree_hash(site), _unresolved(state), tuple(expired)

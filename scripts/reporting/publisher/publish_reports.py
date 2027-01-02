@@ -133,6 +133,8 @@ def publish_reports(
     commit: str,
     now: datetime,
     attempt: int = 1,
+    *,
+    render_portal: bool = True,
 ) -> None:
     if (
         not re.fullmatch(r"[0-9]+", run_id)
@@ -196,7 +198,8 @@ def publish_reports(
                 "reports": updated,
             },
         )
-        write_portal(stage, now)
+        if render_portal:
+            write_portal(stage, now)
         stage.rename(site)
 
 
