@@ -94,29 +94,48 @@
         "products/smoke",
         "shared/smoke"
       ]
+    },
+    {
+      "reason": null,
+      "source": {
+        "attempt": 1,
+        "commit": "efef7e9be9e46954b641ff2f25531da417974dd6",
+        "conclusion": "success",
+        "number": 352,
+        "run_id": 53310499166,
+        "suite": "smoke"
+      },
+      "status": "APPLIED",
+      "targets": [
+        "coupons/smoke",
+        "customers/smoke",
+        "orders/smoke",
+        "products/smoke",
+        "shared/smoke"
+      ]
     }
   ],
-  "receipt_sha256": "ede82feeaad024e03da66c542b48869390e86a3822fb005b3a88bae7c651cffc",
+  "receipt_sha256": "1c5999ffafce9dd504924925815a7aacbda3b84ec25fdb31e0b8d82127d2993d",
   "reports": {
     "coupons/smoke": {
-      "content_sha256": "d4bbf297394edc258a9c621275742468d81ba57a6a5d154f59bbf7d8b0640c4b",
-      "state_sha256": "3ada84cc532940a7b6126c892785cfd0c8b633732e1e3c638e51b68b113e656e"
+      "content_sha256": "4f949853469cdec74d170018b33bd190586a377b5534941412225e0f0e7b009e",
+      "state_sha256": "c1bce3f3578cf29adb6e52f97aa16b61844ae43c379f20214978ef761608e520"
     },
     "customers/smoke": {
-      "content_sha256": "6d27ee886ee095551d99e9a9b392792fcc3faec22c946d1905bdd4ec76c86d07",
-      "state_sha256": "9711949dad62f46a248d5f204b88adc023e4858976a4aa3bed9465c3bcaadb90"
+      "content_sha256": "a48fd2498bac34c40760fcdb6205a48caebf1ef32b42cab1dfcdc5bcb710e79a",
+      "state_sha256": "64ca7371864f6b17a1576e44699301bba0da1a89230ab4f194decbf930248ebf"
     },
     "orders/smoke": {
-      "content_sha256": "006e9faf8ab80afedef750c6318be6ad6279955ae4fb6b8bd4cd897f6cd01054",
-      "state_sha256": "db11317d92f4af3566e43a920b11dfddddef3772f5908400acc0ba0221febbdf"
+      "content_sha256": "026074055918d8d32e1e8d803aa579169b28da77e7f2c37702bf95aa585ef4a9",
+      "state_sha256": "e570ca414c41002fff3610d5797d637f953d0648f11c128c246ec2399dcce915"
     },
     "products/smoke": {
-      "content_sha256": "69bfcda36882041050d6946b203dd3f0294a88dd31106a456aae7bc2dc165f06",
-      "state_sha256": "bd473ce2a7de503f684c028a6e979338c257bbb1158153794bcc8df573f7dd41"
+      "content_sha256": "058713026fb097c78d04f7e1b57ced56c40ac5a68116adfe11386db0786972fe",
+      "state_sha256": "f07e1be027160a3457e4bdae41439d289423cab417b1946085624a29b3c79550"
     },
     "shared/smoke": {
-      "content_sha256": "036ea81dca8cf722a0ca910d2c883f2c10a10284a382a29b671c7091df0ece5f",
-      "state_sha256": "4b1b417afb2a06cd27628e53bdd2269b4f65373e8cb739b3e2379c1be01cd040"
+      "content_sha256": "5ba0242e7948ff7f0632db57e09193b245803e4a40dcc59d19845116ab1ef807",
+      "state_sha256": "2712ad3f2727f93d7c4741f50ef5f4ad9114ce5c8b25c069f06baf01011c82a2"
     }
   },
   "suite": "smoke"
