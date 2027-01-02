@@ -180,8 +180,10 @@ def _check_attempts(rows, suite, first, reports):
             )
 
 
-def _check_staging(site, rows):
-    points, latest, _, _ = builder.load_site(site)
+def staging_state(site, first):
+    """Return ordered attempts and verified Staging records for validation and display."""
+    rows = _read_receipt(site, "staging", first)
+    points, latest, history, _ = builder.load_site(site)
     applied = {}
     verified = []
     for row in rows:
@@ -206,6 +208,7 @@ def _check_staging(site, rows):
         matches(latest, *verified[-1])
     for point, item in zip(points, applied.values()):
         matches(point, item, True)
+    return rows, points, latest, history
 
 
 def _check_ci(site, suite, rows, first):
@@ -351,6 +354,21 @@ def _check_files(site):
             )
 
 
+def _read_receipt(site, suite, first):
+    """Check the receipt schema and bind the report bytes before using its data."""
+    saved = builder._read(site / receipt_path(suite))
+    require(
+        isinstance(saved, dict)
+        and saved.keys() == {"suite", "reports", "attempts", "receipt_sha256"}
+        and isinstance(saved["reports"], dict),
+        "invalid receipt schema",
+    )
+    rows = saved["attempts"]
+    _check_attempts(rows, suite, first[suite], saved["reports"])
+    require(saved == receipt(site, suite, rows), "receipt hash mismatch")
+    return rows
+
+
 def validate(site, first, *, allow_legacy=False):
     """Verify every receipt before reconciliation and again before handoff.
 
@@ -378,20 +396,9 @@ def validate(site, first, *, allow_legacy=False):
     stored = builder._read(site / ROLLOUT)
     check_boundaries(stored)
     require(stored == first, "rollout changed")
-    result = {}
-    for suite in SUITES:
-        saved = builder._read(site / receipt_path(suite))
-        require(
-            isinstance(saved, dict)
-            and saved.keys() == {"suite", "reports", "attempts", "receipt_sha256"}
-            and isinstance(saved["reports"], dict),
-            "invalid receipt schema",
-        )
-        rows = saved["attempts"]
-        _check_attempts(rows, suite, first[suite], saved["reports"])
-        require(saved == receipt(site, suite, rows), "receipt hash mismatch")
-        if suite != "staging":
-            _check_ci(site, suite, rows, first[suite])
+    result = {"staging": staging_state(site, first)[0]}
+    for suite in SUITES - {"staging"}:
+        rows = _read_receipt(site, suite, first)
+        _check_ci(site, suite, rows, first[suite])
         result[suite] = rows
-    _check_staging(site, result["staging"])
     return result

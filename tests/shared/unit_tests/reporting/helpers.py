@@ -78,8 +78,13 @@ def simulate(inputs, out):
     history = {p.name: read(p) for p in (folder / "history").glob("*.json")}
     cases = history.get("history.json", {})
     counts = dict.fromkeys(policy.COUNT_KEYS, 0)
+    by_suite = {}
     for i, path in enumerate(folder.glob("*-result.json")):
         result = read(path)
+        suite = next(
+            label["value"] for label in result["labels"] if label["name"] == "suite"
+        )
+        per_suite = by_suite.setdefault(suite, dict.fromkeys(policy.COUNT_KEYS, 0))
         key, status = result["historyId"], result["status"]
         uid = f"{number:08x}{i:08x}"
         write(
@@ -96,6 +101,9 @@ def simulate(inputs, out):
         for k in (status, "total"):
             case["statistic"][k] += 1
             counts[k] += 1
+            per_suite[k] += 1
+    items = [dict(name=s, statistic=by_suite[s]) for s in sorted(by_suite)]
+    write(out / "widgets/suites.json", dict(total=len(items), items=items))
     write(out / "widgets/summary.json", dict(statistic=counts, time={"start": 1}))
     write(out / "history/history.json", cases)
     stats = (

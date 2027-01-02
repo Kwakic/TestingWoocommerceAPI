@@ -21,6 +21,7 @@ PUBLIC_SUITES = ("smoke", "integration", "regression", "performance")
 REPOSITORY = "https://github.com/Kwakic/TestingWoocommerceAPI"
 ACTIONS = f"{REPOSITORY}/actions"
 PUBLISHER = f"{ACTIONS}/workflows/dashboard-publisher.yml"
+STYLESHEET = Path(__file__).with_name("style.css")
 RESULT_FIELDS = ("passed", "failed", "broken", "skipped", "unknown")
 # Match the daily and weekly workflow schedules. Push/dispatch suites have no
 # age-based deadline. The grace period covers the suite and publication jobs.
@@ -176,7 +177,26 @@ def report_table(rows: str, group: str) -> str:
     </div>"""
 
 
+def ci_build_time(site: Path) -> datetime:
+    """Keep schedule badges reproducible in both jobs, even on Staging-only updates.
+
+    Before the first CI publication there is no CI clock. The browser still
+    evaluates deadlines at viewing time for migrated reports.
+    """
+    build = read_json(site / "build.json")
+    if not build or "published_at" not in build:
+        return datetime.fromtimestamp(0, UTC)
+    published = datetime.fromisoformat(build["published_at"])
+    if not published.tzinfo:
+        raise ValueError("Missing CI publication timezone")
+    return published
+
+
 def build_html(site: Path, now: datetime) -> str:
+    """Render a static index after all inputs for this publication are available."""
+    # Receipt validation itself uses the CI summary reader defined above.
+    from scripts.reporting.portal.staging_release import staging_section
+
     api = []
     for domain, metadata in sorted(ENTITY_METADATA.items()):
         tier = metadata.get("tier", DEFAULT_ENTITY_METADATA["tier"])
@@ -245,9 +265,12 @@ def build_html(site: Path, now: datetime) -> str:
       </a>
     </header>
     <nav class="sections" aria-label="Report groups">
+      <a href="#staging">Staging release</a>
       <a href="#api">API Quality</a><a href="#ui">UI Quality</a><a href="#shared">Shared Framework Quality</a>
     </nav>
+    {staging_section(site)}
     <section id="api" aria-labelledby="api-heading">
+      <p class="environment">Continuous integration</p>
       <h2 id="api-heading">API Quality</h2>
       {''.join(api)}
       <p class="note">Stale indicates a missed scheduled report after a two-hour allowance.
@@ -282,8 +305,9 @@ def build_html(site: Path, now: datetime) -> str:
 
 def write_portal(site: Path, now: datetime) -> None:
     site.mkdir(parents=True, exist_ok=True)
-    shutil.copy2(Path(__file__).with_name("style.css"), site / "style.css")
-    (site / "index.html").write_text(build_html(site, now), encoding="utf-8")
+    content = build_html(site, now)
+    shutil.copy2(STYLESHEET, site / "style.css")
+    (site / "index.html").write_bytes(content.encode("utf-8"))
 
 
 def main() -> None:

@@ -12,7 +12,7 @@ owns operating instructions, retention, history rules and recovery.
 | `verification/` | [Verify the three Staging ZIPs](verification/verify_staging_artifacts.py) against the run record, checksums and individual case outcomes. |
 | `allure/` | [Read CI results and render reports](allure/allure_results.py). [Staging history rules](allure/staging_history.py) govern ordering, retries and restored state. The [builder](allure/build_staging_history.py) applies those rules and replaces a validated report. |
 | `publisher/` | [Select CI attempts](publisher/source_attempts.py) and [publish CI reports](publisher/publish_reports.py). For the combined site, [check source runs](publisher/publisher_sources.py), [assemble the site](publisher/publisher_site.py) and [validate receipts](publisher/publication_receipts.py). A receipt records which source attempt produced the files and their hashes. |
-| `portal/` | [Generate the QA index](portal/generate_portal.py) using the [adjacent stylesheet](portal/style.css) and the existing entity registry. |
+| `portal/` | [Generate the QA index](portal/generate_portal.py) using the [adjacent stylesheet](portal/style.css) and the entity registry. The [Staging card](portal/staging_release.py) reads verified release state and keeps incomplete attempts separate from complete results. |
 | `preview/` | Rehearse a [single Staging source](preview/preview_staging_source.py) or a [combined site](preview/preview_publisher_site.py) locally. The [hosted preview](preview/hosted_publisher.py) checks the source inventory, Pages revision and changed paths around the same batch engine. |
 
 Keep GitHub job inputs, summaries and exit handling in the

@@ -49,7 +49,9 @@ run. The publisher uses verified results to generate the Allure report
 and carries forward history between runs. The portal is the homepage
 linking to published reports. The [combined preview](README_ALLURE.md#rehearse-the-combined-site)
 rehearses the publisher locally. Its Staging report has its own directory
-and history. The public homepage still serves CI only.
+and history. The [Staging section](README_ALLURE.md#staging-release-in-the-qa-portal)
+shows the newest recorded attempt and links to the latest complete report.
+The CI sections retain their own execution dates, publication times and histories.
 
 **Example.** A Coupons change can select Coupons and its declared dependencies.
 Unknown impact selects broader coverage. A documentation-only change can

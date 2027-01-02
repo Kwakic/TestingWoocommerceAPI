@@ -87,6 +87,47 @@ small { display: block; font-size: .77rem; color: var(--muted); }
 .muted, .note { color: var(--muted); font-size: .82rem; }
 .workflow-links { border-top: 1px solid var(--border); padding: .65rem .9rem; font-size: .88rem; }
 
+.environment {
+  color: var(--muted);
+  font-size: .76rem;
+  letter-spacing: .1em;
+  text-transform: uppercase;
+  font-weight: 700;
+  margin-bottom: .3rem;
+}
+.release-title, .release-head, .release-report, .release-history {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: .75rem 2rem;
+}
+.release-title { margin-bottom: .65rem; font-size: .87rem; }
+.release-title h2, .release-card dl, .release-card dd { margin: 0; }
+.release-card { border-top: 3px solid #19766e; }
+.release-head, .release-report, .release-empty { padding: 1rem 1.15rem; }
+.release-head { background: #f3faf9; border-radius: .5rem .5rem 0 0; border-bottom: 1px solid #d5e8e4; }
+.release-head .badge { margin-left: .35rem; vertical-align: middle; }
+.release-card p, .release-card dt { color: var(--muted); font-size: .84rem; }
+.release-head p, .release-report p { margin-top: .2rem; }
+.release-card code { font-size: .82rem; overflow-wrap: anywhere; }
+.release-card dd { font-size: .92rem; font-weight: 600; }
+.release-card .release-warning { background: #fff3d8; color: #69420a; padding: .65rem 1.15rem; }
+.release-report h3 { font-size: 1.28rem; font-variant-numeric: tabular-nums; }
+.release-report h3 span { display: inline-block; font-size: .92rem; font-weight: 500; margin-left: .55rem; }
+.release-open {
+  background: #135c58;
+  color: white;
+  font-weight: 600;
+  border-radius: .4rem;
+  padding: .6rem .95rem;
+  text-decoration: none;
+}
+.release-open:hover { background: #0c4642; text-decoration: underline; }
+.release-suites { display: grid; grid-template-columns: repeat(4, 1fr); border-top: 1px solid var(--border); }
+.release-suites div { padding: .65rem 1.15rem; }
+.release-suites div + div { border-left: 1px solid var(--border); }
+
 @media (max-width: 680px) {
   .wrap { width: calc(100% - 1.5rem); }
   .topbar-inner, .page-header { flex-direction: column; align-items: flex-start; gap: .55rem; }
@@ -104,4 +145,13 @@ small { display: block; font-size: .77rem; color: var(--muted); }
   tbody th, td { padding: 0; border-top: 0; }
   td[data-label]::before { content: attr(data-label); display: block; color: var(--muted); font-size: .75rem; }
   td.links { grid-column: 1 / -1; }
+  .release-title, .release-history { gap: .65rem; }
+  .release-head, .release-report, .release-empty, .release-suites div { padding: .8rem; }
+  .release-head .badge { margin-left: 0; }
+  .release-report h3 span { display: block; margin-left: 0; }
+  .release-open { text-align: center; width: 100%; }
+  .release-suites { grid-template-columns: repeat(2, 1fr); }
+  .release-suites div:nth-child(odd) { border-left: 0; }
+  .release-suites div:nth-child(n+3) { border-top: 1px solid var(--border); }
+  time { white-space: normal; }
 }

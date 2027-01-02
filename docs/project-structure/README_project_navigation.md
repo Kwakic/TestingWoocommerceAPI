@@ -387,6 +387,7 @@ Test workflows produce raw evidence and downloadable HTML independently. Only th
 | CD Phase 2C.4.2 — isolated history | [Open one local Staging report](../ci/README_ALLURE.md#isolated-staging-history) and [check the ledger](../ci/README_QA_RELEASE_ASSESSMENT.md#local-history-acceptance) | Local only |
 | CD Phase 2C.4.3.3a — reporting layout | [Find the implementation and check the existing commands](../../scripts/reporting/README.md) | Workflows unchanged |
 | CD Phase 2C.4.3.3d — writer activation | [Check publication controls](../ci/README_ALLURE.md#hosted-rollout-contract) and [verify the first write](../ci/README_QA_RELEASE_ASSESSMENT.md#controlled-pages-acceptance) | Automatic publication on main, manual preview by default |
+| CD Phase 2C.4.4 — QA portal | [Read the Staging card](../ci/README_ALLURE.md#staging-release-in-the-qa-portal) and [test release states](../../tests/shared/unit_tests/reporting/test_staging_portal.py) | The portal reads existing reports and receipts. Keep release decisions in the Staging runner. |
 | CD Phase 2C.4.3.1 — publisher source | [Verify source metadata and preview the site ZIP](../ci/README_ALLURE.md#verify-the-staging-publisher-source) | Offline only |
 | CD Phase 2C.4.3.2 — combined site | [Inspect CI and Staging together](../ci/README_ALLURE.md#rehearse-the-combined-site) | Offline only |
 | Production | Release approval and promotion of the validated digest, smoke, monitoring and rollback | Planned |
@@ -886,6 +887,7 @@ TestEcommerceAPI
 │   │   ├── portal
 │   │   │   ├── __init__.py
 │   │   │   ├── generate_portal.py
+│   │   │   ├── staging_release.py
 │   │   │   └── style.css
 │   │   ├── preview
 │   │   │   ├── __init__.py
@@ -1073,6 +1075,7 @@ TestEcommerceAPI
 │   │   │   │   ├── test_publisher_sources.py
 │   │   │   │   ├── test_reporting_layout.py
 │   │   │   │   ├── test_staging_history.py
+│   │   │   │   ├── test_staging_portal.py
 │   │   │   │   └── test_verify_staging_artifacts.py
 │   │   │   ├── staging
 │   │   │   │   ├── __init__.py
