@@ -1116,21 +1116,12 @@ and Performance stale after the next expected slot plus two hours. Regression
 runs daily at 02:00 UTC and Performance on Sundays at 04:00 UTC. A stale
 badge requires someone to look. It does not open an issue.
 
-**Proposed alerting, pending implementation.** DevOps owns an independent
-hourly check of expected runs and publication records. Compare each expected
-destination's source SHA, run and attempt with the latest eligible execution.
-Use the existing two-hour schedule grace period. For push-driven reports,
-start the two-hour deadline at the eligible run's completion. A quiet branch
-alone is no reason to alert. Track missing scheduled runs independently of
-the workflow they monitor. For artifact-only suites check the expected
-workflow and artifacts instead of a Pages URL.
-
-Open or update one GitHub issue per environment, suite and affected scope
-or browser. Include the deadline, last good source, current SHA and run link
-when available. Route failed tests to the QA owner from entity metadata
-or the shared QA maintainer. Route missing runs, blocked exports and
-publication failures to DevOps. Report known failures immediately. Close
-the issue after verifying a fresh replacement. Never attach rejected files.
+The [operational monitor](README_ALLURE.md#operational-monitor) independently
+compares Actions, publication records and the public site. It checks missed
+schedules even when a producer never starts. QA owns test failures. DevOps
+owns reporting failures. The monitor can fail independently of delivery.
+Review [hosted acceptance](README_QA_RELEASE_ASSESSMENT.md#operational-acceptance)
+before enabling automatic issue updates.
 
 ### Consolidation roadmap
 
@@ -1150,7 +1141,7 @@ the issue after verifying a fresh replacement. Never attach rejected files.
 | 2C.4.3.3c | The [controlled Pages writer](README_ALLURE.md#hosted-rollout-contract) rechecks the generated site and publishes reports and receipts in one commit. |
 | 2C.4.3.3d | Activate automatic writes on `main` and [verify the first publication](README_QA_RELEASE_ASSESSMENT.md#controlled-pages-acceptance). Staging eligibility starts at delivery #25. The first complete, verified release starts history. |
 | 2C.4.4 | [Read the Staging release card](README_ALLURE.md#staging-release-in-the-qa-portal) separately from CI and [verify the portal](README_QA_RELEASE_ASSESSMENT.md#staging-portal-acceptance) after publication. |
-| 2C.4.5 | Verify rejected exports, history isolation, timings, attribution, alerts and rollback. Record the migration boundary. |
+| 2C.4.5 | [Check report health and rehearse recovery](README_ALLURE.md#operational-monitor). Review the [cutover, timing and hosted sign-off](README_QA_RELEASE_ASSESSMENT.md#operational-acceptance). |
 | 2C.5 | Consider one approved trigger removal per reversible PR. Verify fresh-stack coverage, reporting and the next merge. Restore that trigger if any required signal is lost. |
 | 2C.6 | Evaluate broader regression and UI frequency using measured runner minutes. Keep full UI on push until delayed feedback is explicitly accepted. |
 

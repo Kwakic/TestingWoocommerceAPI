@@ -42,6 +42,7 @@ Continuous delivery (CD) tests the exact package proposed for release.
 | Deploy temporary Staging | Next job in that CD run. Pull by digest, deploy once, then run Smoke, Contract, Integration and five critical Chromium journeys on one database, subject to [failure rules](README_CONTINUOUS_DELIVERY.md#staging-failure-handling). | Read the release verdict, teardown outcome and mandatory evidence in the CD summary. |
 | Staging reporting | Final CD job. Check approval and upload outcomes without rerunning tests. | [Download and verify the three archives](README_QA_RELEASE_ASSESSMENT.md#verify-hosted-staging-evidence). The central publisher owns Staging history. |
 | Deploy GitHub Pages | **prepare** scans all eligible CI and Staging sources. **write** rechecks the generated site when enabled. | [Inspect the ZIP and publication controls](README_ALLURE.md#hosted-rollout-contract). A reporting error leaves the release verdict intact and can coexist with healthy published updates. |
+| QA reporting monitor | **inspect** checks Actions and public delivery hourly, on demand and after eligible failures. **sync** manages opt-in issues. **health** fails on findings. | [Read the operational summary](README_ALLURE.md#operational-monitor). Manual runs are read-only. Successful producer events can leave a skipped monitor entry. |
 | Regression and Performance | Separate scheduled coverage on the default branch. | Operational trends in the QA portal. Use manual entity runs for investigation. |
 
 **Where is the report?** An Actions artifact is a downloadable file for one
@@ -829,6 +830,8 @@ in `scripts/reporting/`.
 │   │   ├── pr_quality_gate.py
 │   │   ├── dashboard_publisher.py
 │   │   ├── publisher-rollout.json
+│   │   ├── reporting_issues.py
+│   │   ├── reporting_monitor.py
 │   │   └── summarize_execution.py
 │   └── release
 │       ├── __init__.py
@@ -845,6 +848,7 @@ in `scripts/reporting/`.
 │   ├── pr-validation.yml
 │   ├── preflight.yml
 │   ├── regression.yml
+│   ├── reporting-monitor.yml
 │   ├── reusable-allure-report.yml
 │   ├── reusable-test-runner.yml
 │   ├── security.yml

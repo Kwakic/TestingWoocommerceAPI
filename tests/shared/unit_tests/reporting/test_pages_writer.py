@@ -247,6 +247,50 @@ def test_partial_attempt_preserves_last_complete_report(pages, batch, monkeypatc
     assert writer.github.current_base() == second.base
 
 
+def test_revert_tip_and_reconcile_again(pages, batch, monkeypatch):
+    """Rehearse a reviewed rollback on an isolated local branch, preserving ancestry."""
+    first = batch.release(12)
+    original, ready = prepare(batch, monkeypatch, first)
+    writer.publish(pages("good"), original, FIRST, ready.base, ready.site_sha256)
+    partial = batch.release(13, problem="Smoke")
+    updated, handoff = prepare(batch, monkeypatch, first, partial, previous=original)
+    tip = writer.publish(
+        pages("next"), updated, FIRST, handoff.base, handoff.site_sha256
+    )
+    checkout = pages("revert")
+
+    def git(*args):
+        return subprocess.check_output(
+            [
+                "git",
+                "-C",
+                checkout,
+                "-c",
+                "user.name=Local QA",
+                "-c",
+                "user.email=qa@example.invalid",
+                *args,
+            ],
+            timeout=30,
+            text=True,
+            stderr=subprocess.PIPE,
+        ).strip()
+
+    git("revert", "--no-edit", tip)
+    assert git("rev-parse", "HEAD^") == tip
+    git("push", "origin", "HEAD:gh-pages")
+    restored = original.parent / "restored"
+    revision = writer.hosted.snapshot(pages("restored-clone"), restored)
+    assert snapshot(restored) == snapshot(original)
+    assert receipts.validate(restored, FIRST)["staging"][-1]["source"]["number"] == 12
+    with pytest.raises(HistoryError, match="stale Pages base"):
+        writer.publish(checkout, updated, FIRST, handoff.base, handoff.site_sha256)
+    fresh, result = prepare(batch, monkeypatch, first, partial, previous=restored)
+    assert result.base == revision
+    writer.publish(pages("resumed"), fresh, FIRST, revision, result.site_sha256)
+    assert snapshot(fresh) == snapshot(updated)
+
+
 def test_combined_commit_with_pinned_allure(pages, batch, monkeypatch):
     """Render both producers, transfer the real files and inspect a fresh clone."""
     if not shutil.which("allure") or not shutil.which("java"):

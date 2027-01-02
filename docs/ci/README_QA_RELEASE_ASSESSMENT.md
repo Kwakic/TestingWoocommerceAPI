@@ -5,10 +5,9 @@ one phase at a time. Follow the active phase first; the reference sections
 later in this document explain how to assess a complete release.
 
 > [!IMPORTANT]
-> **Phase 2C.4.4 — Staging QA portal integration.** Delivery #25 verified
-> the [first live write](#controlled-pages-acceptance). Check the new
-> [Staging card](#staging-portal-acceptance) separately after deployment.
-> A controlled hosted rejection remains open.
+> **Phase 2C.4.5 — Operational validation and alerting.** Delivery #26
+> verified the live Staging card. Review [hosted sign-off](#hosted-sign-off)
+> before changing any existing trigger.
 
 ## 🚦 Quick navigation
 
@@ -16,6 +15,7 @@ later in this document explain how to assess a complete release.
 |---|---|
 | Understand the Actions list | [CI/CD at a glance](README_CI_ARCHITECTURE.md#cicd-at-a-glance) |
 | Verify the Staging card | [Staging portal acceptance](#staging-portal-acceptance) |
+| Check operational reporting | [Operational acceptance](#operational-acceptance) |
 | Inspect the combined site ZIP | [Hosted preview acceptance](#hosted-preview-acceptance) |
 | Verify downloaded artifacts | [Hosted Staging verification](#verify-hosted-staging-evidence) |
 | Review the local Staging trend | [Local history acceptance](#local-history-acceptance) |
@@ -57,8 +57,9 @@ later in this document explain how to assess a complete release.
 | Phase 2C.4.3.3a — Reporting structure | [Verify package and command boundaries](#reporting-layout-acceptance). | Local checks |
 | Phase 2C.4.3.3b–c — Hosted preparation and controlled writer | [Compare CI and Staging in the downloaded site](#hosted-preview-acceptance). | Preview #942 reviewed, writer skipped |
 | Phase 2C.4.3.3d — Activation | [Check the first Pages commit and deployed report](#controlled-pages-acceptance). | Live report verified on #25 |
-| Phase 2C.4.4 — Portal | [Compare the Staging card with delivery evidence](#staging-portal-acceptance). | Live homepage verification pending |
-| Remaining 2C.4.5–2C.6 work | [Validate hosted reporting before considering trigger changes](README_CONTINUOUS_DELIVERY.md#consolidation-roadmap). | ⏳ Planned |
+| Phase 2C.4.4 — Portal | [Compare the Staging card with delivery evidence](#staging-portal-acceptance). | Live homepage verified on #26 |
+| Phase 2C.4.5 — Operations | [Check deadlines, attribution and recovery](#operational-acceptance). | Local rehearsal complete, hosted sign-off pending |
+| Remaining 2C.5–2C.6 work | [Review coverage before changing triggers](README_CONTINUOUS_DELIVERY.md#consolidation-roadmap). | ⏳ Planned |
 | Phase 3 — Release gate | A Release Quality Gate evaluates evidence before Production approval. | ⏳ Planned |
 
 ### How the current workflow works
@@ -390,6 +391,78 @@ preserved the Staging results.
    complete report keeps its identity and that a first partial has no report
    link. A complete failure can advance the report while the last successful
    attempt stays unchanged.
+
+### Operational acceptance
+
+Use the [monitor runbook](README_ALLURE.md#operational-monitor) for the
+deadlines, issue switch and recovery procedure. These records distinguish
+the live portal baseline from the monitor's own hosted acceptance.
+
+#### Staging history boundary
+
+Standalone CI continued across the cutover. No series was retired. The
+[policy](../../.github/scripts/ci/publisher-rollout.json) sets inclusive
+first run numbers for each workflow independently. Candidate #24 was a
+rehearsal and must never enter Staging history.
+
+| UTC start | Main commit | Comparison runs |
+|---|---|---|
+| 2027-01-01 19:37:09 | `9f94cb1320930f550d13dcaed36c41ccd9cd668e` | Last push before activation. [Smoke #349](https://github.com/Kwakic/TestingWoocommerceAPI/actions/runs/53188995791), [Integration #299](https://github.com/Kwakic/TestingWoocommerceAPI/actions/runs/53188995773), [Contract #363](https://github.com/Kwakic/TestingWoocommerceAPI/actions/runs/53188995715), [UI #240](https://github.com/Kwakic/TestingWoocommerceAPI/actions/runs/53188995783) |
+| 2027-01-01 20:37:09 | `92fec57b90d198178587e26f838f9cd8d510b917` | First live [Staging #25](https://github.com/Kwakic/TestingWoocommerceAPI/actions/runs/53196206974), attempt 1. Independent [Smoke #350](https://github.com/Kwakic/TestingWoocommerceAPI/actions/runs/53196207059), [Integration #300](https://github.com/Kwakic/TestingWoocommerceAPI/actions/runs/53196207011), [Contract #365](https://github.com/Kwakic/TestingWoocommerceAPI/actions/runs/53196207052), [UI #242](https://github.com/Kwakic/TestingWoocommerceAPI/actions/runs/53196207053) |
+| 2027-01-02 09:35:54 | `07897f9a89d2bba2d1f80c90e5e5ba43baa09feb` | [Staging #26](https://github.com/Kwakic/TestingWoocommerceAPI/actions/runs/53279255601), attempt 1. First live Staging card |
+
+- The first published candidate used `sha256:f812164e502536026605ea051f1386eaa68c81b9269ef5864f9485b600bec93c`.
+- [The #26 record](https://github.com/Kwakic/TestingWoocommerceAPI/blob/809623a27a3f53efd70386d79b0116d1e24081fb/staging/release/publication.json)
+  used `sha256:49b0a82dc15bf5c619c78fadc244e68841fb558d3d2c70ade85da58c04b37742`.
+  [Publisher #949](https://github.com/Kwakic/TestingWoocommerceAPI/actions/runs/53279799899)
+  processed Integration and Staging together. [Pages #836](https://github.com/Kwakic/TestingWoocommerceAPI/actions/runs/53280053664)
+  deployed the update. The [UI refresh in #837](https://github.com/Kwakic/TestingWoocommerceAPI/actions/runs/53280181857)
+  preserved the Staging report and state.
+- The portal and Allure agreed on all 185 cases. Smoke passed 19, Contract
+  passed 66, Integration passed 92 and skipped 3, and UI passed 5. All 185
+  Staging history IDs had two results, one per delivery. The
+  [selection comparison](README_ALLURE.md#history-boundary-and-attribution)
+  explains why 15 standalone Integration selections belong to Staging Smoke.
+  Staging runs five critical Chromium cases. CI retains the full browser matrix.
+
+#### Timing at the #26 commit
+
+| Source | Workflow elapsed | Sum of job minutes |
+|---|---:|---:|
+| [Delivery #26](https://github.com/Kwakic/TestingWoocommerceAPI/actions/runs/53279255601) | 5m 25s | 5.30 |
+| [Smoke #351](https://github.com/Kwakic/TestingWoocommerceAPI/actions/runs/53279255612) | 4m 56s | 18.30 |
+| [Integration #301](https://github.com/Kwakic/TestingWoocommerceAPI/actions/runs/53279255629) | 5m 19s | 16.82 |
+| [Contract #367](https://github.com/Kwakic/TestingWoocommerceAPI/actions/runs/53279255568) | 3m 53s | 3.80 |
+| [UI #244](https://github.com/Kwakic/TestingWoocommerceAPI/actions/runs/53279255565) | 6m 46s | 16.80 |
+
+Elapsed time uses the completed run's `updated_at` minus `created_at`.
+For runner usage, sum `completed_at` minus `started_at` across non-skipped
+jobs. This estimate includes overlapping work and excludes time waiting
+for runners. Billing can differ. The Staging Allure span was 111.548 seconds
+within the larger delivery workflow. Compare trends within each series.
+
+#### Hosted sign-off
+
+1. Run the monitor manually on `main` after merge. Confirm the synthetic
+   rejection, the source identities and the public reports. The local
+   rehearsal used #26 Actions metadata and the live site. Performance #39
+   predated its #40 boundary and there was no recent eligible standalone
+   Preflight run. Neither observation verified a new report.
+2. Check an automatic hourly scan with issue updates disabled. Compare
+   scheduled start times with actual Actions creation times. For example,
+   [Regression #239](https://github.com/Kwakic/TestingWoocommerceAPI/actions/runs/53275184286)
+   appeared at 08:57 UTC, after the 04:00 deadline. Record unexpected delays.
+3. Confirm a controlled hosted rejection separately from the synthetic
+   guard test. Verify mandatory release evidence, absence of an unsafe upload,
+   a visible reporting failure and an unchanged previous report. Never inject
+   a real credential or publish a rejected archive.
+4. After opt-in, record the first approved incident and recovery. Confirm
+   correct reviewer, a single issue across repeated observations, no close
+   while pending and closure after verified recovery. Record the issue and
+   source links. Local tests simulate issue writes and rehearse a Git revert
+   in a disposable repository. They do not prove hosted notification delivery.
+5. Keep existing CI triggers through this review. A change to coverage or
+   scheduling needs a separate decision.
 
 ### Operational reporting review
 

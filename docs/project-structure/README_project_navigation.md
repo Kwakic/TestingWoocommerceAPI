@@ -344,6 +344,8 @@ Use the [GitHub scripts guide](../../.github/scripts/README.md) to trace a job t
 │   │   ├── pr_quality_gate.py          ← Required PR check aggregation
 │   │   ├── dashboard_publisher.py      ← Actions inputs, summaries and Pages handoff
 │   │   ├── publisher-rollout.json      ← Reviewed publishing policy
+│   │   ├── reporting_issues.py         ← Optional issue updates and recovery
+│   │   ├── reporting_monitor.py        ← Compare Actions and live Pages
 │   │   └── summarize_execution.py      ← Execution summaries
 │   └── release/
 │       ├── public_image.py             ← Public image contents and labels
@@ -363,7 +365,8 @@ Use the [GitHub scripts guide](../../.github/scripts/README.md) to trace a job t
 │   ├── manual-entity-tests.yml         ← On-demand artifact-only testing
 │   ├── reusable-test-runner.yml       ← Test execution and raw artifacts
 │   ├── reusable-allure-report.yml     ← Standalone HTML artifacts
-│   └── dashboard-publisher.yml        ← Serialized CI and Staging publication
+│   ├── dashboard-publisher.yml        ← Serialized CI and Staging publication
+│   └── reporting-monitor.yml          ← Independent hourly health checks
 ├── CODEOWNERS                         ← Review ownership rules
 └── dependabot.yml                     ← Action dependency updates
 ```
@@ -388,6 +391,7 @@ Test workflows produce raw evidence and downloadable HTML independently. Only th
 | CD Phase 2C.4.3.3a — reporting layout | [Find the implementation and check the existing commands](../../scripts/reporting/README.md) | Workflows unchanged |
 | CD Phase 2C.4.3.3d — writer activation | [Check publication controls](../ci/README_ALLURE.md#hosted-rollout-contract) and [verify the first write](../ci/README_QA_RELEASE_ASSESSMENT.md#controlled-pages-acceptance) | Automatic publication on main, manual preview by default |
 | CD Phase 2C.4.4 — QA portal | [Read the Staging card](../ci/README_ALLURE.md#staging-release-in-the-qa-portal) and [test release states](../../tests/shared/unit_tests/reporting/test_staging_portal.py) | The portal reads existing reports and receipts. Keep release decisions in the Staging runner. |
+| CD Phase 2C.4.5 — Operations | [Monitor reports](../ci/README_ALLURE.md#operational-monitor) and [verify recovery](../ci/README_QA_RELEASE_ASSESSMENT.md#operational-acceptance) | Put deadline and attribution tests in [reporting](../../tests/shared/unit_tests/reporting/test_report_health.py). Keep Actions permissions and issue lifecycle tests in [CI](../../tests/shared/unit_tests/ci/test_reporting_monitor.py). |
 | CD Phase 2C.4.3.1 — publisher source | [Verify source metadata and preview the site ZIP](../ci/README_ALLURE.md#verify-the-staging-publisher-source) | Offline only |
 | CD Phase 2C.4.3.2 — combined site | [Inspect CI and Staging together](../ci/README_ALLURE.md#rehearse-the-combined-site) | Offline only |
 | Production | Release approval and promotion of the validated digest, smoke, monitoring and rollback | Planned |
@@ -652,6 +656,8 @@ TestEcommerceAPI
 │   │   │   ├── pr_quality_gate.py
 │   │   │   ├── dashboard_publisher.py
 │   │   │   ├── publisher-rollout.json
+│   │   │   ├── reporting_issues.py
+│   │   │   ├── reporting_monitor.py
 │   │   │   └── summarize_execution.py
 │   │   └── release
 │   │       ├── __init__.py
@@ -662,6 +668,7 @@ TestEcommerceAPI
 │   │   ├── continuous-delivery.yml
 │   │   ├── contract.yml
 │   │   ├── dashboard-publisher.yml
+│   │   ├── reporting-monitor.yml
 │   │   ├── integration.yml
 │   │   ├── manual-entity-tests.yml
 │   │   ├── performance.yml
@@ -907,6 +914,7 @@ TestEcommerceAPI
 │   │   ├── README.md
 │   │   └── verification
 │   │       ├── __init__.py
+│   │       ├── report_health.py
 │   │       └── verify_staging_artifacts.py
 │   └── staging
 │       ├── __init__.py
@@ -1035,6 +1043,7 @@ TestEcommerceAPI
 │   │   │   │   ├── __init__.py
 │   │   │   │   ├── test_manual_entity_selection.py
 │   │   │   │   ├── test_pr_impact.py
+│   │   │   │   ├── test_reporting_monitor.py
 │   │   │   │   ├── test_script_layout.py
 │   │   │   │   ├── test_pr_quality_gate.py
 │   │   │   │   └── test_team_ownership.py
@@ -1073,6 +1082,7 @@ TestEcommerceAPI
 │   │   │   │   ├── test_portal_publication.py
 │   │   │   │   ├── test_publisher_site.py
 │   │   │   │   ├── test_publisher_sources.py
+│   │   │   │   ├── test_report_health.py
 │   │   │   │   ├── test_reporting_layout.py
 │   │   │   │   ├── test_staging_history.py
 │   │   │   │   ├── test_staging_portal.py

@@ -6,6 +6,7 @@ A quick guide to understanding how Allure works in this framework.
 [Verify a Staging source](#verify-the-staging-publisher-source) ·
 [Rehearse locally](#rehearse-the-combined-site) ·
 [Inspect a hosted preview](#hosted-rollout-contract) ·
+[Check report health](#operational-monitor) ·
 [Publication rules](#publication-and-failure-rules)
 
 ---
@@ -671,7 +672,7 @@ Only the selected browser and test identity in Staging determine its series.
 For example, after a partial #13 following a complete #12, `latest_attempt`
 shows #13 and `latest_complete` shows #12. A missing, cancelled or rejected
 upload has no verified bundle. This offline tool cannot discover such runs.
-Checking the live Actions list and alerting remain separate work.
+The [operational monitor](#operational-monitor) checks Actions independently.
 
 The builder checks history filenames, hashes, sizes, test IDs, item counts,
 statuses and trend order before reuse. It refuses links and junctions.
@@ -1092,6 +1093,118 @@ still leave safe independent changes available for review.
 | `INVALID_CANDIDATE`, `INVALID_EVIDENCE` or `INVALID_ALLURE` | Compare the three original ZIPs against the [Staging verifier](#verify-the-staging-publisher-source). Do not edit the archives. |
 | `UNRESOLVED` | Correct the missing evidence, selection or rendering problem. The next scan retries eligible attempts. |
 | `ABANDONED_EXPIRED` | The upload is confirmed expired. After a successful push the same attempt is terminal. A newer eligible attempt may supply fresh evidence. |
+
+### Operational monitor
+
+**First rollout.** Commit and push the feature branch, open a PR, wait for
+the required checks and merge it into `main`. The [workflow](../../.github/workflows/reporting-monitor.yml)
+has no PR trigger. GitHub requires it on the default branch before it can
+be [run manually](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/manually-run-a-workflow).
+Leave `QA_REPORTING_ALERTS` unset for the first review.
+
+After merge, open **Actions → QA reporting monitor → Run workflow**, select
+`main` and click **Run workflow**. Open the resulting run and select **Summary**
+to check whether the latest expected reports reached readers. The monitor
+runs hourly at minute 17 UTC. A failed or timed-out producer or publisher on
+`main` also requests a scan. A skipped monitor after a successful completion
+is expected. The independent hourly check catches missing runs, checks the
+Pages deployment on `gh-pages` and verifies recovery.
+
+```mermaid
+flowchart LR
+    A[Hourly or failed workflow] --> C[Read Actions and Pages]
+    B[Manual export rehearsal] --> C
+    C --> D[Summary and health result]
+    C --> E{Automatic and alerts enabled?}
+    E -->|Yes| F[Reconcile monitor issues]
+    E -->|No| G[No issue changes]
+```
+
+The [reader](../../.github/scripts/ci/reporting_monitor.py) inspects the 30 most
+recent completed runs per workflow on the expected branch. It checks workflow
+identity, origin and event, then uses the highest eligible run number. PRs,
+cancelled runs and manual publisher previews cannot establish recovery.
+It reads job attempts and artifact metadata without downloading archives.
+A receipt is the publisher's record of how it processed one source attempt.
+
+| What to inspect | What counts as current |
+|---|---|
+| Staging, entity and shared CI reports | The validated receipt and publication record match the source commit, run and producing attempt. Public `publication.json` and `widgets/summary.json` match the branch. A failed or incomplete test run still needs attention. |
+| UI | Check Chromium, Firefox and WebKit jobs separately. A selective retry can reuse a previous job. Recovery also needs the combined report. |
+| Contract, Security and manually dispatched Unit and Preflight | Both Allure and JUnit artifacts belong to the right job upload windows within the 14-day retention period. They have no dedicated Pages target. |
+| Portal | The public homepage and stylesheet match the inspected Pages revision. If the branch advances during the scan, wait for a consistent reading. |
+
+**Deadlines.** The [health rules](../../scripts/reporting/verification/report_health.py)
+flag known failures on observation. For event-driven results, allow two hours
+from the completed workflow's `updated_at`. An idle branch has no new deadline.
+Allow two hours from the Pages commit for the homepage. Scheduled runs use
+their expected UTC start, even when Actions starts late.
+
+| Schedule | Expected start UTC | Missing after grace UTC |
+|---|---|---|
+| Regression | Daily 02:00 | 04:00 |
+| Security | Sunday 03:00 | 05:00 |
+| Performance | Sunday 04:00 | 06:00 |
+
+A manual success cannot satisfy the scheduled-run check. A delayed or still
+running job can therefore cause a genuine deadline alert. Check Actions
+before retrying. This monitor also depends on GitHub scheduling. If the
+monitor itself stops running, it cannot report its own absence.
+
+#### Review and enable notifications
+
+1. In the first manual run, look for **Synthetic rehearsal passed**.
+   The workflow checks the real export guard with temporary clean and unsafe
+   synthetic inputs, then scans the site. It never uploads evidence or writes
+   issues, even when notifications are enabled.
+2. Review **inspect** and the [operational acceptance checklist](README_QA_RELEASE_ASSESSMENT.md#operational-acceptance).
+   A finding fails **health** independently of the Staging verdict. A skipped
+   **health** job means no finding was handed to it. Check **inspect** itself
+   for setup or API errors. Review at least one scheduled run for delays.
+3. To opt in, confirm Issues is available and the workflow can write issues.
+   Under **Settings → Secrets and variables → Actions → Variables → New
+   repository variable**, set `QA_REPORTING_ALERTS` to `enabled`. Only the
+   automatic **sync** job receives issue write access. Remove the variable
+   to pause future updates. This leaves existing issues open.
+
+The [issue handler](../../.github/scripts/ci/reporting_issues.py) maintains
+one open bot issue per key, for example `staging/release/shared` or
+`ci/ui/firefox`. It includes the source attempt, commit, deadline and last
+successful source when available. It leaves unchanged issues alone.
+Test failures use the [registered QA reviewer](../../EcommerceAPI/src/metadata/entity_metadata.py).
+DevOps handles missing evidence, delivery and inspection failures through
+the shared platform reviewer. The monitor never attaches rejected files.
+Only an explicit **healthy** result closes the matching issue. **Pending**,
+**before rollout**, **outside retention** and **no eligible run** leave it
+unchanged. Missing observations also leave it open.
+
+#### Respond and recover
+
+1. Follow the source attempt. For a test failure, inspect the affected job
+   and its release evidence. For an export rejection, fix the cause at the
+   source and produce a new checked export. Keep the guard enabled.
+2. For overdue publication, inspect the receipt, publisher and Pages build
+   separately. Use the [preview and recovery procedure](#hosted-rollout-contract)
+   with verified evidence while it is retained. A reporting incident alone
+   does not invalidate a passing release.
+3. If a bad Pages commit requires rollback, pause writes with
+   `QA_PUBLISHER_MODE=preview` and confirm no writer is still running. This
+   pauses **both** CI and Staging publication. Review the current tip and
+   the last good revision. For a single bad tip after rollout, revert the
+   **whole** commit with a reviewed forward commit so reports and receipts
+   move together. Never force-push or restore individual receipts. If later
+   changes exist, stop and review the combined diff before restoring anything.
+4. Verify the deployed revision, correct the source, generate a fresh preview
+   against the new tip and resume publication. An old preview must fail its
+   base check. Verify recovery on the next automatic scan. No monitor job
+   writes Pages, changes deployment settings or reruns tests.
+
+Rehearse locally from the repository root in an activated development
+environment with Git installed. The rollback test uses a disposable remote.
+
+```bash
+python -m pytest -q tests/shared/unit_tests/ci/test_reporting_monitor.py tests/shared/unit_tests/reporting/test_report_health.py tests/shared/unit_tests/reporting/test_pages_writer.py
+```
 
 ### Offline Staging export check
 
